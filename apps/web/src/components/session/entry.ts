@@ -78,11 +78,6 @@ export function snapToStep(
   return Math.round(Math.min(max, Math.max(min, snapped)) * 100) / 100;
 }
 
-/** Ruler detent: whether the tick at `index` (steps from zero) is a major tick. */
-export function isMajorTick(index: number, majorEvery: number): boolean {
-  return index % majorEvery === 0;
-}
-
 /**
  * Writes `label value` into a setup note, replacing that label's existing
  * number ("Seat 3" → "Seat 5") or appending it ("…, Seat 5").

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   applySetupSetting,
   fieldStep,
-  isMajorTick,
   logLabel,
   resumeBlockIndex,
   scrubSteps,
@@ -75,11 +74,6 @@ describe("entry logic", () => {
     expect(snapToStep(-4, 2.5, 0, 500)).toBe(0);
     expect(snapToStep(900, 5, 0, 500)).toBe(500);
     expect(snapToStep(7.4, 1, 0, 100)).toBe(7);
-  });
-  it("marks every nth tick as major", () => {
-    expect(isMajorTick(0, 8)).toBe(true);
-    expect(isMajorTick(8, 8)).toBe(true);
-    expect(isMajorTick(7, 8)).toBe(false);
   });
 });
 

@@ -73,6 +73,7 @@ import {
   weightLabel,
 } from "@frog/core";
 import {
+  ArrowsLeftRight,
   Calculator,
   CaretDown,
   CaretLeft,
@@ -82,7 +83,6 @@ import {
   ClockCounterClockwise,
   DotsThree,
   Flame,
-  LinkSimple,
   MagnifyingGlass,
   Medal,
   Microphone,
@@ -127,6 +127,13 @@ import {
 } from "@/components/exercise-filter";
 import { InfoTip } from "@/components/lesson";
 import {
+  type EntryKey,
+  entryOrder,
+  nextEntry,
+  type PadKey,
+  padPress,
+} from "@/components/session/drum";
+import {
   applySetupSetting,
   fieldStep,
   logLabel,
@@ -134,6 +141,7 @@ import {
   stepValue,
 } from "@/components/session/entry";
 import { ScrubSurface, Stepper } from "@/components/session/entry-tile";
+import { haptic, reducedMotion } from "@/components/session/haptics";
 import {
   afterLog,
   hasOpenSet,
@@ -144,6 +152,11 @@ import {
   MachineChip,
   MachinePickerDialog,
 } from "@/components/session/machine-chip";
+import {
+  KeypadButton,
+  NumberPad,
+  useCoarsePointer,
+} from "@/components/session/number-pad";
 import { PlateSheet } from "@/components/session/plate-sheet";
 import { PrBanner, type PrBannerData } from "@/components/session/pr-banner";
 import {
@@ -4745,12 +4758,13 @@ function Spotlight({
     setWeightError(false);
     setWeight2Raw(sanitizeNumeric(v, { decimal: true }));
   };
-  // Per-side weight is shared (one value, both sides) unless the user splits
-  // it; opens split only when the stored/last pair actually differed.
-  const [splitWeight, setSplitWeight] = useState(() => {
-    const l = seedFrom("weight") || ghostText("weight");
-    const r = seedRightWeight() || ghostText("weight", true);
-    return initialUnilateral && l !== "" && r !== "" && l !== r;
+  // Per-side weight is one value shared by both sides (Drum tape, 2026-11-29:
+  // no unlink control). Split only to edit a stored set whose sides really
+  // were logged at different weights, so that pair still shows as it was.
+  const [splitWeight] = useState(() => {
+    const l = seedFrom("weight");
+    const r = seedRightWeight();
+    return isEditing && initialUnilateral && l !== "" && r !== "" && l !== r;
   });
   // The right side's weight as it will be saved: its own value when split,
   // else the shared one.
@@ -5348,14 +5362,17 @@ function Spotlight({
           )}
         </div>
         {(key === "weight" || key === "reps") && (
-          <div className="mb-2" data-testid={`${key}-ruler-wrap`}>
+          <div className="mb-2">
             <Ruler
-              value={Number.parseFloat(value) || 0}
+              value={value.trim() === "" ? null : Number.parseFloat(value)}
+              rest={0}
               min={0}
               max={key === "weight" ? (unit === "lb" ? 1000 : 500) : 100}
-              step={fieldStep(key, unit)}
-              majorEvery={key === "weight" ? 4 : 5}
-              pxPerStep={key === "weight" ? 14 : 22}
+              step={key === "weight" ? (unit === "lb" ? 1 : 0.5) : 1}
+              pps={key === "weight" ? (unit === "lb" ? 9 : 10) : 24}
+              labelEvery={key === "weight" ? 5 : 2}
+              jump={fieldStep(key, unit)}
+              emptyText="–"
               label={`${label} ruler`}
               unit={unitTxt}
               testId={`${key}-ruler`}
@@ -5573,14 +5590,17 @@ function Spotlight({
     </div>
   ) : null;
 
-  // ── Ruler entry: weight / reps / RIR, bilateral or per side ──────────────
-  // One rule for every value: each is a real <input>, and the value tapped
-  // last is the active one. It takes the keyboard, the ruler below drives
-  // it, and its underline marks it. Before 2026-11-25 RIR was a focus-less
-  // button: tapping it moved the ruler but left the keyboard on reps (typed
-  // digits landed in reps), and re-tapping the still-focused reps input fired
-  // no focus event, so the ruler and the underline stayed on RIR.
-  type EntryKey = "weight" | "weightR" | "reps" | "repsR" | "rir" | "rirR";
+  // ── Drum tape entry: weight / reps / RIR, bilateral or per side ──────────
+  // (approved 2026-11-29, mockup round 6). The value tapped last is the
+  // active one and the Drum tape ruler under the values drives it. A tap on
+  // the active value, the tape or its pill keeps the value and moves on in
+  // `entryOrder` (Weight → Reps → RIR; per side Weight → Reps L → Reps R →
+  // RIR L → RIR R); after the last one Log is armed and focused, never
+  // pressed. On a touch screen each value is a button and Frog's own number
+  // pad (keypad button beside Log) types into it, so no real input ever takes
+  // focus and iOS never raises its keyboard. With a mouse or trackpad each
+  // value is a real input (Enter moves on).
+  const coarse = useCoarsePointer();
   const rirOf = (min: string, max: string) => {
     const lo = min.trim() === "" ? null : Number.parseInt(min, 10);
     const hi = max.trim() === "" ? null : Number.parseInt(max, 10);
@@ -5606,10 +5626,218 @@ function Spotlight({
   const inputRefs = useRef<Partial<Record<EntryKey, HTMLInputElement | null>>>(
     {},
   );
+  const panelRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  /** Every value has been tapped through: Log is armed (ring + focus). */
+  const [ready, setReady] = useState(false);
+  /** The in-app number pad: `fresh` until the first key (which replaces the
+   * value), `typed` = the text so far, `prev` = the value before typing. */
+  const [pad, setPad] = useState<{
+    open: boolean;
+    fresh: boolean;
+    typed: string | null;
+    prev: string;
+  }>({ open: false, fresh: true, typed: null, prev: "" });
+  const [liveMsg, setLiveMsg] = useState("");
+  const wUnit = weightLabel(type, unitLabel(unit));
+  const order = entryOrder({
+    weight: f.weight,
+    effort,
+    unilateral: isUnilateral,
+    splitWeight: isUnilateral && splitWeight,
+  });
+  const isRir = (k: EntryKey) => k === "rir" || k === "rirR";
+  const kindOf = (k: EntryKey): "weight" | "reps" | "rir" =>
+    k === "weight" || k === "weightR" ? "weight" : isRir(k) ? "rir" : "reps";
+  const rirFor = (k: EntryKey) =>
+    k === "rirR" ? rirOf(rirMin2, rirMax2) : rirOf(rirMin, rirMax);
+  /** A value's raw text ("" = empty; RIR as its digit, 5 for 5+). */
+  const textOf = (k: EntryKey): string => {
+    if (k === "weight") return weight;
+    if (k === "weightR") return weight2;
+    if (k === "reps") return reps;
+    if (k === "repsR") return reps2;
+    const r = rirFor(k);
+    return r.value == null ? "" : String(r.value);
+  };
+  /** Last time's value that an empty weight/reps shows (and takes on Next). */
+  const ghostOf = (k: EntryKey): string =>
+    isRir(k) ? "" : ghostText(kindOf(k) as "weight" | "reps", k.endsWith("R"));
+  const setText = (k: EntryKey, t: string) => {
+    setReady(false);
+    if (k === "weight") setWeight(t);
+    else if (k === "weightR") setWeight2(t);
+    else if (k === "reps" || k === "repsR") {
+      setRepsError(null);
+      (k === "reps" ? setReps : setReps2)(t);
+    } else
+      setRirSide(
+        k === "rirR" ? "right" : "left",
+        t === "" ? null : Math.min(5, Number.parseInt(t, 10)),
+      );
+  };
+  const labelFor = (k: EntryKey): string => {
+    if (k === "weight")
+      return !isUnilateral
+        ? "Weight"
+        : splitWeight
+          ? "Left weight"
+          : "Weight, both sides";
+    if (k === "weightR") return "Right weight";
+    if (k === "reps") return isUnilateral ? "Left reps" : "Reps";
+    if (k === "repsR") return "Right reps";
+    if (k === "rir") return isUnilateral ? "Left RIR" : "RIR";
+    return "Right RIR";
+  };
+  const said = (k: EntryKey) => {
+    const v = isRir(k)
+      ? rirFor(k).value == null
+        ? ""
+        : rirFor(k).text
+      : textOf(k);
+    if (v === "") return `${labelFor(k)}, empty`;
+    return `${labelFor(k)}, ${v}${kindOf(k) === "weight" ? ` ${wUnit}` : ""}`;
+  };
+  const announce = (msg: string) => setLiveMsg(msg);
   const activate = (key: EntryKey) => {
     setActiveCol(key);
+    setReady(false);
     if (restStartedAt != null) onStopRest();
   };
+  const selectEntry = (k: EntryKey) => {
+    activate(k);
+    setPad((p) => ({ ...p, fresh: true, typed: null, prev: textOf(k) }));
+  };
+  /** Keeps the active value before moving on: an emptied pad entry goes back
+   * to what it was, and an empty weight/reps takes last time's value it was
+   * showing. An empty RIR stays empty. */
+  function commitActive() {
+    const k = activeCol;
+    if (isRir(k)) return;
+    let t = textOf(k);
+    if (pad.open && pad.typed === "") {
+      t = pad.prev;
+      setText(k, t);
+    }
+    if (t === "" && ghostOf(k)) setText(k, ghostOf(k));
+  }
+  const logButton = () =>
+    dockRef.current?.querySelector<HTMLButtonElement>(
+      '[data-testid="log-set"]',
+    ) ?? null;
+  function advance() {
+    commitActive();
+    haptic();
+    const n = nextEntry(order, activeCol);
+    if (!n) {
+      setPad({ open: false, fresh: true, typed: null, prev: "" });
+      setReady(true);
+      requestAnimationFrame(() => {
+        const b = logButton();
+        b?.focus({ preventScroll: true });
+        if (b && !reducedMotion())
+          b.animate(
+            [
+              { transform: "scale(1)" },
+              { transform: "scale(1.02)", offset: 0.4 },
+              { transform: "scale(1)" },
+            ],
+            { duration: 320, easing: "cubic-bezier(0.2,0,0,1)" },
+          );
+      });
+      announce("All set. Log is ready.");
+      return;
+    }
+    selectEntry(n);
+    announce(`${pad.open ? "Typing " : ""}${said(n)}`);
+    if (!coarse && document.activeElement instanceof HTMLInputElement)
+      requestAnimationFrame(() => inputRefs.current[n]?.focus());
+  }
+  function openPad() {
+    let k = activeCol;
+    if (ready) {
+      k = order[order.length - 1];
+      setActiveCol(k);
+      setReady(false);
+    }
+    setPad({ open: true, fresh: true, typed: null, prev: textOf(k) });
+    if (restStartedAt != null) onStopRest();
+    announce(`Number pad open. ${said(k)}`);
+  }
+  function closePad() {
+    if (pad.open && pad.typed === "" && !isRir(activeCol))
+      setText(activeCol, pad.prev);
+    setPad({ open: false, fresh: true, typed: null, prev: "" });
+    announce(`Done. ${said(activeCol)}`);
+  }
+  function padKey(key: PadKey) {
+    const k = activeCol;
+    const kind = kindOf(k);
+    const r = padPress({
+      text: pad.typed ?? textOf(k),
+      fresh: pad.fresh,
+      key,
+      kind,
+      max:
+        kind === "weight"
+          ? unit === "lb"
+            ? 1000
+            : 500
+          : kind === "reps"
+            ? 100
+            : 5,
+    });
+    if (!r) return;
+    setText(k, r.text);
+    setPad((p) => ({ ...p, fresh: false, typed: r.text }));
+    announce(
+      r.text === "" ? "empty" : kind === "rir" && r.value === 5 ? "5+" : r.text,
+    );
+  }
+  /** A tap on a value box (touch): the active one moves on, any other one is
+   * selected. An empty box with nothing to keep opens the pad instead. */
+  function tapBox(k: EntryKey) {
+    if (k === activeCol && !ready) {
+      if (!pad.open && !isRir(k) && textOf(k) === "" && !ghostOf(k)) {
+        haptic();
+        openPad();
+        return;
+      }
+      advance();
+      return;
+    }
+    haptic();
+    selectEntry(k);
+    announce(`${pad.open ? "Typing " : ""}${said(k)}`);
+  }
+  // Pad open: a tap outside the panel closes it; a hardware keyboard feeds it.
+  const padApi = useRef({ closePad, padKey, advance });
+  padApi.current = { closePad, padKey, advance };
+  useEffect(() => {
+    if (!pad.open) return;
+    const down = (e: PointerEvent) => {
+      if (!panelRef.current?.contains(e.target as Node))
+        padApi.current.closePad();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const api = padApi.current;
+      if (/^[0-9]$/.test(e.key)) api.padKey(Number(e.key));
+      else if (e.key === ".") api.padKey(".");
+      else if (e.key === "Backspace") api.padKey("back");
+      else if (e.key === "Enter") api.advance();
+      else if (e.key === "Escape") api.closePad();
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("keydown", key);
+    };
+  }, [pad.open]);
+
   const fontFor = (text: string, big: boolean) =>
     text.length <= 3
       ? big
@@ -5619,115 +5847,241 @@ function Spotlight({
         ? "clamp(26px,5dvh,36px)"
         : "clamp(22px,4.2dvh,30px)";
 
-  /** One tappable value. The input covers the whole cell (the tap target is
-   * the cell, not the glyphs); the overlay shows the placeholder/formatted
-   * text while the input is empty or unfocused. */
-  function valueCell(o: {
+  type Entry = {
     key: EntryKey;
     testId: string;
     cellTestId: string;
-    ariaLabel: string;
-    label: ReactNode;
     value: string;
-    /** Overlay text (shown while the input is empty). */
-    shown: string;
+    /** Text while empty (no ghost): "–", or the left's reps on a right side
+     * that logs them when blank. */
+    placeholder: string;
+    ghost: string;
     onValue: (raw: string) => void;
     mode: "decimal" | "numeric";
-    big?: boolean;
-    tone?: "up" | "down" | "error" | null;
-    sub?: ReactNode;
-    hint?: number | null;
-    beat?: boolean | null;
-    unitSuffix?: string;
-    /** Last time's value: grey placeholder while empty; a tap takes it. */
-    ghost?: string;
-  }) {
-    const on = activeCol === o.key;
-    const ghosted = o.value === "" && !!o.ghost;
-    const shown = ghosted ? (o.ghost as string) : o.shown;
+    tone: "up" | "down" | "error" | null;
+  };
+  function entryOf(k: EntryKey): Entry {
+    const sideR = k.endsWith("R");
+    const sd = !isUnilateral ? null : sideR ? "right" : "left";
+    if (kindOf(k) === "weight") {
+      const cmp =
+        !isUnilateral && f.weight ? comparison("weight", weight) : null;
+      return {
+        key: k,
+        testId: sideR ? "weight-field-right" : "weight-field",
+        cellTestId: sideR ? "entry-col-weight-right" : "entry-col-weight",
+        value: sideR ? weight2 : weight,
+        placeholder: "–",
+        ghost: ghostOf(k),
+        onValue: (raw) => setText(k, sanitizeNumeric(raw, { decimal: true })),
+        mode: "decimal",
+        tone: weightError
+          ? "error"
+          : cmp?.state === "up" || cmp?.state === "down"
+            ? cmp.state
+            : null,
+      };
+    }
+    if (kindOf(k) === "reps") {
+      const val = sideR ? reps2 : reps;
+      const last =
+        sd === "right" ? ghostRight.reps : sd === "left" ? ghost.reps : null;
+      const cmp =
+        sd == null
+          ? comparison("reps", val)
+          : compareToLast(
+              val.trim() === "" ? null : Number.parseFloat(val),
+              last ?? null,
+              "",
+            );
+      return {
+        key: k,
+        testId: sd == null ? "reps-field" : `reps-field-${sd}`,
+        cellTestId: sd == null ? "entry-col-reps" : `entry-col-reps-${sd}`,
+        value: val,
+        // Bodyweight: a blank right side logs the left's reps, so show them.
+        placeholder: sideR && !f.weight && reps.trim() !== "" ? reps : "–",
+        ghost: ghostOf(k),
+        onValue: (raw) => setText(k, sanitizeNumeric(raw)),
+        mode: "numeric",
+        tone:
+          repsError != null && repsError === sd
+            ? "error"
+            : cmp.state === "up" || cmp.state === "down"
+              ? cmp.state
+              : null,
+      };
+    }
+    const r = rirFor(k);
+    const prev = r.value == null ? "" : r.text;
+    return {
+      key: k,
+      testId: sd == null ? "rir-column" : `rir-column-${sd}`,
+      cellTestId: sd == null ? "entry-col-rir" : `entry-col-rir-${sd}`,
+      value: prev,
+      placeholder: "–",
+      ghost: "",
+      // A deletion clears; otherwise the newest digit wins, so typing over a
+      // value replaces it (RIR is one digit, 5 means 5+).
+      onValue: (raw) => {
+        const digits = raw.replace(/\D/g, "");
+        if (raw.length < prev.length || digits === "") setText(k, "");
+        else setText(k, digits.slice(-1));
+      },
+      mode: "numeric",
+      tone: null,
+    };
+  }
+
+  /** The value inside a box: the real input (desktop) or its inert mirror
+   * (touch: no pointer, no tab stop, hidden from assistive tech, inputmode
+   * none, so iOS has nothing to focus), plus the text shown over it. */
+  function valueText(
+    e: Entry,
+    o: {
+      font: (text: string) => string;
+      weightClass: string;
+      hint: boolean;
+      unitSuffix?: string;
+    },
+  ) {
+    const typing = pad.open && activeCol === e.key && pad.typed != null;
+    const ghosted = e.value === "" && !!e.ghost && !typing;
+    const shown = typing
+      ? pad.typed || "–"
+      : ghosted
+        ? e.ghost
+        : e.value || e.placeholder;
+    return (
+      <>
+        <input
+          ref={(el) => {
+            inputRefs.current[e.key] = el;
+          }}
+          inputMode={coarse ? "none" : e.mode}
+          pattern={e.mode === "decimal" ? "[0-9]*[.]?[0-9]*" : "[0-9]*"}
+          autoComplete="off"
+          enterKeyHint="next"
+          tabIndex={coarse ? -1 : undefined}
+          aria-hidden={coarse || undefined}
+          data-big-input
+          value={e.value}
+          onChange={(ev) => e.onValue(ev.target.value)}
+          onKeyDown={(ev) => {
+            if (ev.key !== "Enter") return;
+            ev.preventDefault();
+            advance();
+          }}
+          onFocus={(ev) => {
+            activate(e.key);
+            revealEntryField(ev.currentTarget);
+          }}
+          // A click on a ghost takes last time's value (boss r2 note 9); on
+          // the click, not on focus, so focus alone never merges the ghost.
+          onClick={() => {
+            setActiveCol(e.key);
+            if (ghosted) e.onValue(e.ghost);
+          }}
+          className={cn(
+            "peer num absolute inset-0 size-full min-w-0 bg-transparent p-0 text-center leading-none tracking-tight outline-none",
+            o.weightClass,
+            coarse && "pointer-events-none opacity-0",
+          )}
+          style={{ fontSize: o.font(e.value || shown) }}
+          aria-label={labelFor(e.key)}
+          placeholder={ghosted ? e.ghost : undefined}
+          data-ghost={ghosted ? e.ghost : undefined}
+          aria-invalid={e.tone === "error" ? true : undefined}
+          data-testid={e.testId}
+        />
+        <span
+          aria-hidden="true"
+          className={cn(
+            "num flex items-center leading-none tracking-tight whitespace-pre",
+            o.weightClass,
+            !coarse && "peer-focus:invisible",
+            !coarse && e.value !== "" && "invisible",
+            ghosted && "text-disabled",
+          )}
+          style={{ fontSize: o.font(shown) }}
+          data-testid={ghosted ? `${e.testId}-ghost` : undefined}
+        >
+          {shown}
+          {o.hint && (
+            <span className="ml-0.5 text-[0.62em] font-bold text-accent-ink opacity-70">
+              ›
+            </span>
+          )}
+          {o.unitSuffix && (
+            <span className="visible inline-block w-0 whitespace-nowrap">
+              <small className="pl-1 text-[13px] font-semibold tracking-normal text-soft">
+                {o.unitSuffix}
+              </small>
+            </span>
+          )}
+        </span>
+      </>
+    );
+  }
+
+  /** Touch: the whole box is the tap target (select, or keep it and go on). */
+  function tapTarget(e: Entry, className: string) {
+    if (!coarse) return null;
+    const on = activeCol === e.key && !ready;
+    return (
+      <button
+        type="button"
+        className={cn("absolute z-10 touch-manipulation rounded-sm", className)}
+        aria-label={`${said(e.key)}${on ? ". Tap to keep it and go on" : ""}`}
+        aria-pressed={on}
+        onClick={() => tapBox(e.key)}
+      />
+    );
+  }
+
+  /** A bilateral value: the large number, its label, and the vs-last line. */
+  function bigCell(
+    k: EntryKey,
+    o: {
+      label: ReactNode;
+      big: boolean;
+      sub?: ReactNode;
+      beat?: boolean | null;
+      hint?: number | null;
+      unitSuffix?: string;
+    },
+  ) {
+    const e = entryOf(k);
+    const on = activeCol === k;
     return (
       <div
-        key={o.cellTestId}
+        key={e.cellTestId}
         className={cn(
           "relative flex min-w-0 flex-col items-center pb-[clamp(4px,1.1dvh,10px)]",
           on ? "text-ink" : "text-soft",
         )}
-        data-testid={o.cellTestId}
+        data-testid={e.cellTestId}
         data-active={on ? "true" : "false"}
         data-hint={o.hint ?? undefined}
         data-beat={o.beat == null ? undefined : o.beat ? "true" : "false"}
       >
+        {tapTarget(e, "inset-0")}
         <span className="relative flex h-[clamp(44px,6dvh,52px)] w-full items-center justify-center">
-          <input
-            ref={(el) => {
-              inputRefs.current[o.key] = el;
-            }}
-            inputMode={o.mode}
-            pattern={o.mode === "decimal" ? "[0-9]*[.]?[0-9]*" : "[0-9]*"}
-            autoComplete="off"
-            enterKeyHint="done"
-            data-big-input
-            value={o.value}
-            onChange={(e) => o.onValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.preventDefault();
-            }}
-            // The caret goes where the tap lands; nothing selects the value
-            // (boss r2 note 5, reversing the 2026-11-25 select-on-focus).
-            onFocus={(e) => {
-              activate(o.key);
-              revealEntryField(e.currentTarget);
-            }}
-            // Real focus is the single source of truth for the active value
-            // (iOS sim report issue 1): the old onPointerDown re-rendered the
-            // ruler before iOS moved focus, and WebKit treats a tap that
-            // changes content on press as a hover, so focus and the digits
-            // stayed in the previous field (Weight 105 -> tap Reps -> 5 gave
-            // 1055). An already-focused input fires no focus event, so its
-            // click still moves the ruler and underline back here.
-            onClick={() => {
-              setActiveCol(o.key);
-              // A tap on a ghost takes last time's value (boss r2 note 9).
-              // On the tap, not on focus: focus alone (keyboard, autofill,
-              // a programmatic fill) must not merge the ghost into typing.
-              if (ghosted) o.onValue(o.ghost as string);
-            }}
-            className="peer num absolute inset-0 size-full min-w-0 bg-transparent p-0 text-center leading-none font-bold tracking-tight outline-none"
-            style={{ fontSize: fontFor(o.value || shown, !!o.big) }}
-            aria-label={o.ariaLabel}
-            placeholder={ghosted ? o.ghost : undefined}
-            data-ghost={ghosted ? o.ghost : undefined}
-            aria-invalid={o.tone === "error" ? true : undefined}
-            data-testid={o.testId}
-          />
-          <span
-            aria-hidden="true"
-            className={cn(
-              "num leading-none font-bold tracking-tight whitespace-pre peer-focus:invisible",
-              o.value !== "" && "invisible",
-              ghosted && "text-(--color-text-disabled)",
-            )}
-            style={{ fontSize: fontFor(shown, !!o.big) }}
-            data-testid={ghosted ? `${o.testId}-ghost` : undefined}
-          >
-            {shown}
-            {o.unitSuffix && (
-              <span className="visible inline-block w-0 whitespace-nowrap">
-                <small className="pl-1 text-[13px] font-semibold tracking-normal text-soft">
-                  {o.unitSuffix}
-                </small>
-              </span>
-            )}
-          </span>
+          {valueText(e, {
+            font: (t) => fontFor(t, o.big),
+            weightClass: cn("font-bold", on && pad.open && "text-accent-ink"),
+            hint: coarse && on && !ready,
+            unitSuffix: o.unitSuffix,
+          })}
         </span>
         <span
           className={cn(
             "flex h-6 items-center justify-center gap-1 text-xs font-semibold",
-            o.tone === "error"
+            e.tone === "error"
               ? "text-neg"
-              : o.tone === "up"
+              : e.tone === "up"
                 ? "text-accent-ink"
-                : o.tone === "down"
+                : e.tone === "down"
                   ? "text-warn"
                   : "text-soft",
           )}
@@ -5742,156 +6096,66 @@ function Spotlight({
     );
   }
 
-  const wUnit = weightLabel(type, unitLabel(unit));
+  const compareLine = (key: "weight" | "reps", text: string) => {
+    const cmp = comparison(key, text);
+    return (
+      <span
+        className={cn(
+          "num min-h-4 px-1 text-center text-2xs leading-4 font-semibold text-balance [@media(max-height:700px)]:sr-only",
+          cmp.state === "up" && "text-accent-ink",
+          cmp.state === "down" && "text-warn",
+          (cmp.state === "same" || cmp.state === "none") &&
+            "font-normal text-soft",
+        )}
+        data-testid={`${key}-compare`}
+      >
+        {cmp.text}
+      </span>
+    );
+  };
 
-  function weightCellFor(sd: "both" | "left" | "right", big: boolean) {
-    const key: EntryKey = sd === "right" ? "weightR" : "weight";
-    const val = sd === "right" ? weight2 : weight;
-    const set = sd === "right" ? setWeight2 : setWeight;
-    const cmp =
-      sd === "both" && !isUnilateral ? comparison("weight", val) : null;
-    return valueCell({
-      key,
-      testId: sd === "right" ? "weight-field-right" : "weight-field",
-      cellTestId:
-        sd === "right" ? "entry-col-weight-right" : "entry-col-weight",
-      ariaLabel:
-        sd === "left"
-          ? "Left weight"
-          : sd === "right"
-            ? "Right weight"
-            : isUnilateral
-              ? "Weight, both sides"
-              : "Weight",
-      label:
-        sd === "both" ? (
-          <>
-            {isUnilateral ? (
-              <>
-                {wUnit}
-                <SideTag side="both" />
-              </>
-            ) : (
-              "Weight"
-            )}
-            {barLoaded && (
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() =>
-                  onOpenPlates(
-                    weight.trim() === "" ? null : Number.parseFloat(weight),
-                  )
-                }
-                className="relative ml-1 flex h-7 items-center rounded-sm bg-secondary px-2 text-xs font-semibold text-ink transition-colors duration-100 after:absolute after:-inset-x-1 after:-inset-y-2 hover:bg-active"
-                data-testid="set-plates"
-              >
-                plates
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <SideTag side={sd} />
-            {wUnit}
-          </>
-        ),
-      value: val,
-      shown: val === "" ? "–" : val,
-      ghost: ghostText("weight", sd === "right"),
-      onValue: set,
-      mode: "decimal",
-      big,
-      unitSuffix: !isUnilateral ? wUnit : undefined,
-      tone: weightError ? "error" : (cmp?.state as "up" | "down" | null),
-      beat: cmp ? cmp.state === "up" : null,
-      sub: cmp ? (
-        <span
-          className={cn(
-            "num min-h-4 px-1 text-center text-2xs leading-4 font-semibold text-balance [@media(max-height:700px)]:sr-only",
-            cmp.state === "up" && "text-accent-ink",
-            cmp.state === "down" && "text-warn",
-            (cmp.state === "same" || cmp.state === "none") &&
-              "font-normal text-soft",
+  function weightCell() {
+    const cmp = comparison("weight", weight);
+    return bigCell("weight", {
+      label: (
+        <>
+          Weight
+          {barLoaded && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() =>
+                onOpenPlates(
+                  weight.trim() === "" ? null : Number.parseFloat(weight),
+                )
+              }
+              className="relative z-20 ml-1 flex h-7 items-center rounded-sm bg-secondary px-2 text-xs font-semibold text-ink transition-colors duration-100 after:absolute after:-inset-x-1 after:-inset-y-2 hover:bg-active"
+              data-testid="set-plates"
+            >
+              plates
+            </button>
           )}
-          data-testid="weight-compare"
-        >
-          {cmp.text}
-        </span>
-      ) : null,
+        </>
+      ),
+      big: true,
+      unitSuffix: wUnit,
+      beat: cmp.state === "up",
+      sub: compareLine("weight", weight),
     });
   }
 
-  function repsCellFor(sd: "both" | "left" | "right") {
-    const key: EntryKey = sd === "right" ? "repsR" : "reps";
-    const val = sd === "right" ? reps2 : reps;
-    const set = sd === "right" ? setReps2 : setReps;
-    // Bodyweight: a blank right side logs the left's reps, so show them.
-    const placeholder =
-      sd === "right" && !f.weight && reps.trim() !== "" ? reps : "–";
-    const last =
-      sd === "right" ? ghostRight.reps : sd === "left" ? ghost.reps : null;
-    const sideCmp =
-      sd === "both"
-        ? null
-        : compareToLast(
-            val.trim() === "" ? null : Number.parseFloat(val),
-            last ?? null,
-            "",
-          );
-    const cmp = sd === "both" ? comparison("reps", val) : null;
-    const err = repsError != null && repsError === sd;
-    return valueCell({
-      key,
-      testId: sd === "both" ? "reps-field" : `reps-field-${sd}`,
-      cellTestId: sd === "both" ? "entry-col-reps" : `entry-col-reps-${sd}`,
-      ariaLabel:
-        sd === "both" ? "Reps" : `${sd === "left" ? "Left" : "Right"} reps`,
+  function repsCell() {
+    return bigCell("reps", {
       label: "Reps",
-      value: val,
-      shown: val === "" ? placeholder : val,
-      ghost: ghostText("reps", sd === "right"),
-      onValue: (v) => {
-        setRepsError(null);
-        set(v);
-      },
-      mode: "numeric",
-      big: sd === "both",
-      tone: err
-        ? "error"
-        : (cmp ?? sideCmp)?.state === "up"
-          ? "up"
-          : (cmp ?? sideCmp)?.state === "down"
-            ? "down"
-            : null,
-      beat: cmp ? cmp.state === "up" : null,
-      sub: cmp ? (
-        <span
-          className={cn(
-            "num min-h-4 px-1 text-center text-2xs leading-4 font-semibold text-balance [@media(max-height:700px)]:sr-only",
-            cmp.state === "up" && "text-accent-ink",
-            cmp.state === "down" && "text-warn",
-            (cmp.state === "same" || cmp.state === "none") &&
-              "font-normal text-soft",
-          )}
-          data-testid="reps-compare"
-        >
-          {cmp.text}
-        </span>
-      ) : null,
+      big: true,
+      beat: comparison("reps", reps).state === "up",
+      sub: compareLine("reps", reps),
     });
   }
 
-  function rirCellFor(sd: "both" | "left" | "right") {
-    const key: EntryKey = sd === "right" ? "rirR" : "rir";
-    const r = sd === "right" ? rirOf(rirMin2, rirMax2) : rirOf(rirMin, rirMax);
-    const showHint = rirHintValue != null && r.value == null;
-    return valueCell({
-      key,
-      testId: sd === "both" ? "rir-column" : `rir-column-${sd}`,
-      cellTestId: sd === "both" ? "entry-col-rir" : `entry-col-rir-${sd}`,
-      ariaLabel:
-        sd === "both" ? "RIR" : `${sd === "left" ? "Left" : "Right"} RIR`,
+  function rirCell() {
+    const showHint = rirHintValue != null && rirFor("rir").value == null;
+    return bigCell("rir", {
       label: showHint ? (
         <>
           RIR
@@ -5902,56 +6166,45 @@ function Spotlight({
       ) : (
         "RIR"
       ),
-      value: r.value == null ? "" : r.text,
-      shown: r.text,
-      onValue: (raw) => {
-        const prev = r.value == null ? "" : r.text;
-        const digits = raw.replace(/\D/g, "");
-        // A deletion clears; otherwise the newest digit wins, so typing
-        // over a value replaces it (RIR is one digit, 5 means 5+).
-        if (raw.length < prev.length || digits === "") {
-          setRirSide(sd === "right" ? "right" : "left", null);
-          return;
-        }
-        const d = Number.parseInt(digits.slice(-1), 10);
-        setRirSide(sd === "right" ? "right" : "left", Math.min(5, d));
-      },
-      mode: "numeric",
-      big: sd === "both",
+      big: true,
       hint: rirHintValue,
     });
   }
 
-  const SPLIT_BTN =
-    "flex h-11 shrink-0 items-center gap-1 rounded-sm bg-secondary px-3 text-xs font-semibold text-ink transition-colors duration-100 hover:bg-active md:h-8";
-  const splitToggle = (
-    <button
-      type="button"
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={() => {
-        if (splitWeight) {
-          setSplitWeight(false);
-          setActiveCol("weight");
-        } else {
-          setWeight2Raw(weight);
-          setSplitWeight(true);
-        }
-      }}
-      className={SPLIT_BTN}
-      aria-label={
-        splitWeight ? "Same weight both sides" : "Different weight per side"
-      }
-      data-testid="weight-split-toggle"
-    >
-      <LinkSimple className="size-4" />
-      {splitWeight ? "Same" : "Split"}
-    </button>
-  );
+  /** One box of the per-side stack (36px, a 40px hit area). */
+  function sideBox(k: EntryKey, span2 = false) {
+    const e = entryOf(k);
+    const on = activeCol === k && !ready;
+    return (
+      <div
+        key={e.cellTestId}
+        className={cn(
+          "relative flex h-9 min-w-0 items-center justify-center rounded-sm transition-colors duration-100",
+          span2 && "col-span-2",
+          on ? "bg-accent-selected text-ink" : "bg-surface-2 text-soft",
+          on &&
+            pad.open &&
+            "text-accent-ink shadow-[inset_0_0_0_2px_var(--color-accent-mark)]",
+          e.tone === "error" && "text-neg",
+        )}
+        data-testid={e.cellTestId}
+        data-active={activeCol === k ? "true" : "false"}
+        data-hint={isRir(k) ? (rirHintValue ?? undefined) : undefined}
+      >
+        {tapTarget(e, "inset-x-0 -inset-y-0.5")}
+        {valueText(e, {
+          font: () => "20px",
+          weightClass: "font-[650]",
+          hint: coarse && on,
+        })}
+      </div>
+    );
+  }
 
-  /** Entry values. A plain bilateral exercise keeps one row (weight, reps,
-   * RIR); once per-side is in play (the Both sides / Per side switch shows)
-   * weight sits on its own line and reps/RIR run in one row underneath, one
-   * group per side. */
+  /** Entry values. Bilateral: one row (weight, reps, RIR), or weight on its
+   * own line once the Both sides / Per side switch shows. Per side: one
+   * stack, label | L | R, L/R tags once at the top, weight shared across
+   * both columns (two boxes only when editing a stored uneven pair). */
   function entryValues() {
     if (!showLateralitySwitch) {
       return (
@@ -5959,76 +6212,83 @@ function Spotlight({
           className="grid auto-cols-fr grid-flow-col"
           data-testid="entry-row"
         >
-          {f.weight && weightCellFor("both", true)}
-          {repsCellFor("both")}
-          {effort && rirCellFor("both")}
+          {f.weight && weightCell()}
+          {repsCell()}
+          {effort && rirCell()}
         </div>
       );
     }
-    const weightLine = f.weight ? (
-      <div className="flex items-center gap-2" data-testid="entry-weight-line">
-        {/* Mirror of the Split button so the weight sits on the panel's
-            true center, not pushed left by the control (boss r2 note 3). */}
-        {isUnilateral && (
-          <span
-            aria-hidden="true"
-            className={cn(SPLIT_BTN, "invisible")}
-            data-testid="weight-split-spacer"
-          >
-            <LinkSimple className="size-4" />
-            {splitWeight ? "Same" : "Split"}
-          </span>
-        )}
-        <div
-          className={cn(
-            "grid min-w-0 flex-1",
-            isUnilateral && splitWeight ? "grid-cols-2" : "grid-cols-1",
-          )}
-        >
-          {isUnilateral && splitWeight ? (
-            <>
-              {weightCellFor("left", false)}
-              {weightCellFor("right", false)}
-            </>
-          ) : (
-            weightCellFor("both", true)
-          )}
-        </div>
-        {isUnilateral && splitToggle}
-      </div>
-    ) : null;
     if (!isUnilateral) {
       return (
         <div data-testid="entry-row">
-          {weightLine}
+          {f.weight && (
+            <div data-testid="entry-weight-line">{weightCell()}</div>
+          )}
           <div className="grid auto-cols-fr grid-flow-col">
-            {repsCellFor("both")}
-            {effort && rirCellFor("both")}
+            {repsCell()}
+            {effort && rirCell()}
           </div>
         </div>
       );
     }
-    const side = (sd: "left" | "right") => (
-      <div
-        className="flex min-w-0 flex-1 flex-col rounded-md bg-surface-2/60 pt-1 dark:bg-bg"
-        data-testid={`perside-${sd}`}
+    const sideOn = (s: "L" | "R") =>
+      !ready &&
+      kindOf(activeCol) !== "weight" &&
+      activeCol.endsWith("R") === (s === "R");
+    const rowLabel = (text: string, on: boolean) => (
+      <span
+        aria-hidden="true"
+        className={cn(
+          "text-[13px] font-semibold transition-colors duration-100",
+          on ? "text-ink" : "text-soft",
+        )}
       >
-        <span className="flex justify-center" aria-hidden="true">
-          <SideTag side={sd} long />
-        </span>
-        <div className="grid auto-cols-fr grid-flow-col">
-          {repsCellFor(sd)}
-          {effort && rirCellFor(sd)}
-        </div>
-      </div>
+        {text}
+      </span>
     );
+    const rowOn = (kind: "weight" | "reps" | "rir") =>
+      !ready && kindOf(activeCol) === kind;
     return (
-      <div data-testid="perside-row">
-        {weightLine}
-        <div className="flex gap-2 pt-1 [@media(max-height:700px)]:pt-0">
-          {side("left")}
-          {side("right")}
-        </div>
+      <div
+        className="grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1 pt-1"
+        data-testid="perside-row"
+      >
+        <span />
+        {(["L", "R"] as const).map((s) => (
+          <span key={s} aria-hidden="true" className="flex justify-center">
+            <SideTag
+              side={s === "L" ? "left" : "right"}
+              className={cn(
+                "h-3.5 min-w-[18px] bg-active transition-colors duration-150",
+                sideOn(s) && "bg-accent-ink text-surface",
+              )}
+              testId={`perside-tag-${s === "L" ? "left" : "right"}`}
+            />
+          </span>
+        ))}
+        {f.weight && (
+          <>
+            {rowLabel("Weight", rowOn("weight"))}
+            {splitWeight ? (
+              <>
+                {sideBox("weight")}
+                {sideBox("weightR")}
+              </>
+            ) : (
+              sideBox("weight", true)
+            )}
+          </>
+        )}
+        {rowLabel("Reps", rowOn("reps"))}
+        {sideBox("reps")}
+        {sideBox("repsR")}
+        {effort && (
+          <>
+            {rowLabel("RIR", rowOn("rir"))}
+            {sideBox("rir")}
+            {sideBox("rirR")}
+          </>
+        )}
       </div>
     );
   }
@@ -6036,19 +6296,17 @@ function Spotlight({
   /** The ruler for the active value: fine-tuning, so it appears once the
    * value has something to tune (typed, or last time's / the previous set's
    * grey ghost) or this exercise has a logged set in this session. A bare
-   * first set stays plain keyboard entry. Boss 2026-11-26 note 2: gated on a
-   * logged set alone, a set 1 with last time's numbers in it never showed
-   * the ruler, which read as the ruler having gone. */
+   * first set types on the pad (touch) or the keyboard. Boss 2026-11-26
+   * note 2: gated on a logged set alone, a set 1 with last time's numbers in
+   * it never showed the ruler, which read as the ruler having gone. */
   const activeHasValue = (() => {
-    const col = activeCol as EntryKey;
+    const col = activeCol;
     if (col === "weight" || col === "weightR") {
       const sideR = col === "weightR";
       return (sideR ? weight2 : weight) !== "" || !!ghostText("weight", sideR);
     }
     if (col === "rir" || col === "rirR") {
-      const r =
-        col === "rirR" ? rirOf(rirMin2, rirMax2) : rirOf(rirMin, rirMax);
-      return r.value != null || rirHintValue != null;
+      return rirFor(col).value != null || rirHintValue != null;
     }
     const sideR = col === "repsR";
     return (sideR ? rightReps : reps) !== "" || !!ghostText("reps", sideR);
@@ -6056,91 +6314,116 @@ function Spotlight({
   const showRuler = rulerEnabled || activeHasValue;
   function entryRuler() {
     if (!showRuler) return null;
-    const stopRest = () => {
-      if (restStartedAt != null) onStopRest();
-    };
+    const col = activeCol;
     const sideName = (r: boolean) => (r ? "Right" : "Left");
-    const col = activeCol as EntryKey;
+    const shared = {
+      onStart: () => {
+        if (restStartedAt != null) onStopRest();
+      },
+      onTap: advance,
+      editing: pad.open,
+      typed: pad.open ? pad.typed : null,
+      ready,
+    };
+    const num = (t: string) => (t === "" ? null : Number.parseFloat(t));
     if ((col === "weight" || col === "weightR") && f.weight) {
       const sideR = col === "weightR";
-      // An empty value sits the ruler on last time's ghost.
       const typed = sideR ? weight2 : weight;
-      const val = typed || ghostText("weight", sideR);
       const g = sideR ? hintRight.weightKg : hint.weightKg;
+      const gText = ghostText("weight", sideR);
       const split = isUnilateral && splitWeight;
       return (
         <Ruler
           key={col}
-          value={Number.parseFloat(val) || 0}
+          {...shared}
+          value={num(typed)}
+          rest={num(gText) ?? (g != null ? toDisplayWeight(g, unit) : 0)}
           min={0}
           max={unit === "lb" ? 1000 : 500}
           step={unit === "lb" ? 1 : 0.5}
-          majorEvery={10}
-          midEvery={5}
-          pxPerStep={unit === "lb" ? 8 : 9}
+          pps={unit === "lb" ? 9 : 10}
+          labelEvery={5}
           jump={fieldStep("weight", unit)}
           ghost={g != null ? toDisplayWeight(g, unit) : null}
-          // Empty field: the readout is the grey ghost (or "–"), never an
-          // ink 0 that reads as a value about to be logged.
-          emptyText={typed ? undefined : val || "–"}
+          // Empty: the pill shows the grey ghost (or "–"), never an ink 0
+          // that reads as a value about to be logged.
+          emptyText={gText || "–"}
           label={split ? `${sideName(sideR)} weight ruler` : "Weight ruler"}
-          unit={split ? `${wUnit} · ${sideName(sideR).toLowerCase()}` : wUnit}
+          unit={wUnit}
           testId="weight-ruler"
-          onStart={stopRest}
-          onChange={(v) => (sideR ? setWeight2 : setWeight)(String(v))}
+          onChange={(v) => setText(col, String(v))}
         />
       );
     }
     if ((col === "rir" || col === "rirR") && effort) {
       const sideR = col === "rirR";
-      const r = sideR ? rirOf(rirMin2, rirMax2) : rirOf(rirMin, rirMax);
       return (
         <Ruler
           key={col}
-          value={r.value ?? rirHintValue ?? 2}
+          {...shared}
+          value={rirFor(col).value}
+          rest={rirHintValue ?? 2}
           min={0}
           max={5}
           step={1}
-          majorEvery={1}
-          pxPerStep={48}
+          pps={50}
+          labelEvery={1}
           jump={1}
           ghost={rirHintValue}
           format={(v) => (v >= 5 ? "5+" : String(v))}
-          emptyText={r.value == null ? "–" : undefined}
+          emptyText="–"
           label={isUnilateral ? `${sideName(sideR)} RIR ruler` : "RIR ruler"}
-          unit={isUnilateral ? `RIR · ${sideName(sideR).toLowerCase()}` : "RIR"}
+          unit="RIR"
           testId="rir-ruler"
-          onStart={stopRest}
-          onChange={(v) => setRirSide(sideR ? "right" : "left", v)}
+          onChange={(v) => setText(col, String(v))}
         />
       );
     }
     const sideR = col === "repsR";
     const typedReps = sideR ? rightReps : reps;
-    const val = typedReps || ghostText("reps", sideR);
+    const gText = ghostText("reps", sideR);
+    const g = (sideR ? hintRight.reps : hint.reps) ?? null;
     return (
       <Ruler
         key={sideR ? "repsR" : "reps"}
-        value={Number.parseFloat(val) || 0}
+        {...shared}
+        value={num(typedReps)}
+        rest={num(gText) ?? g ?? 0}
         min={0}
         max={100}
         step={1}
-        majorEvery={5}
-        midEvery={1}
-        pxPerStep={18}
+        pps={24}
+        labelEvery={2}
         jump={1}
-        ghost={(sideR ? hintRight.reps : hint.reps) ?? null}
-        emptyText={typedReps ? undefined : val || "–"}
+        ghost={g}
+        emptyText={gText || "–"}
         label={isUnilateral ? `${sideName(sideR)} reps ruler` : "Reps ruler"}
-        unit={isUnilateral ? `reps · ${sideName(sideR).toLowerCase()}` : "reps"}
+        unit="reps"
         testId="reps-ruler"
-        onStart={stopRest}
-        onChange={(v) => {
-          setRepsError(null);
-          (sideR ? setReps2 : setReps)(String(v));
-        }}
+        onChange={(v) => setText(sideR ? "repsR" : "reps", String(v))}
       />
     );
+  }
+
+  /** "Same both sides": the right side takes the left's reps and RIR (the
+   * weight is already shared). */
+  function sameBothSides(btn: HTMLButtonElement) {
+    haptic();
+    setReady(false);
+    setRepsError(null);
+    setReps2Raw(reps);
+    setRirMin2(rirMin);
+    setRirMax2(rirMax);
+    announce("Right reps and RIR now match left");
+    if (!reducedMotion())
+      btn.animate(
+        [
+          {},
+          { backgroundColor: "var(--color-accent-bg-selected)", offset: 0.3 },
+          {},
+        ],
+        { duration: 500, easing: "cubic-bezier(0.2,0,0,1)" },
+      );
   }
 
   // Per side, Log stays quiet until every side has what it needs: a set with
@@ -6257,6 +6540,7 @@ function Spotlight({
     return (
       <div
         className="relative z-10 min-h-0 overflow-y-auto overscroll-contain rounded-t-lg bg-surface px-4 pt-2"
+        ref={panelRef}
         data-testid="entry-panel"
         data-set-index={index}
       >
@@ -6293,51 +6577,85 @@ function Spotlight({
           className="sticky bottom-0 z-10 -mx-4 bg-surface px-4"
           data-entry-footer
         >
-          {showRuler && (
-            // Keyboard-short screens drop the ruler's readout: it repeats
-            // the focused field just above, and its 32px is what lets the
-            // whole weight row clear the Now row and the footer (iPhone with
-            // the keyboard up, 360x380).
-            <div className="mt-2 rounded-sm bg-surface-2 dark:bg-bg in-data-[short=true]:[&_[data-testid$=-ruler-readout]]:hidden">
-              {entryRuler()}
-            </div>
+          {showRuler && <div className="mt-2">{entryRuler()}</div>}
+          {pad.open && (
+            <NumberPad
+              label={labelFor(activeCol)}
+              decimal={kindOf(activeCol) === "weight"}
+              nextLabel={(() => {
+                const n = nextEntry(order, activeCol);
+                return n ? labelFor(n) : null;
+              })()}
+              onKey={padKey}
+              onNext={advance}
+            />
           )}
+          <p className="sr-only" aria-live="polite" data-testid="entry-live">
+            {liveMsg}
+          </p>
 
-          <div className="pt-[clamp(8px,1.4dvh,12px)] pb-[max(clamp(12px,3.2dvh,34px),env(safe-area-inset-bottom))]">
-            <Button
-              size="lg"
-              variant={logQuiet ? "outline" : undefined}
-              className={cn(
-                "h-[clamp(48px,7dvh,60px)] w-full rounded-lg text-[19px] font-bold",
-                logQuiet
-                  ? "bg-surface-2 text-soft hover:bg-surface-hover"
-                  : "bg-action text-on-action hover:bg-action-hover dark:bg-accent dark:text-on-accent dark:hover:bg-accent-hover",
+          <div
+            ref={dockRef}
+            className="flex flex-col gap-2 pt-[clamp(8px,1.4dvh,12px)] pb-[max(clamp(12px,3.2dvh,34px),env(safe-area-inset-bottom))]"
+          >
+            {isUnilateral && f.reps && (
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => sameBothSides(e.currentTarget)}
+                className="flex h-10 items-center justify-center gap-1.5 rounded-sm bg-surface-2 text-[13px] font-semibold text-soft transition-colors duration-100 hover:bg-surface-hover active:bg-active"
+                data-testid="same-both-sides"
+              >
+                <ArrowsLeftRight className="size-4" />
+                Same both sides
+              </button>
+            )}
+            <div className="flex gap-2">
+              <Button
+                size="lg"
+                variant={logQuiet ? "outline" : undefined}
+                className={cn(
+                  "h-[clamp(48px,7dvh,60px)] min-w-0 flex-1 rounded-lg text-[19px] font-bold",
+                  ready &&
+                    !logQuiet &&
+                    "ring-[3px] ring-accent-mark ring-offset-2 ring-offset-surface",
+                  logQuiet
+                    ? "bg-surface-2 text-soft hover:bg-surface-hover"
+                    : "bg-action text-on-action hover:bg-action-hover dark:bg-accent dark:text-on-accent dark:hover:bg-accent-hover",
+                )}
+                onClick={submit}
+                data-testid="log-set"
+                data-ready={logQuiet ? "false" : "true"}
+                data-armed={ready ? "true" : undefined}
+              >
+                {logQuiet ? (
+                  <span className="text-base font-semibold">
+                    Add {missingSide} to log
+                  </span>
+                ) : (
+                  <>
+                    <Check className="size-5" weight="bold" />
+                    {isEditing
+                      ? "Save"
+                      : logLabel({
+                          weight,
+                          reps,
+                          weightUnit: unitLabel(unit),
+                          setNo: index + 1,
+                          unilateral: isUnilateral,
+                          rightWeight,
+                          rightReps: reps2,
+                        })}
+                  </>
+                )}
+              </Button>
+              {coarse && (
+                <KeypadButton
+                  open={pad.open}
+                  onClick={() => (pad.open ? closePad() : openPad())}
+                />
               )}
-              onClick={submit}
-              data-testid="log-set"
-              data-ready={logQuiet ? "false" : "true"}
-            >
-              {logQuiet ? (
-                <span className="text-base font-semibold">
-                  Add {missingSide} to log
-                </span>
-              ) : (
-                <>
-                  <Check className="size-5" weight="bold" />
-                  {isEditing
-                    ? "Save"
-                    : logLabel({
-                        weight,
-                        reps,
-                        weightUnit: unitLabel(unit),
-                        setNo: index + 1,
-                        unilateral: isUnilateral,
-                        rightWeight,
-                        rightReps: reps2,
-                      })}
-                </>
-              )}
-            </Button>
+            </div>
           </div>
         </div>
         {detailsDialog}
