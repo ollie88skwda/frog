@@ -526,7 +526,7 @@ function RirSegmented({
  * sticky Now row and its pinned ruler/Log footer (both overlay the scroll
  * area, so the browser's own scroll-into-view leaves the field under them). */
 function revealEntryField(el: Element | null) {
-  if (!(el instanceof HTMLInputElement)) return;
+  if (!el) return;
   const panel = el.closest<HTMLElement>('[data-testid="entry-panel"]');
   if (!panel) return;
   const top =
@@ -5810,6 +5810,17 @@ function Spotlight({
     selectEntry(k);
     announce(`${pad.open ? "Typing " : ""}${said(k)}`);
   }
+  // The active value stays in view above the pinned ruler/pad/Log, which
+  // grows when the pad opens (no input focus on touch to scroll it there).
+  const revealKey = `${activeCol}:${pad.open}`;
+  useEffect(() => {
+    if (!revealKey) return;
+    revealEntryField(
+      panelRef.current?.querySelector(
+        '[data-testid^="entry-col"][data-active="true"]',
+      ) ?? null,
+    );
+  }, [revealKey]);
   // Pad open: a tap outside the panel closes it; a hardware keyboard feeds it.
   const padApi = useRef({ closePad, padKey, advance });
   padApi.current = { closePad, padKey, advance };
@@ -6031,7 +6042,10 @@ function Spotlight({
     return (
       <button
         type="button"
-        className={cn("absolute z-10 touch-manipulation rounded-sm", className)}
+        className={cn(
+          "absolute z-[1] touch-manipulation rounded-sm",
+          className,
+        )}
         aria-label={`${said(e.key)}${on ? ". Tap to keep it and go on" : ""}`}
         aria-pressed={on}
         onClick={() => tapBox(e.key)}

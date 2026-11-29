@@ -26,45 +26,51 @@ test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
-test("item 1: the last tapped value owns the keyboard, the ruler and the highlight", async ({
-  page,
-}) => {
-  const EX = await makeExercise(page, "UxRir");
-  await startSessionWith(page, EX);
-  // One set logged first, so the ruler is offered (item 2).
-  await logBilateralSet(page, "50", "10");
-  await page.getByTestId("add-set").click();
-  await expect(page.getByTestId("reps-field")).toBeVisible();
+// Typing into the value fields is the mouse/keyboard path; on touch they
+// are typed on Frog's own pad (Drum tape, 2026-11-29).
+test.describe("with a mouse and keyboard", () => {
+  test.use({ hasTouch: false, isMobile: false });
 
-  // Tap reps, then RIR, then type: the digit must land in RIR, not reps.
-  await page.getByTestId("reps-field").fill("10");
-  await page.getByTestId("reps-field").click();
-  await page.getByTestId("rir-column").click();
-  await page.keyboard.type("3");
-  await shot(page, "1");
-  await expect(page.getByTestId("reps-field")).toHaveValue("10");
-  await expect(page.getByTestId("rir-column")).toHaveValue("3");
+  test("item 1: the last tapped value owns the keyboard, the ruler and the highlight", async ({
+    page,
+  }) => {
+    const EX = await makeExercise(page, "UxRir");
+    await startSessionWith(page, EX);
+    // One set logged first, so the ruler is offered (item 2).
+    await logBilateralSet(page, "50", "10");
+    await page.getByTestId("add-set").click();
+    await expect(page.getByTestId("reps-field")).toBeVisible();
 
-  // Tap reps again: the ruler and the highlight move back onto reps.
-  await page.getByTestId("reps-field").click();
-  await expect(page.getByTestId("reps-ruler")).toBeVisible();
-  await expect(page.getByTestId("rir-ruler")).toHaveCount(0);
-  await expect(page.getByTestId("entry-col-reps")).toHaveAttribute(
-    "data-active",
-    "true",
-  );
-  await expect(page.getByTestId("entry-col-rir")).toHaveAttribute(
-    "data-active",
-    "false",
-  );
-  // The caret lands where tapped (boss r2 note 5), so the digit goes into
-  // reps at the caret; park it after the existing value.
-  await page
-    .getByTestId("reps-field")
-    .evaluate((el: HTMLInputElement) =>
-      el.setSelectionRange(el.value.length, el.value.length),
+    // Tap reps, then RIR, then type: the digit must land in RIR, not reps.
+    await page.getByTestId("reps-field").fill("10");
+    await page.getByTestId("reps-field").click();
+    await page.getByTestId("rir-column").click();
+    await page.keyboard.type("3");
+    await shot(page, "1");
+    await expect(page.getByTestId("reps-field")).toHaveValue("10");
+    await expect(page.getByTestId("rir-column")).toHaveValue("3");
+
+    // Tap reps again: the ruler and the highlight move back onto reps.
+    await page.getByTestId("reps-field").click();
+    await expect(page.getByTestId("reps-ruler")).toBeVisible();
+    await expect(page.getByTestId("rir-ruler")).toHaveCount(0);
+    await expect(page.getByTestId("entry-col-reps")).toHaveAttribute(
+      "data-active",
+      "true",
     );
-  await page.keyboard.type("8");
-  await expect(page.getByTestId("reps-field")).toHaveValue("108");
-  await expect(page.getByTestId("rir-column")).toHaveValue("3");
+    await expect(page.getByTestId("entry-col-rir")).toHaveAttribute(
+      "data-active",
+      "false",
+    );
+    // The caret lands where tapped (boss r2 note 5), so the digit goes into
+    // reps at the caret; park it after the existing value.
+    await page
+      .getByTestId("reps-field")
+      .evaluate((el: HTMLInputElement) =>
+        el.setSelectionRange(el.value.length, el.value.length),
+      );
+    await page.keyboard.type("8");
+    await expect(page.getByTestId("reps-field")).toHaveValue("108");
+    await expect(page.getByTestId("rir-column")).toHaveValue("3");
+  });
 });

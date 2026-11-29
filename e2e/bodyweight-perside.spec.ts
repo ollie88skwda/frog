@@ -1,6 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 import { EMAIL, PASSWORD, signIn, waitForExercise } from "./helpers";
-import { finishSession, openSetTypeMenu } from "./spotlight-helpers";
+import {
+  finishSession,
+  openSetTypeMenu,
+  padType,
+  selectValue,
+} from "./spotlight-helpers";
 
 // Bodyweight-reps exercises have no weight field. A per-side (unilateral) set
 // must show a real, editable right-side reps input (defaulting to the left
@@ -107,14 +112,13 @@ test("unilateral bodyweight: right reps can be cleared and retyped (no snap-back
 
   await page.getByTestId("reps-field-left").fill("10");
   const reps = page.getByTestId("reps-field-right");
-  await reps.click();
-  await reps.pressSequentially("12");
+  await selectValue(page, "reps-field-right");
+  await padType(page, "12");
   await expect(reps).toHaveValue("12");
-  await reps.press("Backspace");
-  await reps.press("Backspace");
+  await padType(page, "<<");
   // Cleared input stays empty instead of snapping back to the left's 10.
   await expect(reps).toHaveValue("");
-  await reps.pressSequentially("8");
+  await padType(page, "8");
   await expect(reps).toHaveValue("8");
 
   // Left side still holds its own value.

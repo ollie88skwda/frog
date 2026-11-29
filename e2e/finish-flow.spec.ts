@@ -143,6 +143,13 @@ test("Save as routine and Copy workout from history detail", async ({
   await page.goto(`/history/${id}`);
   await page.getByTestId("copy-workout-btn").click();
   await expect(page).toHaveURL(new RegExp(`/session/(?!${id})`));
-  await expect(page.getByTestId("weight-field")).toHaveValue("100");
-  await expect(page.getByTestId("reps-field")).toHaveValue("5");
+  // The copied sets are last time's grey values, taken with a tap.
+  await expect(page.getByTestId("weight-field")).toHaveAttribute(
+    "data-ghost",
+    "100",
+  );
+  await expect(page.getByTestId("reps-field")).toHaveAttribute(
+    "data-ghost",
+    "5",
+  );
 });

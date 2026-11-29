@@ -139,3 +139,42 @@ export async function expectConditionsText(page: Page, text: string) {
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("conditions-chip")).toHaveCount(0);
 }
+
+/** The value box around a field: on touch the box is the tap target and the
+ * field inside it is an inert mirror (Drum tape, 2026-11-29). */
+export function valueBox(page: Page, field: string) {
+  const id = field
+    .replace(/^weight-field/, "entry-col-weight")
+    .replace(/^reps-field/, "entry-col-reps")
+    .replace(/^rir-column/, "entry-col-rir");
+  return page.getByTestId(id);
+}
+
+/** Makes `field` the active value, the way a thumb does: tap its box. A tap
+ * on the box that is already active would keep it and move on, so it is
+ * skipped. */
+export async function selectValue(page: Page, field: string) {
+  const box = valueBox(page, field);
+  if ((await box.getAttribute("data-active")) === "true") return;
+  await box.click();
+  await expect(box).toHaveAttribute("data-active", "true");
+}
+
+/** Taps a value box unconditionally: selects it, or (already active) keeps
+ * its value, last time's grey one included, and moves to the next value. */
+export async function tapValue(page: Page, field: string) {
+  await valueBox(page, field).click();
+}
+
+/** Types on Frog's number pad (touch): opens it if closed, then presses
+ * each character ("<" = backspace). The first key replaces the value. */
+export async function padType(page: Page, keys: string) {
+  if (!(await page.getByTestId("number-pad").isVisible()))
+    await page.getByTestId("open-pad").click();
+  for (const k of keys)
+    await page
+      .getByTestId(
+        k === "<" ? "pad-key-back" : k === "." ? "pad-key-dot" : `pad-key-${k}`,
+      )
+      .click();
+}

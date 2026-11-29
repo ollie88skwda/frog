@@ -12,6 +12,7 @@ import {
   makeExercise,
   openRulerSet,
   openSetTypeMenu,
+  selectValue,
   startSessionWith,
 } from "./spotlight-helpers";
 
@@ -98,10 +99,10 @@ test("per-side RIR is independent per side", async ({ page }) => {
   await fillSide(page, "left", "40", "8");
   await fillSide(page, "right", "40", "8");
   // One ruler, driving whichever RIR is selected (no tap chips per side).
-  await page.getByTestId("rir-column-left").click();
+  await selectValue(page, "rir-column-left");
   await page.getByTestId("rir-ruler").focus();
   await page.keyboard.press("ArrowLeft"); // from the default 2 → 1
-  await page.getByTestId("rir-column-right").click();
+  await selectValue(page, "rir-column-right");
   await page.getByTestId("rir-ruler").focus();
   await page.keyboard.press("ArrowRight"); // 2 → 3
   await expect(page.getByTestId("rir-column-left")).toHaveValue("1");
@@ -139,7 +140,7 @@ test("per-side RIR is independent per side", async ({ page }) => {
   expect(leftRir).not.toBe(rightRir);
 });
 
-test("left and right keep fully independent reps; weight splits on request", async ({
+test("left and right keep fully independent reps; the weight stays one linked value", async ({
   page,
 }) => {
   const EX = await makeExercise(page, "PerSideIndep");
@@ -151,12 +152,9 @@ test("left and right keep fully independent reps; weight splits on request", asy
   // Typing on one side never moves the other.
   await page.getByTestId("reps-field-left").fill("9");
   await expect(page.getByTestId("reps-field-right")).toHaveValue("6");
-  // Different weight per side: one extra tap from the weight field.
-  await page.getByTestId("weight-field").click();
-  await page.getByTestId("weight-split-toggle").click();
-  await expect(page.getByTestId("weight-field-right")).toHaveValue("40");
-  await page.getByTestId("weight-field-right").fill("35");
-  await expect(page.getByTestId("weight-field")).toHaveValue("40");
+  // One weight for both sides (Drum tape, 2026-11-29): no unlink control.
+  await expect(page.getByTestId("weight-split-toggle")).toHaveCount(0);
+  await expect(page.getByTestId("weight-field-right")).toHaveCount(0);
   await page.getByTestId("log-set").click();
 
   const readRows = () =>
@@ -187,7 +185,7 @@ test("left and right keep fully independent reps; weight splits on request", asy
   const rows = await readRows();
   expect(rows.map((r) => [r.side, r.weight_kg, r.reps])).toEqual([
     ["left", 40, 9],
-    ["right", 35, 6],
+    ["right", 40, 6],
   ]);
 });
 

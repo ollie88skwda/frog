@@ -6,7 +6,7 @@ import {
   signIn,
   waitForExercise,
 } from "./helpers";
-import { ensureOpenSet } from "./spotlight-helpers";
+import { ensureOpenSet, padType, selectValue } from "./spotlight-helpers";
 
 // A weighted set never saves without a weight; bodyweight exercises may be
 // blank; RIR is per set and never carried forward.
@@ -87,8 +87,8 @@ test("RIR on set 1 only leaves sets 2-3 blank in history", async ({ page }) => {
     await page.getByTestId("weight-field").fill("100");
     await page.getByTestId("reps-field").fill("6");
     if (i === 0) {
-      await page.getByTestId("rir-column").click();
-      await page.keyboard.type("2");
+      await selectValue(page, "rir-column");
+      await padType(page, "2");
       await expect(page.getByTestId("rir-column")).toHaveValue("2");
     } else await expect(page.getByTestId("rir-column")).toHaveValue("");
     await page.getByTestId("log-set").click();
@@ -173,8 +173,8 @@ test("planned RIR is an outlined hint: untouched saves blank, tapping it saves t
   );
   await page.getByTestId("weight-field").fill("100");
   await page.getByTestId("reps-field").fill("6");
-  await page.getByTestId("rir-column").click();
-  await page.keyboard.type("2");
+  await selectValue(page, "rir-column");
+  await padType(page, "2");
   await expect(page.getByTestId("rir-column")).toHaveValue("2");
   await page.getByTestId("log-set").click();
   await expect(page.getByTestId("set-mark-1-state")).toHaveAttribute(

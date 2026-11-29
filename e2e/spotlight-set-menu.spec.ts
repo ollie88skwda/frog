@@ -124,3 +124,32 @@ test("no superset or drop-set control exists anywhere in the session screen", as
   await expect(page.getByText(/superset/i)).toHaveCount(0);
   await expect(page.getByText(/drop set/i)).toHaveCount(0);
 });
+
+test("on touch, the menu's Warm-up and Per side sit above the value row and take a tap", async ({
+  page,
+}) => {
+  const EX = await makeExercise(page, "MenuOverlap");
+  await startSessionWith(page, EX);
+
+  await openSetTypeMenu(page);
+  const row = await page.getByTestId("entry-row").boundingBox();
+  for (const id of ["set-type-warmup", "set-type-perside"]) {
+    const item = page.getByTestId(id);
+    const box = await item.boundingBox();
+    if (!row || !box) throw new Error(`no box for ${id} or entry-row`);
+    // The regression only shows where the menu drops over the value boxes.
+    expect(box.y + box.height).toBeGreaterThan(row.y);
+    // Whatever sits on top at the item's centre is the item, not a value box.
+    const top = await item.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        r.x + r.width / 2,
+        r.y + r.height / 2,
+      );
+      return hit === el || el.contains(hit);
+    });
+    expect(top, `${id} is covered`).toBe(true);
+  }
+  await page.getByTestId("set-type-perside").tap({ timeout: 5000 });
+  await expect(page.getByTestId("perside-row")).toBeVisible();
+});

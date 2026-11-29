@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { EMAIL, PASSWORD, signIn, waitForExercise } from "./helpers";
+import { padType, selectValue } from "./spotlight-helpers";
 
 // Cross-job happy path (redesign §8.1, §8.2, §8.6): Today -> start a routine ->
 // the prescription-aware workout screen (target line, Top set, planned-RIR hint,
@@ -85,8 +86,8 @@ test("Today -> routine -> log sets -> finish -> vs-plan report -> history", asyn
   );
   await expect(page.getByTestId("rir-column")).toHaveValue("");
   // Tapping RIR and typing the planned value accepts it.
-  await page.getByTestId("rir-column").click();
-  await page.keyboard.type("2");
+  await selectValue(page, "rir-column");
+  await padType(page, "2");
   await expect(page.getByTestId("rir-column")).toHaveValue("2");
 
   // Top set 100 x 6 -> top of range, with a Brzycki e1RM line, live strip.

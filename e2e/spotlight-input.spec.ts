@@ -9,6 +9,7 @@ import {
   makeExercise,
   openRulerSet,
   startSessionWith,
+  tapValue,
 } from "./spotlight-helpers";
 
 // Spotlight input contract (testid-contract.md, "Behavioural contract the
@@ -64,10 +65,10 @@ test("last session's same set index shows as grey ghosts; a tap takes it, an unt
     "data-state",
     "done",
   );
-  // A tap takes the ghost.
-  await page.getByTestId("weight-field").click();
+  // A tap on the active value takes its ghost and moves on to the next.
+  await tapValue(page, "weight-field");
   await expect(page.getByTestId("weight-field")).toHaveValue("80");
-  await page.getByTestId("reps-field").click();
+  await tapValue(page, "reps-field");
   await expect(page.getByTestId("reps-field")).toHaveValue("10");
   await logSet(page);
 
@@ -194,7 +195,7 @@ test("reps-compare mirrors the same beat/same/below contract independently of we
   await expect(page.getByTestId("reps-compare")).toContainText(/same as last/i);
 
   // Take last time's weight (ghost tap) so only reps differs.
-  await page.getByTestId("weight-field").click();
+  await tapValue(page, "weight-field");
   await page.getByTestId("reps-field").fill("6");
   await expect(repsRow).toHaveAttribute("data-beat", "true");
   await expect(page.getByTestId("reps-compare")).toContainText("+1");

@@ -4,6 +4,8 @@ import {
   finishSession,
   logBilateralSet,
   makeExercise,
+  padType,
+  selectValue,
   startSessionWith,
 } from "./spotlight-helpers";
 
@@ -61,9 +63,9 @@ test("note 1: switching exercises slides the new one in from the direction of tr
         .evaluate((el) => getComputedStyle(el).transform),
     )
     .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
-  // Fields still take focus and typing after the slide (iOS focus fix).
-  await page.getByTestId("weight-field").click();
-  await page.keyboard.type("42");
+  // Values still take typing after the slide (iOS focus fix; on touch the
+  // pad types into the active value).
+  await padType(page, "42");
   await expect(page.getByTestId("weight-field")).toHaveValue("42");
 });
 
@@ -72,8 +74,7 @@ test("note 2: set 1 with last time's numbers shows the ruler, on screen", async 
 }) => {
   const EX = await makeExercise(page, "Ruler1");
   await startSessionWith(page, EX);
-  // A bare first set (nothing typed, no last time) stays keyboard-only.
-  await page.getByTestId("weight-field").click();
+  // A bare first set (nothing typed, no last time) is typed, no ruler.
   await expect(page.getByTestId("weight-ruler")).toHaveCount(0);
   await logBilateralSet(page, "50", "10");
   await finishSession(page);
@@ -82,13 +83,12 @@ test("note 2: set 1 with last time's numbers shows the ruler, on screen", async 
   // logged set in this session).
   await startSessionWith(page, EX);
   const w = page.getByTestId("weight-field");
-  await w.click();
   expect((await w.inputValue()) || (await w.getAttribute("data-ghost"))).toBe(
     "50",
   );
   const ruler = page.getByTestId("weight-ruler");
   await expect(ruler).toBeInViewport({ ratio: 1 });
-  await page.getByTestId("reps-field").click();
+  await selectValue(page, "reps-field");
   await expect(page.getByTestId("reps-ruler")).toBeInViewport({ ratio: 1 });
 });
 

@@ -38,19 +38,25 @@ test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
-test("tapping a numeric field leaves a caret, not a selection", async ({
-  page,
-}) => {
-  await openLoggingRow(page, `Focus ${Date.now()}`);
-  const weight = page.getByTestId("weight-field");
-  await weight.fill("100");
-  await weight.evaluate((el) => (el as HTMLInputElement).blur());
-  await weight.tap();
-  // select-on-focus re-applied its selection a frame after focus.
-  await page.waitForTimeout(100);
-  const sel = await selection(page, "weight-field");
-  expect(sel.value).toBe("100");
-  expect(sel.start).toBe(sel.end);
+// On touch the session's values are typed on Frog's own pad and never focus
+// an input (Drum tape, 2026-11-29); the caret rule is the mouse path.
+test.describe("with a mouse", () => {
+  test.use({ hasTouch: false, isMobile: false });
+
+  test("clicking a numeric field leaves a caret, not a selection", async ({
+    page,
+  }) => {
+    await openLoggingRow(page, `Focus ${Date.now()}`);
+    const weight = page.getByTestId("weight-field");
+    await weight.fill("100");
+    await weight.evaluate((el) => (el as HTMLInputElement).blur());
+    await weight.click();
+    // select-on-focus re-applied its selection a frame after focus.
+    await page.waitForTimeout(100);
+    const sel = await selection(page, "weight-field");
+    expect(sel.value).toBe("100");
+    expect(sel.start).toBe(sel.end);
+  });
 });
 
 test("text fields keep a normal caret", async ({ page }) => {

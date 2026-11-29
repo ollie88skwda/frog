@@ -48,48 +48,54 @@ async function addExerciseToSession(
   await expect(page.getByTestId("exercise-name")).toContainText(name);
 }
 
-test("weight, reps and RIR-style fields take numbers only, typed or pasted", async ({
-  page,
-}) => {
-  await startSessionWith(page, await makeExercise(page, "NumOnly"));
-  const weight = page.getByTestId("weight-field");
-  const reps = page.getByTestId("reps-field");
+// Typing into the value fields is the mouse/keyboard path; on touch they
+// are typed on Frog's own pad (Drum tape, 2026-11-29).
+test.describe("with a mouse and keyboard", () => {
+  test.use({ hasTouch: false, isMobile: false });
 
-  // Right keyboard for each.
-  await expect(weight).toHaveAttribute("inputmode", "decimal");
-  await expect(reps).toHaveAttribute("inputmode", "numeric");
+  test("weight, reps and RIR-style fields take numbers only, typed or pasted", async ({
+    page,
+  }) => {
+    await startSessionWith(page, await makeExercise(page, "NumOnly"));
+    const weight = page.getByTestId("weight-field");
+    const reps = page.getByTestId("reps-field");
 
-  // Typing letters and symbols is dropped.
-  await weight.fill("");
-  await weight.pressSequentially("8a2-.5e");
-  await expect(weight).toHaveValue("82.5");
-  await reps.fill("");
-  await reps.pressSequentially("1x0.5");
-  await expect(reps).toHaveValue("105");
+    // Right keyboard for each.
+    await expect(weight).toHaveAttribute("inputmode", "decimal");
+    await expect(reps).toHaveAttribute("inputmode", "numeric");
 
-  // Pasting is cleaned the same way; only one decimal point survives.
-  await weight.fill("");
-  await weight.evaluate((el) => {
-    const input = el as HTMLInputElement;
-    const set = Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    )?.set;
-    set?.call(input, "1.2.3 kg");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    // Typing letters and symbols is dropped.
+    await weight.fill("");
+    await weight.pressSequentially("8a2-.5e");
+    await expect(weight).toHaveValue("82.5");
+    await reps.fill("");
+    await reps.pressSequentially("1x0.5");
+    await expect(reps).toHaveValue("105");
+
+    // Pasting is cleaned the same way; only one decimal point survives.
+    await weight.fill("");
+    await weight.evaluate((el) => {
+      const input = el as HTMLInputElement;
+      const set = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      set?.call(input, "1.2.3 kg");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await expect(weight).toHaveValue("1.23");
+    await reps.fill("");
+    await reps.evaluate((el) => {
+      const input = el as HTMLInputElement;
+      const set = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      set?.call(input, "-12.7 reps");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await expect(reps).toHaveValue("127");
   });
-  await expect(weight).toHaveValue("1.23");
-  await reps.fill("");
-  await reps.evaluate((el) => {
-    const input = el as HTMLInputElement;
-    const set = Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    )?.set;
-    set?.call(input, "-12.7 reps");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await expect(reps).toHaveValue("127");
 });
 
 test("Log never creates a set; Add a set is the only way to add one", async ({

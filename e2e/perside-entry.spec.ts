@@ -5,7 +5,9 @@ import {
   makeExercise,
   openRulerSet,
   openSetTypeMenu,
+  selectValue,
   startSessionWith,
+  valueBox,
 } from "./spotlight-helpers";
 
 // Per-side (unilateral) entry, option E2: one mirrored row
@@ -26,7 +28,7 @@ async function ruler(
   rulerId: string,
   keys: string[],
 ) {
-  await page.getByTestId(field).click();
+  await selectValue(page, field);
   await page.getByTestId(rulerId).focus();
   for (const k of keys) await page.keyboard.press(k);
 }
@@ -203,15 +205,13 @@ test("validation names the side that's missing reps and selects it", async ({
   await page.getByTestId("reps-field-right").fill("7");
   await expect(page.getByTestId("reps-error")).toHaveCount(0);
 
-  // Missing weight on one side once the weight is split.
-  await page.getByTestId("weight-field").click();
-  await page.getByTestId("weight-split-toggle").click();
-  await page.getByTestId("weight-field-right").fill("");
+  // Missing the one shared weight: the weight is selected.
+  await page.getByTestId("weight-field").fill("");
   await page.getByTestId("log-set").click();
   await expect(page.getByTestId("weight-error")).toBeVisible();
   await expect(page.getByTestId("weight-ruler")).toHaveAttribute(
     "aria-label",
-    "Right weight ruler",
+    "Weight ruler",
   );
 });
 
@@ -262,6 +262,7 @@ for (const [w, h] of [
           document.documentElement.clientWidth,
       );
       expect(overflow).toBeLessThanOrEqual(0);
+      // A value's tap target is its box's button (36px box, 40px hit area).
       for (const id of [
         "reps-field-left",
         "rir-column-left",
@@ -271,7 +272,10 @@ for (const [w, h] of [
         "laterality-both",
         "laterality-perside",
       ]) {
-        const b = await page.getByTestId(id).boundingBox();
+        const b = await (id.startsWith("laterality")
+          ? page.getByTestId(id)
+          : valueBox(page, id).getByRole("button")
+        ).boundingBox();
         expect(b, id).not.toBeNull();
         expect(b?.height ?? 0, id).toBeGreaterThanOrEqual(40);
         expect((b?.x ?? 0) + (b?.width ?? 0), id).toBeLessThanOrEqual(w);
@@ -283,21 +287,11 @@ for (const [w, h] of [
       // RIR reads as its own value, not clipped.
       await expect(page.getByTestId("rir-column-right")).toHaveValue("3");
       await expect(page.getByTestId("log-set")).toBeInViewport();
-
-      // Split weight keeps 44px targets and the Log button on screen.
-      await page.getByTestId("weight-field").click();
-      await page.getByTestId("weight-split-toggle").click();
-      await page.getByTestId("weight-field-right").fill("100");
-      for (const id of ["weight-field", "weight-field-right"]) {
-        const b = await page.getByTestId(id).locator("xpath=..").boundingBox();
-        expect(b?.height ?? 0, id).toBeGreaterThanOrEqual(44);
-      }
-      await expect(page.getByTestId("log-set")).toBeInViewport();
       await page.getByTestId("log-set").click();
-      // The logged uneven pair fits the row: both sides' text is readable.
+      // The logged pair fits the row: both sides' text is readable.
       const sides = page.getByTestId("set-mark-1-sides");
       await expect(sides).toContainText("102.5 × 12");
-      await expect(sides).toContainText("100 × 10");
+      await expect(sides).toContainText("102.5 × 10");
       const clipped = await sides.evaluate(
         (el) => el.scrollWidth > el.clientWidth + 1,
       );
@@ -389,7 +383,7 @@ for (const [w, h] of [
       await expect(page.getByTestId("perside-row")).toBeVisible();
       await expectListInView(page, 2, "per-side open");
       // Keyboard up on a phone: the visual viewport shrinks.
-      await page.getByTestId("weight-field").click();
+      await selectValue(page, "weight-field");
       await page.setViewportSize({ width: w, height: Math.round(h * 0.62) });
       await expectListInView(page, 2, "keyboard up");
       await page.setViewportSize({ width: w, height: h });
