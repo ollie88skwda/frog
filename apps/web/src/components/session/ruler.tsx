@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { cssEase, DUR_FAST, EASE_OUT } from "@/lib/motion";
 import { coastPx, releaseVelocity, type Sample, SLOW_FLICK } from "./drum";
 import { snapToStep } from "./entry";
 import { haptic, reducedMotion } from "./haptics";
@@ -79,6 +80,9 @@ type Props = {
   typed?: string | null;
   /** Every value is set: the pill's › becomes a ✓. */
   ready?: boolean;
+  /** Settle in on mount (the selected value changed); false when the whole
+   * panel is arriving with its own motion. */
+  intro?: boolean;
 };
 
 export function Ruler(props: Props) {
@@ -387,13 +391,13 @@ export function Ruler(props: Props) {
       attributeFilter: ["data-mode", "data-theme", "class"],
     });
     document.fonts?.ready.then(draw);
-    if (!reducedMotion())
+    if (props.intro && !reducedMotion())
       cv.animate(
         [
           { opacity: 0.35, transform: "translateX(6px)" },
           { opacity: 1, transform: "none" },
         ],
-        { duration: 180, easing: "cubic-bezier(0.2,0,0,1)" },
+        { duration: DUR_FAST * 1000, easing: cssEase(EASE_OUT) },
       );
     return () => {
       ro.disconnect();

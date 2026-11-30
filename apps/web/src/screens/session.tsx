@@ -152,6 +152,7 @@ import {
   MachinePickerDialog,
 } from "@/components/session/machine-chip";
 import { NumberPad, useCoarsePointer } from "@/components/session/number-pad";
+import { usePadSheet } from "@/components/session/pad-sheet";
 import { PlateSheet } from "@/components/session/plate-sheet";
 import { PrBanner, type PrBannerData } from "@/components/session/pr-banner";
 import {
@@ -191,12 +192,13 @@ import { SideTag } from "@/components/ui/side-tag";
 import { formatDurationSeconds, formatMMSS, parseDuration } from "@/lib/format";
 import {
   AnimatePresence,
-  COLLAPSED,
+  cssEase,
   DUR_BASE,
+  DUR_SHEET_OUT,
   EASE_OUT,
-  EXPANDED,
   FADE_OUT,
   m as motionEl,
+  SLIDE,
   useMotionReady,
 } from "@/lib/motion";
 import { usePendingExercises } from "@/lib/pending-exercises";
@@ -520,7 +522,7 @@ function RirSegmented({
 /** Scrolls the entry panel so a focused value input sits between the panel's
  * sticky Now row and its pinned ruler/Log footer (both overlay the scroll
  * area, so the browser's own scroll-into-view leaves the field under them). */
-function revealEntryField(el: Element | null) {
+function revealEntryField(el: Element | null, smooth = false) {
   if (!el) return;
   const panel = el.closest<HTMLElement>('[data-testid="entry-panel"]');
   if (!panel) return;
@@ -538,8 +540,11 @@ function revealEntryField(el: Element | null) {
     el.closest('[data-testid^="entry-col"]') ??
     el;
   const r = row.getBoundingClientRect();
-  if (r.bottom > bottom) panel.scrollTop += r.bottom - bottom;
-  else if (r.top < top) panel.scrollTop -= top - r.top;
+  const by =
+    r.bottom > bottom ? r.bottom - bottom : r.top < top ? r.top - top : 0;
+  if (!by) return;
+  if (smooth) panel.scrollBy({ top: by, behavior: "smooth" });
+  else panel.scrollTop += by;
 }
 
 /** The visible height while the iOS keyboard is up. `dvh` and the layout
@@ -2936,9 +2941,10 @@ function SetRows({
   return (
     <div className="flex flex-col px-4 pb-2" data-testid="marks-band">
       {/* A logged set morphs in place (same key, new state); an added set
-          grows in and a removed one folds away instead of the list jumping.
-          The wrapper owns the 4px gap (as top padding) so a folding row takes
-          its gap with it. */}
+          rises in and a removed one fades out. Transform and opacity only:
+          the list is bottom-anchored on the entry panel, so a height
+          animation re-laid-out the whole column every frame. The wrapper
+          owns the 4px gap (as top padding). */}
       <AnimatePresence initial={false}>
         {marks.map((_m, i) => {
           // The live Now row is drawn by the panel (variant "tab"); its slot
@@ -2951,13 +2957,9 @@ function SetRows({
               // biome-ignore lint/suspicious/noArrayIndexKey: fixed set-1,set-2,... sequence, never reordered
               key={`set-${i}`}
               className={cn(i > 0 && !inPanel && "pt-1")}
-              initial={motionReady ? COLLAPSED : false}
-              animate={EXPANDED}
-              exit={{
-                ...COLLAPSED,
-                pointerEvents: "none",
-                transition: FADE_OUT,
-              }}
+              initial={motionReady ? { opacity: 0, y: 6 } : false}
+              animate={{ opacity: 1, y: 0, transition: SLIDE }}
+              exit={{ opacity: 0, pointerEvents: "none", transition: FADE_OUT }}
             >
               {!inPanel && renderRow(i, false)}
             </motionEl.div>
@@ -3215,7 +3217,7 @@ function SetActionsMenu({
             }}
             className="fixed inset-0 z-10 cursor-default"
           />
-          <div className="floating absolute top-full right-0 z-20 mt-1 min-w-60 p-1">
+          <div className="floating float-in absolute top-full right-0 z-20 mt-1 min-w-60 origin-top-right p-1">
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
@@ -3942,7 +3944,7 @@ function ExerciseSpotlight({
                       // biome-ignore lint/suspicious/noArrayIndexKey: fixed 1..total strip
                       key={i}
                       className={cn(
-                        "h-1 shrink-0 rounded-xs transition-all duration-150",
+                        "h-1 shrink-0 rounded-xs transition-colors duration-150",
                         i + 1 === position
                           ? "w-4 bg-accent-ink"
                           : "w-1 bg-surface-2",
@@ -5623,6 +5625,14 @@ function Spotlight({
   );
   const panelRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
+  const padRef = useRef<HTMLDivElement>(null);
+  // The ruler settles in only when the selected value changes inside this
+  // panel, never when the panel itself mounts (exercise slide, a new set):
+  // there it would play a second motion inside the first.
+  const rulerMounted = useRef(false);
+  useEffect(() => {
+    rulerMounted.current = true;
+  }, []);
   /** Every value has been tapped through: Log is armed (ring + focus). */
   const [ready, setReady] = useState(false);
   /** The in-app number pad: `fresh` until the first key (which replaces the
@@ -5633,6 +5643,11 @@ function Spotlight({
     typed: string | null;
     prev: string;
   }>({ open: false, fresh: true, typed: null, prev: "" });
+  const padSheet = usePadSheet(pad.open, {
+    panel: panelRef,
+    dock: dockRef,
+    pad: padRef,
+  });
   const [liveMsg, setLiveMsg] = useState("");
   const wUnit = weightLabel(type, unitLabel(unit));
   const order = entryOrder({
@@ -5725,11 +5740,14 @@ function Spotlight({
     haptic();
     const n = nextEntry(order, activeCol);
     if (!n) {
+      padSheet.beforeToggle(false);
       setPad({ open: false, fresh: true, typed: null, prev: "" });
       setReady(true);
       requestAnimationFrame(() => {
         const b = logButton();
         b?.focus({ preventScroll: true });
+        // The armed pulse waits for the pad to finish sliding away, so the
+        // two never play at once.
         if (b && !reducedMotion())
           b.animate(
             [
@@ -5737,7 +5755,11 @@ function Spotlight({
               { transform: "scale(1.02)", offset: 0.4 },
               { transform: "scale(1)" },
             ],
-            { duration: 320, easing: "cubic-bezier(0.2,0,0,1)" },
+            {
+              duration: 320,
+              delay: pad.open ? DUR_SHEET_OUT * 1000 : 0,
+              easing: cssEase(EASE_OUT),
+            },
           );
       });
       announce("All set. Log is ready.");
@@ -5755,6 +5777,7 @@ function Spotlight({
       setActiveCol(k);
       setReady(false);
     }
+    padSheet.beforeToggle(true);
     setPad({ open: true, fresh: true, typed: null, prev: textOf(k) });
     if (restStartedAt != null) onStopRest();
     announce(`Number pad open. ${said(k)}`);
@@ -5762,6 +5785,7 @@ function Spotlight({
   function closePad() {
     if (pad.open && pad.typed === "" && !isRir(activeCol))
       setText(activeCol, pad.prev);
+    padSheet.beforeToggle(false);
     setPad({ open: false, fresh: true, typed: null, prev: "" });
     announce(`Done. ${said(activeCol)}`);
   }
@@ -5803,15 +5827,20 @@ function Spotlight({
   }
   // The active value stays in view above the pinned ruler/pad/Log, which
   // grows when the pad opens (no input focus on touch to scroll it there).
+  // A pad toggle glides there with the sheet instead of jumping.
   const revealKey = `${activeCol}:${pad.open}`;
+  const revealPad = useRef(pad.open);
   useEffect(() => {
     if (!revealKey) return;
+    const smooth = revealPad.current !== pad.open;
+    revealPad.current = pad.open;
     revealEntryField(
       panelRef.current?.querySelector(
         '[data-testid^="entry-col"][data-active="true"]',
       ) ?? null,
+      smooth && !reducedMotion(),
     );
-  }, [revealKey]);
+  }, [revealKey, pad.open]);
   // Pad open: a tap outside the panel closes it; a hardware keyboard feeds it.
   const padApi = useRef({ closePad, padKey, advance });
   padApi.current = { closePad, padKey, advance };
@@ -6326,6 +6355,7 @@ function Spotlight({
         if (restStartedAt != null) onStopRest();
       },
       onTap: advance,
+      intro: rulerMounted.current,
       editing: pad.open,
       typed: pad.open ? pad.typed : null,
       ready,
@@ -6562,25 +6592,33 @@ function Spotlight({
           data-entry-footer
         >
           {showRuler && <div className="mt-2">{entryRuler()}</div>}
-          {pad.open && (
-            <NumberPad
-              label={labelFor(activeCol)}
-              decimal={kindOf(activeCol) === "weight"}
-              nextLabel={(() => {
-                const n = nextEntry(order, activeCol);
-                return n ? labelFor(n) : null;
-              })()}
-              onKey={padKey}
-              onNext={advance}
-            />
+          {(pad.open || padSheet.exiting) && (
+            // Kept mounted through its slide down (usePadSheet), inert.
+            <div
+              ref={padRef}
+              className={cn(!pad.open && "pointer-events-none")}
+              inert={!pad.open || undefined}
+            >
+              <NumberPad
+                label={labelFor(activeCol)}
+                decimal={kindOf(activeCol) === "weight"}
+                nextLabel={(() => {
+                  const n = nextEntry(order, activeCol);
+                  return n ? labelFor(n) : null;
+                })()}
+                onKey={padKey}
+                onNext={advance}
+              />
+            </div>
           )}
           <p className="sr-only" aria-live="polite" data-testid="entry-live">
             {liveMsg}
           </p>
 
+          {/* Opaque and above the pad: the pad slides up from behind it. */}
           <div
             ref={dockRef}
-            className="flex flex-col gap-2 pt-[clamp(8px,1.4dvh,12px)] pb-[max(clamp(12px,3.2dvh,34px),env(safe-area-inset-bottom))]"
+            className="relative z-10 flex flex-col gap-2 bg-surface pt-[clamp(8px,1.4dvh,12px)] pb-[max(clamp(12px,3.2dvh,34px),env(safe-area-inset-bottom))]"
           >
             <div className="flex gap-2">
               <Button

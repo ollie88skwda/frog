@@ -39,11 +39,27 @@ export const EASE_IN = [0.4, 0, 1, 1] as const;
  */
 export const DUR_FAST = 0.15;
 export const DUR_BASE = 0.2;
+/**
+ * Bottom sheets (mobile dialogs, the session number pad) travel further than
+ * a pill or a disclosure, so they get a longer arrival on the same curve and
+ * leave on EASE_IN (theme.css `--dur-sheet-in` / `--dur-sheet-out`).
+ */
+export const DUR_SHEET_IN = 0.28;
+export const DUR_SHEET_OUT = 0.2;
 
-/** Sheets, dialogs, disclosures and sliding pills: arrive and stop, no tail. */
+/** A curve above as a CSS / WAAPI easing string. */
+export const cssEase = (e: readonly number[]) =>
+  `cubic-bezier(${e.join(", ")})`;
+
+/** Dialogs, disclosures and sliding pills: arrive and stop, no tail. */
 export const SLIDE: Transition = { duration: DUR_BASE, ease: EASE_OUT };
 export const FADE_IN: Transition = { duration: DUR_BASE, ease: EASE_OUT };
 export const FADE_OUT: Transition = { duration: DUR_FAST, ease: EASE_IN };
+export const SHEET_IN: Transition = {
+  duration: DUR_SHEET_IN,
+  ease: EASE_OUT,
+};
+export const SHEET_OUT: Transition = { duration: DUR_SHEET_OUT, ease: EASE_IN };
 
 /**
  * Content swaps (route sections, Plan/Progress segments) settle from half
@@ -200,7 +216,7 @@ export function useRouteFade(
     if (!el?.animate || reducedMotion() || hasViewTransitions()) return;
     el.animate([{ opacity: SETTLE_FROM }, { opacity: 1 }], {
       duration: DUR_FAST * 1000,
-      easing: `cubic-bezier(${EASE_OUT.join(", ")})`,
+      easing: cssEase(EASE_OUT),
     });
   }, [ref, section]);
 }

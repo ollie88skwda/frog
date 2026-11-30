@@ -160,17 +160,23 @@ export async function selectValue(page: Page, field: string) {
   await expect(box).toHaveAttribute("data-active", "true");
 }
 
-/** Taps a value box unconditionally: selects it, or (already active) keeps
- * its value, last time's grey one included, and moves to the next value. */
+/** Taps a value box unconditionally: selects it, or (already active) opens
+ * the number pad on it (boss r7, 2026-11-29). */
 export async function tapValue(page: Page, field: string) {
   await valueBox(page, field).click();
 }
 
-/** Types on Frog's number pad (touch): opens it if closed, then presses
- * each character ("<" = backspace). The first key replaces the value. */
+/** Types on Frog's number pad (touch): opens it if closed (a tap on the
+ * active value box, r7), then presses each character ("<" = backspace). The
+ * first key replaces the value. */
 export async function padType(page: Page, keys: string) {
-  if (!(await page.getByTestId("number-pad").isVisible()))
-    await page.getByTestId("open-pad").click();
+  if (!(await page.getByTestId("number-pad").isVisible())) {
+    await page
+      .locator('[data-testid^="entry-col-"][data-active="true"]')
+      .first()
+      .click();
+    await expect(page.getByTestId("number-pad")).toBeVisible();
+  }
   for (const k of keys)
     await page
       .getByTestId(

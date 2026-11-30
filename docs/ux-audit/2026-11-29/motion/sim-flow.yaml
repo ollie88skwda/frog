@@ -1,0 +1,13 @@
+appId: com.apple.mobilesafari
+---
+- tapOn:
+    point: "19%,61%"
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%,30%"
+- waitForAnimationToEnd
+- swipe:
+    start: "85%,38%"
+    end: "15%,38%"
+    duration: 250
+- waitForAnimationToEnd
