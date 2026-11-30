@@ -15,6 +15,8 @@ import {
   FADE_IN,
   FADE_OUT,
   m,
+  SHEET_IN,
+  SHEET_OUT,
   SLIDE,
   useMotionReady,
 } from "@/lib/motion";
@@ -110,7 +112,8 @@ export function DialogContent({
     return () => vv.removeEventListener("resize", onResize);
   }, []);
 
-  // Mobile: the bottom sheet springs up from the screen edge. Desktop: the
+  // Mobile: the bottom sheet slides up from the screen edge (transform only,
+  // the sheet timing in lib/motion.tsx). Desktop: the
   // centred card fades in with a slight scale. Reduced motion keeps the fade.
   const sheet =
     typeof window !== "undefined" &&
@@ -148,10 +151,15 @@ export function DialogContent({
             <m.div
               ref={contentRef}
               initial={motionReady ? hidden : false}
-              animate={{ y: 0, opacity: 1, scale: 1, transition: SLIDE }}
+              animate={{
+                y: 0,
+                opacity: 1,
+                scale: 1,
+                transition: sheet ? SHEET_IN : SLIDE,
+              }}
               exit={{
                 ...hidden,
-                transition: FADE_OUT,
+                transition: sheet ? SHEET_OUT : FADE_OUT,
               }}
               className={cn(
                 "fixed z-50 flex w-full flex-col bg-raised shadow-lg data-[state=closed]:pointer-events-none",

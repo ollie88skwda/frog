@@ -93,11 +93,14 @@
   --space-12:48px;
   --space-16:64px;
   /* Motion scale (lib/motion.tsx mirrors it): instant = press feedback,
-     fast = exits and small state changes, base = entrances, sheets,
-     disclosures. One curve, --ease, for all of it. */
+     fast = exits and small state changes, base = entrances, pills,
+     disclosures, sheet-in/out = bottom sheets and the session number pad.
+     One curve, --ease, for all of it (sheets leave on the ease-in). */
   --dur-instant:100ms;
   --dur-fast:150ms;
   --dur-base:200ms;
+  --dur-sheet-in:280ms;
+  --dur-sheet-out:200ms;
   --dur-sidebar:220ms;
   --ease:cubic-bezier(0.2, 0, 0, 1);
   --focus-width:2px;--focus-offset:2px;
