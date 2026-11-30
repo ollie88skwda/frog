@@ -10,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { ImportWorkoutsLink } from "@/components/import-workouts-link";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -117,6 +118,8 @@ export default function RoutinesScreen() {
           </Button>
         </Toolbar>
       </div>
+
+      <ImportWorkoutsLink className="mt-3" />
 
       {/* Folders */}
       <QueryState

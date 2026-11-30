@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { MuscleMeter, SectionHeader } from "@/components/data";
 import { HomeHero } from "@/components/home-hero";
+import { ImportWorkoutsLink } from "@/components/import-workouts-link";
 import { TodayCoachCard } from "@/components/today-coach-card";
 import { rowClass } from "@/components/ui/row";
 import { formatDate } from "@/lib/format";
@@ -58,6 +59,8 @@ export default function TodayScreen() {
       <p className="num text-xs text-soft">{todayFmt.format(Date.now())}</p>
 
       <HomeHero />
+
+      <ImportWorkoutsLink className="mt-3" />
 
       <TodayCoachCard />
 
