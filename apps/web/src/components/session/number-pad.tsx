@@ -1,4 +1,4 @@
-import { Backspace, DotsNine } from "@phosphor-icons/react";
+import { Backspace } from "@phosphor-icons/react";
 import { useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import type { PadKey } from "./drum";
@@ -26,7 +26,7 @@ export function useCoarsePointer(): boolean {
 }
 
 const KEY =
-  "num grid touch-manipulation place-items-center rounded-sm bg-secondary text-[22px] font-semibold text-ink transition-colors duration-100 select-none active:bg-active";
+  "num grid touch-manipulation place-items-center rounded-sm bg-secondary text-[28px] font-semibold text-ink transition-colors duration-100 select-none active:bg-active";
 const FN =
   "grid touch-manipulation place-items-center rounded-sm bg-surface-2 text-soft transition-colors duration-100 select-none active:bg-active";
 
@@ -66,7 +66,7 @@ export function NumberPad({
     <div
       role="group"
       aria-label={`Number pad, ${label}`}
-      className="grid grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.15fr)] auto-rows-[46px] gap-1.5"
+      className="grid grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.15fr)] auto-rows-[clamp(52px,7.2dvh,60px)] gap-2"
       data-testid="number-pad"
       // Pad keys never take focus from where it is (and never blur a field).
       onPointerDown={(e) => {
@@ -81,7 +81,7 @@ export function NumberPad({
         onClick={() => press("back")}
         data-testid="pad-key-back"
       >
-        <Backspace className="size-6" />
+        <Backspace className="size-7" />
       </button>
       {[4, 5, 6].map(digit)}
       {digit(0)}
@@ -89,7 +89,7 @@ export function NumberPad({
       {decimal ? (
         <button
           type="button"
-          className={cn(FN, "num text-[22px] font-semibold")}
+          className={cn(FN, "num text-[28px] font-semibold")}
           aria-label="Decimal point"
           onClick={() => press(".")}
           data-testid="pad-key-dot"
@@ -113,35 +113,5 @@ export function NumberPad({
         <span className="text-[13px]">{nextLabel ? "Next" : "Done"}</span>
       </button>
     </div>
-  );
-}
-
-/** The dock's keypad button, next to Log: opens the number pad. */
-export function KeypadButton({
-  open,
-  onClick,
-}: {
-  open: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={() => {
-        haptic();
-        onClick();
-      }}
-      aria-label={open ? "Close the number pad" : "Type it with the number pad"}
-      aria-expanded={open}
-      title="Type it"
-      className={cn(
-        "grid aspect-square h-[clamp(48px,7dvh,60px)] shrink-0 touch-manipulation place-items-center rounded-lg transition-colors duration-100 active:bg-active",
-        open ? "bg-accent-selected text-accent-ink" : "bg-secondary text-ink",
-      )}
-      data-testid="open-pad"
-    >
-      <DotsNine className="size-6" weight="bold" />
-    </button>
   );
 }

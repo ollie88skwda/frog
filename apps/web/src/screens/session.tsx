@@ -73,7 +73,6 @@ import {
   weightLabel,
 } from "@frog/core";
 import {
-  ArrowsLeftRight,
   Calculator,
   CaretDown,
   CaretLeft,
@@ -152,11 +151,7 @@ import {
   MachineChip,
   MachinePickerDialog,
 } from "@/components/session/machine-chip";
-import {
-  KeypadButton,
-  NumberPad,
-  useCoarsePointer,
-} from "@/components/session/number-pad";
+import { NumberPad, useCoarsePointer } from "@/components/session/number-pad";
 import { PlateSheet } from "@/components/session/plate-sheet";
 import { PrBanner, type PrBannerData } from "@/components/session/pr-banner";
 import {
@@ -5794,19 +5789,15 @@ function Spotlight({
       r.text === "" ? "empty" : kind === "rir" && r.value === 5 ? "5+" : r.text,
     );
   }
-  /** A tap on a value box (touch): the active one moves on, any other one is
-   * selected. An empty box with nothing to keep opens the pad instead. */
+  /** A tap on a value box (touch): the active one opens the number pad
+   * (boss r7, 2026-11-29), any other one is selected. The tape and its pill
+   * are what keep a value and move on. */
   function tapBox(k: EntryKey) {
-    if (k === activeCol && !ready) {
-      if (!pad.open && !isRir(k) && textOf(k) === "" && !ghostOf(k)) {
-        haptic();
-        openPad();
-        return;
-      }
-      advance();
+    haptic();
+    if (k === activeCol) {
+      if (!pad.open || ready) openPad();
       return;
     }
-    haptic();
     selectEntry(k);
     announce(`${pad.open ? "Typing " : ""}${said(k)}`);
   }
@@ -6046,7 +6037,7 @@ function Spotlight({
           "absolute z-[1] touch-manipulation rounded-sm",
           className,
         )}
-        aria-label={`${said(e.key)}${on ? ". Tap to keep it and go on" : ""}`}
+        aria-label={`${said(e.key)}${on ? ". Tap to type it" : ""}`}
         aria-pressed={on}
         onClick={() => tapBox(e.key)}
       />
@@ -6080,11 +6071,11 @@ function Spotlight({
         data-beat={o.beat == null ? undefined : o.beat ? "true" : "false"}
       >
         {tapTarget(e, "inset-0")}
-        <span className="relative flex h-[clamp(44px,6dvh,52px)] w-full items-center justify-center">
+        <span className="relative flex h-[clamp(52px,7dvh,60px)] w-full items-center justify-center">
           {valueText(e, {
             font: (t) => fontFor(t, o.big),
             weightClass: cn("font-bold", on && pad.open && "text-accent-ink"),
-            hint: coarse && on && !ready,
+            hint: false,
             unitSuffix: o.unitSuffix,
           })}
         </span>
@@ -6193,7 +6184,7 @@ function Spotlight({
       <div
         key={e.cellTestId}
         className={cn(
-          "relative flex h-9 min-w-0 items-center justify-center rounded-sm transition-colors duration-100",
+          "relative flex h-12 min-w-0 items-center justify-center rounded-sm transition-colors duration-100",
           span2 && "col-span-2",
           on ? "bg-accent-selected text-ink" : "bg-surface-2 text-soft",
           on &&
@@ -6205,11 +6196,11 @@ function Spotlight({
         data-active={activeCol === k ? "true" : "false"}
         data-hint={isRir(k) ? (rirHintValue ?? undefined) : undefined}
       >
-        {tapTarget(e, "inset-x-0 -inset-y-0.5")}
+        {tapTarget(e, "inset-x-0 -inset-y-1")}
         {valueText(e, {
-          font: () => "20px",
+          font: () => "24px",
           weightClass: "font-[650]",
-          hint: coarse && on,
+          hint: false,
         })}
       </div>
     );
@@ -6264,7 +6255,7 @@ function Spotlight({
       !ready && kindOf(activeCol) === kind;
     return (
       <div
-        className="grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1 pt-1"
+        className="grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2 gap-y-2 pt-1"
         data-testid="perside-row"
       >
         <span />
@@ -6417,27 +6408,6 @@ function Spotlight({
         onChange={(v) => setText(sideR ? "repsR" : "reps", String(v))}
       />
     );
-  }
-
-  /** "Same both sides": the right side takes the left's reps and RIR (the
-   * weight is already shared). */
-  function sameBothSides(btn: HTMLButtonElement) {
-    haptic();
-    setReady(false);
-    setRepsError(null);
-    setReps2Raw(reps);
-    setRirMin2(rirMin);
-    setRirMax2(rirMax);
-    announce("Right reps and RIR now match left");
-    if (!reducedMotion())
-      btn.animate(
-        [
-          {},
-          { backgroundColor: "var(--color-accent-bg-selected)", offset: 0.3 },
-          {},
-        ],
-        { duration: 500, easing: "cubic-bezier(0.2,0,0,1)" },
-      );
   }
 
   // Per side, Log stays quiet until every side has what it needs: a set with
@@ -6612,18 +6582,6 @@ function Spotlight({
             ref={dockRef}
             className="flex flex-col gap-2 pt-[clamp(8px,1.4dvh,12px)] pb-[max(clamp(12px,3.2dvh,34px),env(safe-area-inset-bottom))]"
           >
-            {isUnilateral && f.reps && (
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={(e) => sameBothSides(e.currentTarget)}
-                className="flex h-10 items-center justify-center gap-1.5 rounded-sm bg-surface-2 text-[13px] font-semibold text-soft transition-colors duration-100 hover:bg-surface-hover active:bg-active"
-                data-testid="same-both-sides"
-              >
-                <ArrowsLeftRight className="size-4" />
-                Same both sides
-              </button>
-            )}
             <div className="flex gap-2">
               <Button
                 size="lg"
@@ -6663,12 +6621,6 @@ function Spotlight({
                   </>
                 )}
               </Button>
-              {coarse && (
-                <KeypadButton
-                  open={pad.open}
-                  onClick={() => (pad.open ? closePad() : openPad())}
-                />
-              )}
             </div>
           </div>
         </div>

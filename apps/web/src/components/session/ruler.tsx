@@ -454,10 +454,10 @@ export function Ruler(props: Props) {
         : String(Math.round(props.value * 100) / 100);
   const fmtJump = String(Math.round((props.jump ?? props.step) * 100) / 100);
   const jumpBtn =
-    "num flex h-11 w-12 shrink-0 touch-manipulation items-center justify-center rounded-sm bg-secondary text-[15px] font-bold text-ink transition-colors duration-100 active:bg-active";
+    "num flex h-14 w-14 shrink-0 touch-manipulation items-center justify-center rounded-md bg-secondary text-base font-bold text-ink transition-colors duration-100 active:bg-active";
   return (
     <div
-      className="flex items-center gap-1.5"
+      className="flex items-center gap-2"
       data-testid={`${testId}-wrap`}
       data-ghost={props.ghost ?? undefined}
     >
