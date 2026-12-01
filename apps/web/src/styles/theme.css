@@ -593,3 +593,10 @@
   to { opacity: 1; transform: translateY(0); }
 }
 @utility num-tick { display: inline-block; animation: num-tick var(--dur-fast) var(--ease); }
+
+/* Native (Capacitor iOS) shell: contentInset is "never" and the viewport is
+   viewport-fit=cover, so the page owns the status bar / Dynamic Island inset.
+   `native` is set on <html> in main.tsx; the web build is unaffected. */
+html.native #root { padding-top: env(safe-area-inset-top); background: var(--color-bg-page); }
+html.native .h-dvh { height: calc(100dvh - env(safe-area-inset-top)); }
+html.native .min-h-dvh { min-height: calc(100dvh - env(safe-area-inset-top)); }
