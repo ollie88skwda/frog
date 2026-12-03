@@ -17,6 +17,7 @@
 //    editable from the session screen — the header chip only attaches /
 //    swaps the machine now (Library still owns per-machine setup).
 import {
+  APP_NAME,
   checkSetForPR,
   computeRecords,
   countSets,
@@ -201,6 +202,12 @@ import {
   SLIDE,
   useMotionReady,
 } from "@/lib/motion";
+import {
+  cancelRestReminder,
+  nativeImpact,
+  nativeSuccess,
+  scheduleRestReminder,
+} from "@/lib/native";
 import { usePendingExercises } from "@/lib/pending-exercises";
 import { useUpdateUserPrefs, useUserPrefs } from "@/lib/profile-queries";
 import {
@@ -717,7 +724,10 @@ export default function SessionScreen() {
     seId: string;
     state: RestTimerState;
   } | null>(null);
-  const dismissRest = useCallback(() => setRest(null), []);
+  const dismissRest = useCallback(() => {
+    setRest(null);
+    void cancelRestReminder();
+  }, []);
 
   const [prBanner, setPrBanner] = useState<PrBannerData | null>(null);
   const prIdRef = useRef(0);
@@ -1179,6 +1189,11 @@ export default function SessionScreen() {
       ctx.exerciseType,
     );
     setRest(starting ? { seId, state: startRest(Date.now()) } : null);
+    // Native: a firm tap for the logged set, and a local "rest is up" reminder
+    // when the user turned one on in Settings (no-ops on the web).
+    void nativeImpact("medium");
+    if (starting) void scheduleRestReminder(APP_NAME);
+    else void cancelRestReminder();
 
     // Where to go next: more planned sets here, else the next exercise.
     if (block && blocks) {
@@ -1588,6 +1603,8 @@ export default function SessionScreen() {
       await repo.updateSessionPausedMs(sessionId, finalPausedMs);
 
     await repo.endSession(sessionId);
+    void cancelRestReminder();
+    void nativeSuccess();
     for (const b of blocks ?? []) clearDraft(b.seId);
     const now = Date.now();
     qc.setQueryData<Session | null>(["session", sessionId], (old) =>

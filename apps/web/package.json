@@ -13,11 +13,17 @@
     "ios:open": "cap open ios"
   },
   "dependencies": {
+    "@capacitor/app": "^8",
+    "@capacitor/browser": "^8",
     "@capacitor/core": "8.6.2",
+    "@capacitor/filesystem": "^8",
     "@capacitor/haptics": "^8",
     "@capacitor/ios": "8.6.2",
+    "@capacitor/local-notifications": "^8",
+    "@capacitor/share": "^8",
     "@capacitor/splash-screen": "^8",
     "@capacitor/status-bar": "^8",
+    "@capawesome/capacitor-apple-sign-in": "0.1.5",
     "@clerk/react": "^6.12.4",
     "@frog/core": "workspace:*",
     "@phosphor-icons/react": "^2.1.10",
