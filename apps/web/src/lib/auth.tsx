@@ -78,8 +78,10 @@ function ClerkSessionBinder({ children }: { children: ReactNode }) {
   return children;
 }
 
-// Cookie-less Clerk on the iOS app (see native-clerk.ts); false on the web.
-const nativeClerk = installNativeClerk();
+// Cookie-less Clerk on the iOS app (see native-clerk.ts). Do NOT pass
+// standardBrowser={false}: it skips loading Clerk UI and <SignIn> then throws
+// "Clerk was not loaded with Ui components".
+installNativeClerk();
 
 function ClerkAuthProvider({ children }: { children: ReactNode }) {
   if (!publishableKey) {
@@ -102,7 +104,6 @@ function ClerkAuthProvider({ children }: { children: ReactNode }) {
       publishableKey={publishableKey}
       afterSignOutUrl="/auth"
       allowedRedirectOrigins={[window.location.origin]}
-      standardBrowser={!nativeClerk}
     >
       <ClerkSessionBinder>{children}</ClerkSessionBinder>
     </ClerkProvider>
