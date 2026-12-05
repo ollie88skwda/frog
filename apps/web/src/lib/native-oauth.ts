@@ -104,6 +104,13 @@ export async function nativeOAuth(
     return { ok: true };
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
+    // Structured diagnostic so the real cause is visible in Web Inspector.
+    console.error("[frog] native-oauth failed", {
+      code: "NATIVE_OAUTH_FAILED",
+      provider: strategy,
+      clerkCode: (e as { errors?: { code?: string }[] })?.errors?.[0]?.code,
+      message: msg,
+    });
     if (/cancel/i.test(msg)) return { ok: false, cancelled: true, message: "" };
     return {
       ok: false,

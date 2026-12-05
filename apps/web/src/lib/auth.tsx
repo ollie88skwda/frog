@@ -4,6 +4,7 @@ import {
   useAuth as useClerkAuth,
   useUser,
 } from "@clerk/react";
+import { installNativeClerk } from "./native-clerk";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   type ReactNode,
@@ -77,6 +78,9 @@ function ClerkSessionBinder({ children }: { children: ReactNode }) {
   return children;
 }
 
+// Cookie-less Clerk on the iOS app (see native-clerk.ts); false on the web.
+const nativeClerk = installNativeClerk();
+
 function ClerkAuthProvider({ children }: { children: ReactNode }) {
   if (!publishableKey) {
     return (
@@ -98,6 +102,7 @@ function ClerkAuthProvider({ children }: { children: ReactNode }) {
       publishableKey={publishableKey}
       afterSignOutUrl="/auth"
       allowedRedirectOrigins={[window.location.origin]}
+      standardBrowser={!nativeClerk}
     >
       <ClerkSessionBinder>{children}</ClerkSessionBinder>
     </ClerkProvider>
