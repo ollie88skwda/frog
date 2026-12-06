@@ -65,10 +65,11 @@ test("last session's same set index shows as grey ghosts; a tap takes it, an unt
     "data-state",
     "done",
   );
-  // A tap on the active value takes its ghost and moves on to the next.
-  await tapValue(page, "weight-field");
+  // A tap on the tape takes the active value's ghost and moves on to the
+  // next (r7, 0a2a4e7: a tap on the active box itself now opens the pad).
+  await page.getByTestId("weight-ruler").tap();
   await expect(page.getByTestId("weight-field")).toHaveValue("80");
-  await tapValue(page, "reps-field");
+  await page.getByTestId("reps-ruler").tap();
   await expect(page.getByTestId("reps-field")).toHaveValue("10");
   await logSet(page);
 
