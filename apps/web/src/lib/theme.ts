@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { syncStatusBar } from "./native";
 
 // Frog ships the Because GREEN theme only. The user picks a mode:
 // Device (follow the OS, default) | Day | Night. `data-theme="green"` and
@@ -29,6 +30,7 @@ function apply(mode: Mode) {
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", resolved === "night" ? "#191513" : "#fcf9f4");
+  void syncStatusBar(resolved);
 }
 
 export function setMode(mode: Mode) {

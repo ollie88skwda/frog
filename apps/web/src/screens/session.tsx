@@ -201,6 +201,7 @@ import {
   m as motionEl,
   SLIDE,
   useMotionReady,
+  usePainted,
 } from "@/lib/motion";
 import {
   cancelRestReminder,
@@ -586,6 +587,32 @@ function useVisualViewportHeight(): number | null {
     };
   }, []);
   return h;
+}
+
+/** The exercise-switch slide (see the call site). Its own component so the
+ * hold-then-go re-render (usePainted) touches only this wrapper, never the
+ * spotlight inside it. */
+function ExerciseSlide({
+  dir,
+  children,
+}: {
+  dir: 1 | -1 | null;
+  children: ReactNode;
+}) {
+  const painted = usePainted();
+  const from = dir == null ? null : { x: dir * 56, opacity: 0.4 };
+  return (
+    <motionEl.div
+      className="flex min-h-0 flex-1 flex-col"
+      initial={from ?? false}
+      animate={from && !painted ? from : { x: 0, opacity: 1 }}
+      transition={{ duration: DUR_BASE, ease: EASE_OUT }}
+      data-testid="exercise-slide"
+      data-dir={dir == null ? undefined : dir > 0 ? "next" : "prev"}
+    >
+      {children}
+    </motionEl.div>
+  );
 }
 
 export default function SessionScreen() {
@@ -1860,7 +1887,7 @@ export default function SessionScreen() {
       </header>
 
       <div
-        className="mx-auto flex h-[calc(var(--session-vvh,100dvh)-clamp(52px,6.6dvh,56px))] max-w-2xl flex-col overflow-hidden"
+        className="mx-auto flex h-[calc(var(--session-vvh,100dvh)-var(--app-top)-clamp(52px,6.6dvh,56px))] max-w-2xl flex-col overflow-hidden"
         style={
           viewportHeight != null
             ? ({ "--session-vvh": `${viewportHeight}px` } as CSSProperties)
@@ -1880,20 +1907,9 @@ export default function SessionScreen() {
           // once, so there is never a blank frame or two exercises at once,
           // and input is never delayed. Reduced motion keeps only the fade
           // (MotionConfig reducedMotion="user"). The column clips the offset.
-          <motionEl.div
+          <ExerciseSlide
             key={activeBlock.seId}
-            className="flex min-h-0 flex-1 flex-col"
-            initial={
-              motionReady && slideDir != null
-                ? { x: slideDir * 56, opacity: 0.4 }
-                : false
-            }
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ duration: DUR_BASE, ease: EASE_OUT }}
-            data-testid="exercise-slide"
-            data-dir={
-              slideDir == null ? undefined : slideDir > 0 ? "next" : "prev"
-            }
+            dir={motionReady ? slideDir : null}
           >
             <ExerciseSpotlight
               block={activeBlock}
@@ -1950,7 +1966,7 @@ export default function SessionScreen() {
               saveStateOf={saveStateOf}
               onRetrySets={retryFailedSets}
             />
-          </motionEl.div>
+          </ExerciseSlide>
         ) : (
           <div className="flex flex-col items-center gap-3 px-4 py-16">
             <p className="text-center text-sm text-soft">No exercises yet.</p>
@@ -3958,7 +3974,6 @@ function ExerciseSpotlight({
                 >
                   {Array.from({ length: total }, (_, i) => i).map((i) => (
                     <span
-                      // biome-ignore lint/suspicious/noArrayIndexKey: fixed 1..total strip
                       key={i}
                       className={cn(
                         "h-1 shrink-0 rounded-xs transition-colors duration-150",

@@ -1,6 +1,6 @@
 import { APP_NAME } from "@frog/core";
-import { isNative } from "../lib/native";
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { isNative } from "../lib/native";
 
 // The app's only error boundary, and the floor under every screen: React 19
 // unmounts the whole tree on an uncaught render error, so without this the

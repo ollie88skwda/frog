@@ -7,6 +7,12 @@ const config: CapacitorConfig = {
   webDir: "dist",
   loggingBehavior: "production",
   ios: { contentInset: "never", backgroundColor: "#191513" },
-  plugins: { SplashScreen: { launchAutoHide: true, launchShowDuration: 600, backgroundColor: "#191513" } },
+  plugins: {
+    SplashScreen: {
+      launchAutoHide: true,
+      launchShowDuration: 600,
+      backgroundColor: "#191513",
+    },
+  },
 };
 export default config;

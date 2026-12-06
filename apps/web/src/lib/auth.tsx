@@ -4,7 +4,6 @@ import {
   useAuth as useClerkAuth,
   useUser,
 } from "@clerk/react";
-import { installNativeClerk } from "./native-clerk";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   type ReactNode,
@@ -16,6 +15,7 @@ import {
 import { Navigate, Outlet, useLocation } from "react-router";
 import { bindClerkSession } from "./auth-token";
 import { e2eBridge } from "./e2e-bridge";
+import { installNativeClerk } from "./native-clerk";
 import { resetUserScopedState } from "./user-scoped-state";
 
 // Clerk is the identity provider (Google + email, prebuilt UI). In E2E builds

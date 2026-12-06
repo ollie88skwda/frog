@@ -50,6 +50,20 @@ export async function nativeSelection(): Promise<void> {
   }
 }
 
+/** Status bar text follows the in-app mode, not the OS: Night on a phone set
+ * to light mode otherwise drew a dark clock on the dark page. Native only. */
+export async function syncStatusBar(mode: "day" | "night"): Promise<void> {
+  if (!isNative()) return;
+  try {
+    const { StatusBar, Style } = await import("@capacitor/status-bar");
+    await StatusBar.setStyle({
+      style: mode === "night" ? Style.Dark : Style.Light,
+    });
+  } catch {
+    /* cosmetic only */
+  }
+}
+
 function browserDownload(filename: string, mime: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: mime }));
   const a = document.createElement("a");
