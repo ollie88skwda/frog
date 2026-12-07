@@ -4074,11 +4074,16 @@ function ExerciseSpotlight({
               className="mt-0.5 size-4 shrink-0 text-accent-ink"
               aria-hidden="true"
             />
-            <span
-              className="min-w-0 flex-1 text-sm leading-snug break-words whitespace-pre-line text-ink"
-              data-testid="setup-note"
-            >
-              {exercise.notes}
+            <span className="min-w-0 flex-1">
+              <span className="block text-2xs font-medium text-soft">
+                Setup & form
+              </span>
+              <span
+                className="block text-sm leading-snug break-words whitespace-pre-line text-ink"
+                data-testid="setup-note"
+              >
+                {exercise.notes}
+              </span>
             </span>
             <PencilSimple
               className="mt-0.5 size-4 shrink-0 text-soft"
@@ -4096,8 +4101,10 @@ function ExerciseSpotlight({
               aria-hidden="true"
             />
             <span className="min-w-0 flex-1">
-              <span className="sr-only">Routine note: </span>
-              {routineNote}
+              <span className="block text-2xs font-medium text-soft">
+                Routine note
+              </span>
+              <span className="block">{routineNote}</span>
             </span>
           </p>
         )}
