@@ -4075,8 +4075,8 @@ function ExerciseSpotlight({
               aria-hidden="true"
             />
             <span className="min-w-0 flex-1">
-              <span className="block text-2xs font-medium text-soft">
-                Setup & form
+              <span className="block text-2xs font-bold tracking-widest text-soft uppercase">
+                Setup &amp; form
               </span>
               <span
                 className="block text-sm leading-snug break-words whitespace-pre-line text-ink"
@@ -4101,7 +4101,7 @@ function ExerciseSpotlight({
               aria-hidden="true"
             />
             <span className="min-w-0 flex-1">
-              <span className="block text-2xs font-medium text-soft">
+              <span className="block text-2xs font-bold tracking-widest text-soft uppercase">
                 Routine note
               </span>
               <span className="block">{routineNote}</span>
