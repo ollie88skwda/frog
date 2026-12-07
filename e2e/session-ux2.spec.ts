@@ -10,6 +10,7 @@ import {
   selectValue,
   startSessionWith,
   tapValue,
+  valueBox,
 } from "./spotlight-helpers";
 
 // Boss session UX round 2 (2026-11-25 r2, docs/ux-audit/2026-11-25-r2/session).
@@ -139,9 +140,23 @@ test("per side with the pad open: the pinned ruler/pad/Log never covers the acti
     [360, 640],
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
-    // Re-select so the reveal runs at this size (the pad stays open).
-    await tapValue(page, "reps-field-left");
-    await tapValue(page, "weight-field");
+    // Re-select so the reveal runs at this size (the pad stays open). The
+    // exercise title no longer scrolls away (boss 2026-12-06), so on a
+    // 360x640 screen the band between the Now row and the pad holds one value
+    // row: bring each box into that band first, the way a thumb scrolls the
+    // panel, then tap it.
+    for (const field of ["reps-field-left", "weight-field"]) {
+      await valueBox(page, field).evaluate((el) => {
+        const panel = el.closest<HTMLElement>('[data-testid="entry-panel"]');
+        const now = panel?.querySelector('[data-testid="now-tab"]');
+        if (!panel || !now) return;
+        panel.scrollTop +=
+          el.getBoundingClientRect().top -
+          now.getBoundingClientRect().bottom -
+          4;
+      });
+      await tapValue(page, field);
+    }
     await expect
       .poll(() =>
         page.evaluate(() => {
