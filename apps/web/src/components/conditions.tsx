@@ -444,6 +444,7 @@ function ConditionRow({
               value={value}
               onCommit={onCommit}
               testId={`condition-toggle-${metric.id}`}
+              label={label}
             />
           )}
           <RowMenu
@@ -549,14 +550,17 @@ function ToggleField({
   value,
   onCommit,
   testId,
+  label,
 }: {
   value: unknown;
   onCommit: (v: unknown) => void;
   testId: string;
+  label: string;
 }) {
   const on = value === true;
   return (
     <Switch
+      aria-label={label}
       checked={on}
       onCheckedChange={(c) => onCommit(c)}
       data-testid={testId}

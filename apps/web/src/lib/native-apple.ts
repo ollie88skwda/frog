@@ -51,7 +51,7 @@ export async function signInWithApple(
       strategy: "oauth_token_apple",
       token: result.idToken,
     } as never);
-    if (!attempt || attempt.status !== "complete" || !attempt.createdSessionId)
+    if (attempt?.status !== "complete" || !attempt.createdSessionId)
       return {
         ok: false,
         message: "Couldn't sign you in with Apple. Try again, or use email.",

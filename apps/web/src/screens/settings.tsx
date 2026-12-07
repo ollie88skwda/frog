@@ -10,7 +10,13 @@ import {
 } from "@frog/core";
 import { Copy, DownloadSimple, Plus, X } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router";
 import { ImportCard } from "@/components/import-card";
 import { Button } from "@/components/ui/button";
@@ -103,6 +109,9 @@ function Section({
   );
 }
 
+/** The settings row's label, so a control inside can name its group. */
+const RowLabel = createContext<string | undefined>(undefined);
+
 /** `hint` is the explanation, behind the ⓘ; `note` is live state that must stay visible (blocked, unsupported). */
 function Row({
   label,
@@ -124,7 +133,9 @@ function Row({
         </p>
         {note && <p className="mt-1 text-2xs text-faint">{note}</p>}
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="shrink-0">
+        <RowLabel.Provider value={label}>{children}</RowLabel.Provider>
+      </div>
     </div>
   );
 }
@@ -140,12 +151,19 @@ function Segmented<T extends string | number>({
   onChange: (v: T) => void;
   testid?: string;
 }) {
+  const label = useContext(RowLabel);
   return (
-    <div className="inline-flex gap-2 rounded-md bg-subtle p-1">
+    // biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons, not a fieldset of inputs
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex gap-2 rounded-md bg-subtle p-1"
+    >
       {options.map((o) => (
         <button
           key={String(o.value)}
           type="button"
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           data-testid={testid ? `${testid}-${o.value}` : undefined}
           className={cn(
