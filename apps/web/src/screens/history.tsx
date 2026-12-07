@@ -69,7 +69,7 @@ export default function HistoryScreen() {
                 className="mx-auto mt-4 flex h-11 max-w-64 items-center justify-center rounded-sm bg-secondary px-3 text-sm font-medium text-on-secondary hover:bg-active"
                 data-testid="history-import-link"
               >
-                Coming from another app?
+                Import from another app
               </Link>
             </div>
           }
