@@ -4176,7 +4176,7 @@ function ExerciseSpotlight({
                   className="num text-xs text-soft"
                   data-testid={`block-${block.name}-rest-avg`}
                 >
-                  Average rest {formatRest(avgRestSec)}
+                  rest {formatRest(avgRestSec)} avg
                 </p>
               )}
             </div>

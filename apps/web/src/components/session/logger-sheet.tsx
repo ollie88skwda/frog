@@ -243,7 +243,13 @@ export function LoggerSheet({
         if (collapsed && !(e.target as Element).closest("[data-sheet-handle]"))
           toggle(false);
       }}
-      className="absolute inset-x-0 bottom-0 z-10 flex max-h-full flex-col"
+      // Never taller than the list area minus one set row and its gap, so
+      // the last logged set (and the list's Add a set) stays reachable on a
+      // short screen or with the keyboard up; the entry panel scrolls inside
+      // itself instead (same floor the in-flow layout had). With the number
+      // pad open the sheet overlays the list anyway, so it may use the full
+      // height and keep the active value clear of the pad.
+      className="absolute inset-x-0 bottom-0 z-10 flex max-h-[calc(100%-clamp(40px,5.4dvh,48px)-20px)] flex-col has-[[data-pad-host]]:max-h-full"
     >
       {/* The surface. The number pad's rise (pad-sheet.ts) moves this
           layer; the collapse moves the outer one, so the two transforms

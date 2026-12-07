@@ -205,6 +205,7 @@ export function AppShell() {
               key={label}
               to={to}
               end={end}
+              title={label}
               className={({ isActive }) =>
                 cn(
                   "relative flex h-11 min-w-[4.25rem] flex-col items-center justify-center gap-1 px-2 text-2xs font-medium press duration-150",
