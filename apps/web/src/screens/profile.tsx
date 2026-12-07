@@ -131,7 +131,7 @@ export default function ProfileScreen() {
 
       {/* Workout count + streak. */}
       <div className="mt-4 grid grid-cols-2 gap-4">
-        <div className="rounded-md flex flex-col justify-center bg-surface p-4">
+        <div className="rounded-md flex flex-col bg-surface p-4">
           <div className="text-2xs font-medium tracking-widest text-faint uppercase">
             Workouts
           </div>

@@ -90,6 +90,10 @@ export function ReadinessStrip({
           </IconButton>
           <span
             className="num w-16 text-center text-sm font-semibold text-ink"
+            role="status"
+            aria-label={
+              sleep == null ? "Sleep not set" : `Sleep ${sleep} hours`
+            }
             data-testid="readiness-sleep"
           >
             {sleep == null ? "–" : `${sleep} h`}

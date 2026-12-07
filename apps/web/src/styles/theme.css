@@ -9,6 +9,15 @@
 
 /* Dark variants key off the night mode. */
 @custom-variant dark (&:is([data-mode="night"] *));
+/* Hover only where a pointer can hover: on a phone a tapped row or chip
+   otherwise keeps its hover fill until the next tap (better-accessibility). */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+}
 
 @font-face {
   font-family: "Geologica";
@@ -466,7 +475,9 @@
   h1, h2, h3, h4 {
     font-weight: var(--type-weight-heading);
     letter-spacing: var(--type-tracking-heading);
+    text-wrap: balance;
   }
+  p, li { text-wrap: pretty; }
 
   input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent-mark); }
   :where(input, textarea, [contenteditable="true"]) { caret-color: var(--color-accent-mark); }

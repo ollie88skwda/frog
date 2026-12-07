@@ -208,7 +208,7 @@ export function HomeHero() {
           className="mt-3 flex h-11 w-full items-center justify-center rounded-sm bg-secondary/60 text-sm font-medium text-on-secondary hover:bg-secondary"
           data-testid="hero-import-link"
         >
-          Coming from another app?
+          Import from another app
         </Link>
       </section>
     );
