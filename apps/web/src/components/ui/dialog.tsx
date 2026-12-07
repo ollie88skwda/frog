@@ -19,6 +19,7 @@ import {
   SHEET_OUT,
   SLIDE,
   useMotionReady,
+  usePainted,
 } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -61,6 +62,9 @@ export function DialogContent({
 }: ComponentProps<typeof DialogPrimitive.Content> & { title: ReactNode }) {
   const open = useContext(OpenContext);
   const motionReady = useMotionReady();
+  // The sheet holds at its start pose until its first frame has painted, so
+  // the slide never starts most of the way up (lib/motion.tsx usePainted).
+  const painted = usePainted(open);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -131,7 +135,11 @@ export function DialogContent({
               // pointer-events: auto).
               className="fixed inset-0 z-50 bg-scrim data-[state=closed]:pointer-events-none!"
               initial={motionReady ? { opacity: 0 } : false}
-              animate={{ opacity: 1, transition: FADE_IN }}
+              animate={
+                motionReady && !painted
+                  ? { opacity: 0 }
+                  : { opacity: 1, transition: FADE_IN }
+              }
               exit={{ opacity: 0, transition: FADE_OUT }}
             />
           </DialogPrimitive.Overlay>
@@ -151,12 +159,16 @@ export function DialogContent({
             <m.div
               ref={contentRef}
               initial={motionReady ? hidden : false}
-              animate={{
-                y: 0,
-                opacity: 1,
-                scale: 1,
-                transition: sheet ? SHEET_IN : SLIDE,
-              }}
+              animate={
+                motionReady && !painted
+                  ? hidden
+                  : {
+                      y: 0,
+                      opacity: 1,
+                      scale: 1,
+                      transition: sheet ? SHEET_IN : SLIDE,
+                    }
+              }
               exit={{
                 ...hidden,
                 transition: sheet ? SHEET_OUT : FADE_OUT,

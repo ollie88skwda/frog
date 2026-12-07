@@ -596,7 +596,34 @@
 
 /* Native (Capacitor iOS) shell: contentInset is "never" and the viewport is
    viewport-fit=cover, so the page owns the status bar / Dynamic Island inset.
-   `native` is set on <html> in main.tsx; the web build is unaffected. */
-html.native #root { padding-top: env(safe-area-inset-top); background: var(--color-bg-page); }
-html.native .h-dvh { height: calc(100dvh - env(safe-area-inset-top)); }
-html.native .min-h-dvh { min-height: calc(100dvh - env(safe-area-inset-top)); }
+   `native` is set on <html> in main.tsx; the web build is unaffected.
+   `--app-top` is that inset (0 on the web) for anything sized off the
+   viewport by hand, e.g. the session column's visualViewport height. */
+:root { --app-top: 0px; }
+html.native { --app-top: env(safe-area-inset-top); }
+html.native #root { padding-top: var(--app-top); background: var(--color-bg-page); }
+html.native .h-dvh { height: calc(100dvh - var(--app-top)); }
+html.native .min-h-dvh { min-height: calc(100dvh - var(--app-top)); }
+
+/* Feels like an app, not a page (native shell only): no text selection or
+   long-press callout on chrome, labels and numbers (a long press on a set row
+   used to select its text and pop the copy menu), no page-level rubber band
+   behind the fixed tab bar, no system tap flash. Typed fields, and anything
+   marked `select-text`, stay selectable. */
+html.native {
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+html.native body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+html.native :is(input, textarea, [contenteditable="true"], .select-text, .select-text *) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+html.native #main { overscroll-behavior-y: contain; }
+
