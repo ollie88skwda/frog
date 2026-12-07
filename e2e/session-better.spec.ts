@@ -15,7 +15,7 @@ import {
 // jitter: nothing behind the moving sheet shifts. BETTER_SHOTS=1 also saves
 // a screenshot per step.
 
-const SHOTS = "docs/ux-audit/2026-12-06-better/web";
+const SHOTS = `docs/ux-audit/2026-12-06-better/web${process.env.BETTER_SHOTS === "before" ? "/before" : ""}`;
 
 test.use({ viewport: { width: 390, height: 844 } });
 

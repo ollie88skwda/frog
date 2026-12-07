@@ -11,7 +11,13 @@
 @custom-variant dark (&:is([data-mode="night"] *));
 /* Hover only where a pointer can hover: on a phone a tapped row or chip
    otherwise keeps its hover fill until the next tap (better-accessibility). */
-@custom-variant hover (@media (hover: hover) { &:hover });
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+}
 
 @font-face {
   font-family: "Geologica";
