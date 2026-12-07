@@ -127,7 +127,13 @@ test("per side with the pad open: the pinned ruler/pad/Log never covers the acti
     "data-ghost",
     "50",
   );
-  await page.getByTestId("open-pad").click();
+  // r7 (0a2a4e7): the dock's keypad button is gone; a tap on the active
+  // value box opens the pad.
+  await page
+    .locator('[data-testid^="entry-col-"][data-active="true"]')
+    .first()
+    .click();
+  await expect(page.getByTestId("number-pad")).toBeVisible();
   for (const [w, h] of [
     [390, 844],
     [360, 640],

@@ -3,6 +3,8 @@
 // toggling a hidden `<input type=checkbox switch>` (iOS 18+) plays the system
 // selection tick. Reduced motion turns ticks off.
 
+import { isNative, nativeSelection } from "@/lib/native";
+
 let host: HTMLLabelElement | null = null;
 
 export function reducedMotion(): boolean {
@@ -14,6 +16,10 @@ export function reducedMotion(): boolean {
 
 export function haptic() {
   if (reducedMotion()) return;
+  if (isNative()) {
+    void nativeSelection();
+    return;
+  }
   if (typeof navigator.vibrate === "function") {
     try {
       navigator.vibrate(6);

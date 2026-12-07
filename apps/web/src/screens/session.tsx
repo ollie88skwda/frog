@@ -17,6 +17,7 @@
 //    editable from the session screen — the header chip only attaches /
 //    swaps the machine now (Library still owns per-machine setup).
 import {
+  APP_NAME,
   checkSetForPR,
   computeRecords,
   countSets,
@@ -89,6 +90,7 @@ import {
   Notebook,
   Notepad,
   Pause,
+  PencilSimple,
   Play,
   Plus,
   SlidersHorizontal,
@@ -147,6 +149,7 @@ import {
   offeredSets,
   plannedSetCount,
 } from "@/components/session/log-nav";
+import { LoggerSheet } from "@/components/session/logger-sheet";
 import {
   MachineChip,
   MachinePickerDialog,
@@ -192,15 +195,20 @@ import { SideTag } from "@/components/ui/side-tag";
 import { formatDurationSeconds, formatMMSS, parseDuration } from "@/lib/format";
 import {
   AnimatePresence,
-  cssEase,
   DUR_BASE,
-  DUR_SHEET_OUT,
   EASE_OUT,
   FADE_OUT,
   m as motionEl,
   SLIDE,
   useMotionReady,
+  usePainted,
 } from "@/lib/motion";
+import {
+  cancelRestReminder,
+  nativeImpact,
+  nativeSuccess,
+  scheduleRestReminder,
+} from "@/lib/native";
 import { usePendingExercises } from "@/lib/pending-exercises";
 import { useUpdateUserPrefs, useUserPrefs } from "@/lib/profile-queries";
 import {
@@ -581,6 +589,35 @@ function useVisualViewportHeight(): number | null {
   return h;
 }
 
+/** The exercise-switch slide (see the call site). Its own component so the
+ * hold-then-go re-render (usePainted) touches only this wrapper, never the
+ * spotlight inside it. */
+function ExerciseSlide({
+  dir,
+  children,
+}: {
+  dir: 1 | -1 | null;
+  children: ReactNode;
+}) {
+  const painted = usePainted();
+  // A short 12px drift plus a fade from 60%: enough to show the direction
+  // without the whole screen (logger included) sliding across (ask 5,
+  // 2026-12-06: the old 56px slide read as a jump).
+  const from = dir == null ? null : { x: dir * 12, opacity: 0.6 };
+  return (
+    <motionEl.div
+      className="flex min-h-0 flex-1 flex-col"
+      initial={from ?? false}
+      animate={from && !painted ? from : { x: 0, opacity: 1 }}
+      transition={{ duration: DUR_BASE, ease: EASE_OUT }}
+      data-testid="exercise-slide"
+      data-dir={dir == null ? undefined : dir > 0 ? "next" : "prev"}
+    >
+      {children}
+    </motionEl.div>
+  );
+}
+
 export default function SessionScreen() {
   const { id: sessionId = "" } = useParams();
   const repo = useRepo();
@@ -717,7 +754,10 @@ export default function SessionScreen() {
     seId: string;
     state: RestTimerState;
   } | null>(null);
-  const dismissRest = useCallback(() => setRest(null), []);
+  const dismissRest = useCallback(() => {
+    setRest(null);
+    void cancelRestReminder();
+  }, []);
 
   const [prBanner, setPrBanner] = useState<PrBannerData | null>(null);
   const prIdRef = useRef(0);
@@ -1179,6 +1219,11 @@ export default function SessionScreen() {
       ctx.exerciseType,
     );
     setRest(starting ? { seId, state: startRest(Date.now()) } : null);
+    // Native: a firm tap for the logged set, and a local "rest is up" reminder
+    // when the user turned one on in Settings (no-ops on the web).
+    void nativeImpact("medium");
+    if (starting) void scheduleRestReminder(APP_NAME);
+    else void cancelRestReminder();
 
     // Where to go next: more planned sets here, else the next exercise.
     if (block && blocks) {
@@ -1588,6 +1633,8 @@ export default function SessionScreen() {
       await repo.updateSessionPausedMs(sessionId, finalPausedMs);
 
     await repo.endSession(sessionId);
+    void cancelRestReminder();
+    void nativeSuccess();
     for (const b of blocks ?? []) clearDraft(b.seId);
     const now = Date.now();
     qc.setQueryData<Session | null>(["session", sessionId], (old) =>
@@ -1843,7 +1890,7 @@ export default function SessionScreen() {
       </header>
 
       <div
-        className="mx-auto flex h-[calc(var(--session-vvh,100dvh)-clamp(52px,6.6dvh,56px))] max-w-2xl flex-col overflow-hidden"
+        className="mx-auto flex h-[calc(var(--session-vvh,100dvh)-var(--app-top)-clamp(52px,6.6dvh,56px))] max-w-2xl flex-col overflow-hidden"
         style={
           viewportHeight != null
             ? ({ "--session-vvh": `${viewportHeight}px` } as CSSProperties)
@@ -1863,20 +1910,9 @@ export default function SessionScreen() {
           // once, so there is never a blank frame or two exercises at once,
           // and input is never delayed. Reduced motion keeps only the fade
           // (MotionConfig reducedMotion="user"). The column clips the offset.
-          <motionEl.div
+          <ExerciseSlide
             key={activeBlock.seId}
-            className="flex min-h-0 flex-1 flex-col"
-            initial={
-              motionReady && slideDir != null
-                ? { x: slideDir * 56, opacity: 0.4 }
-                : false
-            }
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ duration: DUR_BASE, ease: EASE_OUT }}
-            data-testid="exercise-slide"
-            data-dir={
-              slideDir == null ? undefined : slideDir > 0 ? "next" : "prev"
-            }
+            dir={motionReady ? slideDir : null}
           >
             <ExerciseSpotlight
               block={activeBlock}
@@ -1885,6 +1921,13 @@ export default function SessionScreen() {
               total={blocks.length}
               unit={unit}
               previousRoutineId={previousRoutineId}
+              routineNote={
+                activeBlock.note ??
+                (activeBlock.routineExerciseId
+                  ? (routineByReId.get(activeBlock.routineExerciseId)?.note ??
+                    null)
+                  : null)
+              }
               seedSets={seedOverride[activeBlock.seId] ?? seedFor(activeBlock)}
               seedNonce={blockNonce[activeBlock.seId] ?? 0}
               plateConfig={plateConfig}
@@ -1933,7 +1976,7 @@ export default function SessionScreen() {
               saveStateOf={saveStateOf}
               onRetrySets={retryFailedSets}
             />
-          </motionEl.div>
+          </ExerciseSlide>
         ) : (
           <div className="flex flex-col items-center gap-3 px-4 py-16">
             <p className="text-center text-sm text-soft">No exercises yet.</p>
@@ -3339,6 +3382,7 @@ function ExerciseSpotlight({
   total,
   unit,
   previousRoutineId,
+  routineNote,
   seedSets,
   seedNonce,
   plateConfig,
@@ -3382,6 +3426,8 @@ function ExerciseSpotlight({
   total: number;
   unit: Unit;
   previousRoutineId: string | null;
+  /** This exercise's note from the routine (or the session block). */
+  routineNote: string | null;
   seedSets: SeedSet[];
   seedNonce: number;
   plateConfig: PlateConfig | null;
@@ -3503,6 +3549,8 @@ function ExerciseSpotlight({
   // once they scroll up to read older sets. A tapped past set is brought into
   // view instead.
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** The list's content box; the logger sheet sets its bottom inset. */
+  const listRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
   const pinnedIndexRef = useRef(activeIndex);
   const shownFocusRef = useRef<number | null>(manualFocus);
@@ -3867,592 +3915,634 @@ function ExerciseSpotlight({
         touchRef.current = null;
       }}
     >
-      <div
-        ref={scrollRef}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          pinnedRef.current =
-            el.scrollHeight - el.scrollTop - el.clientHeight <= 2;
-        }}
-        // Never thinner than one set row plus its gap, so the last logged
-        // set stays readable even when the keyboard leaves little room; the
-        // entry panel gives way (scrolls inside itself) instead.
-        className="flex min-h-[calc(clamp(40px,5.4dvh,48px)+20px)] flex-1 flex-col overflow-y-auto overscroll-contain"
-        data-testid="session-scroll"
+      {/* 2. Exercise header: outside the scroll area, so the title, the
+          exercise strip and the notes stay on screen whatever the list
+          or the logger sheet does (boss 2026-12-06). */}
+      <header
+        className="shrink-0 px-4 pt-1 pb-2"
+        data-testid={`block-${block.name}`}
       >
-        {/* 2. Exercise header. */}
-        <header className="px-4 pt-1 pb-3" data-testid={`block-${block.name}`}>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenSwitcher}
-              className="flex min-h-[clamp(36px,5dvh,44px)] min-w-0 flex-1 items-center text-left"
-              data-testid="exercise-header"
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenSwitcher}
+            className="flex min-h-[clamp(36px,5dvh,44px)] min-w-0 flex-1 items-center text-left"
+            data-testid="exercise-header"
+          >
+            <span
+              className="line-clamp-2 min-w-0 text-[clamp(22px,3.3dvh,28px)] leading-[1.15] font-bold tracking-tight text-balance"
+              data-testid="exercise-name"
+            >
+              {block.name}
+            </span>
+          </button>
+          <ExerciseSettingsMenu
+            blockName={block.name}
+            unit={blockUnit}
+            warmupEligible={warmupEligible}
+            heaviestDisplay={
+              heaviestKg > 0 ? toDisplayWeight(heaviestKg, blockUnit) : null
+            }
+            onRemoveBlock={onRemoveBlock}
+            onAddWarmup={(w) => onAddWarmup(blockUnit === "lb" ? lbToKg(w) : w)}
+            hasMachine={machine != null}
+            onPickMachine={() => setMachineOpen(true)}
+            busy={copying || copyError != null}
+          />
+        </div>
+        {total > 1 && (
+          <div className="mt-2 flex items-center gap-2">
+            <IconButton
+              onClick={() => onSwipe(-1)}
+              disabled={prevName == null}
+              title={
+                prevName ? `Previous: ${prevName}` : "No previous exercise"
+              }
+              className={CHROME_BTN}
+              data-testid="exercise-prev"
+            >
+              <CaretLeft className="size-5" weight="bold" />
+            </IconButton>
+            <div
+              className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1"
+              data-testid="exercise-strip"
             >
               <span
-                className="line-clamp-2 min-w-0 text-[clamp(22px,3.3dvh,28px)] leading-[1.15] font-bold tracking-tight text-balance"
-                data-testid="exercise-name"
+                className="num text-xs font-semibold text-soft"
+                data-testid="exercise-position"
               >
-                {block.name}
+                {position} of {total}
               </span>
-            </button>
-            <ExerciseSettingsMenu
+              <span
+                aria-hidden="true"
+                className="flex max-w-full items-center justify-center gap-1 overflow-hidden"
+              >
+                {Array.from({ length: total }, (_, i) => i).map((i) => (
+                  <span
+                    key={i}
+                    className={cn(
+                      "h-1 shrink-0 rounded-xs transition-colors duration-150",
+                      i + 1 === position
+                        ? "w-4 bg-accent-ink"
+                        : "w-1 bg-surface-2",
+                    )}
+                  />
+                ))}
+              </span>
+            </div>
+            <IconButton
+              onClick={() => onSwipe(1)}
+              disabled={nextName == null}
+              title={nextName ? `Next: ${nextName}` : "No next exercise"}
+              className={CHROME_BTN}
+              data-testid="exercise-next"
+            >
+              <CaretRight className="size-5" weight="bold" />
+            </IconButton>
+          </div>
+        )}
+        {machine && (
+          <div className="mt-2">
+            <MachineChip
+              machine={machine}
               blockName={block.name}
-              unit={blockUnit}
-              warmupEligible={warmupEligible}
-              heaviestDisplay={
-                heaviestKg > 0 ? toDisplayWeight(heaviestKg, blockUnit) : null
-              }
-              onRemoveBlock={onRemoveBlock}
-              onAddWarmup={(w) =>
-                onAddWarmup(blockUnit === "lb" ? lbToKg(w) : w)
-              }
-              hasMachine={machine != null}
-              onPickMachine={() => setMachineOpen(true)}
-              busy={copying || copyError != null}
+              disabled={copying}
+              onPick={(machineId) => editOrCopy({ machineId })}
             />
           </div>
-          {total > 1 && (
-            <div className="mt-2 flex items-center gap-2">
-              <IconButton
-                onClick={() => onSwipe(-1)}
-                disabled={prevName == null}
-                title={
-                  prevName ? `Previous: ${prevName}` : "No previous exercise"
-                }
-                className={CHROME_BTN}
-                data-testid="exercise-prev"
-              >
-                <CaretLeft className="size-5" weight="bold" />
-              </IconButton>
-              <div
-                className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1"
-                data-testid="exercise-strip"
-              >
-                <span
-                  className="num text-xs font-semibold text-soft"
-                  data-testid="exercise-position"
-                >
-                  {position} of {total}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="flex max-w-full items-center justify-center gap-1 overflow-hidden"
-                >
-                  {Array.from({ length: total }, (_, i) => i).map((i) => (
-                    <span
-                      // biome-ignore lint/suspicious/noArrayIndexKey: fixed 1..total strip
-                      key={i}
-                      className={cn(
-                        "h-1 shrink-0 rounded-xs transition-colors duration-150",
-                        i + 1 === position
-                          ? "w-4 bg-accent-ink"
-                          : "w-1 bg-surface-2",
-                      )}
-                    />
-                  ))}
-                </span>
-              </div>
-              <IconButton
-                onClick={() => onSwipe(1)}
-                disabled={nextName == null}
-                title={nextName ? `Next: ${nextName}` : "No next exercise"}
-                className={CHROME_BTN}
-                data-testid="exercise-next"
-              >
-                <CaretRight className="size-5" weight="bold" />
-              </IconButton>
-            </div>
-          )}
-          {machine && (
-            <div className="mt-2">
-              <MachineChip
-                machine={machine}
-                blockName={block.name}
-                disabled={copying}
-                onPick={(machineId) => editOrCopy({ machineId })}
-              />
-            </div>
-          )}
-          {total <= 1 && (
-            <span className="num sr-only" data-testid="exercise-position">
-              {position} of {total}
-            </span>
-          )}
-          {(() => {
-            const gw = ghost.reduce<number | null>(
+        )}
+        {total <= 1 && (
+          <span className="num sr-only" data-testid="exercise-position">
+            {position} of {total}
+          </span>
+        )}
+        {(() => {
+          const gw = ghost.reduce<number | null>(
+            (max, g) =>
+              g.weightKg != null && (max == null || g.weightKg > max)
+                ? g.weightKg
+                : max,
+            null,
+          );
+          const gr = ghost.find((g) => g.weightKg === gw)?.reps ?? null;
+          if (plan || gw == null || !TYPE_FIELDS[type].weight) return null;
+          const next =
+            toDisplayWeight(gw, blockUnit) + fieldStep("weight", blockUnit);
+          return (
+            <p
+              className="flex gap-1 pt-1 text-[13px] text-soft"
+              data-testid="goal-line"
+            >
+              Goal
+              <b className="num font-semibold text-accent-ink">
+                {next} {unitLabel(blockUnit)}
+                {gr != null ? ` × ${gr}` : ""}
+              </b>
+              · beat last time
+            </p>
+          );
+        })()}
+        {plan && (
+          <TargetLine
+            plan={plan}
+            unit={blockUnit}
+            ghostKg={ghost.reduce<number | null>(
               (max, g) =>
                 g.weightKg != null && (max == null || g.weightKg > max)
                   ? g.weightKg
                   : max,
               null,
-            );
-            const gr = ghost.find((g) => g.weightKg === gw)?.reps ?? null;
-            if (plan || gw == null || !TYPE_FIELDS[type].weight) return null;
-            const next =
-              toDisplayWeight(gw, blockUnit) + fieldStep("weight", blockUnit);
-            return (
-              <p
-                className="flex gap-1 pt-1 text-[13px] text-soft"
-                data-testid="goal-line"
-              >
-                Goal
-                <b className="num font-semibold text-accent-ink">
-                  {next} {unitLabel(blockUnit)}
-                  {gr != null ? ` × ${gr}` : ""}
-                </b>
-                · beat last time
-              </p>
-            );
-          })()}
-          {plan && (
-            <TargetLine
-              plan={plan}
-              unit={blockUnit}
-              ghostKg={ghost.reduce<number | null>(
-                (max, g) =>
-                  g.weightKg != null && (max == null || g.weightKg > max)
-                    ? g.weightKg
-                    : max,
-                null,
-              )}
-              onWhy={() => setEvidenceOpen(true)}
-            />
-          )}
-          {copyError && (
-            <div
-              role="status"
-              data-testid={`block-${block.name}-copy-error`}
-              className="mt-2 flex items-center justify-between gap-2 px-2 py-2"
-            >
-              <span className="min-w-0 text-2xs text-neg">
-                {copyError.unresolved
-                  ? "Couldn't confirm that change — check your connection and retry."
-                  : "Couldn't update this exercise — couldn't reach the server."}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={retryCopy}
-                disabled={copying}
-                data-testid={`block-${block.name}-copy-retry`}
-              >
-                {copying ? "Retrying…" : "Retry"}
-              </Button>
-            </div>
-          )}
-        </header>
-
-        {/* Everything below the header is bottom-anchored as one cluster
-            (setup, result, set list), so the logged sets sit directly on the
-            entry panel and any spare height stays under the exercise title
-            instead of between the sets and the panel (item 6). */}
-        <div
-          className="mt-auto flex flex-col gap-2 px-4 pb-[clamp(8px,1.2dvh,12px)]"
-          data-testid="exercise-extras"
-        >
-          {exercise &&
-            (exercise.notes ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSetupDraft(exercise.notes ?? "");
-                  setSetupOpen(true);
-                }}
-                className="flex min-h-11 w-full items-center gap-3 rounded-md bg-surface px-3 py-2 text-left transition-colors duration-100 hover:bg-surface-hover"
-                data-testid="setup-row"
-              >
-                <Wrench className="size-5 shrink-0 text-accent-ink" />
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="text-2xs font-bold tracking-widest text-soft uppercase">
-                    Setup &amp; form
-                  </span>
-                  <span
-                    className="line-clamp-2 text-sm break-words text-ink"
-                    data-testid="setup-note"
-                  >
-                    {exercise.notes}
-                  </span>
-                </span>
-                <CaretRight className="size-4 shrink-0 text-soft" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setSetupDraft("");
-                  setSetupOpen(true);
-                }}
-                className="flex min-h-11 w-full items-center gap-3 rounded-md bg-surface px-3 py-2 text-left text-sm font-medium text-soft transition-colors duration-100 hover:bg-surface-hover"
-                data-testid="setup-add"
-              >
-                <Plus className="size-5 shrink-0 text-soft" />
-                <span className="min-w-0 flex-1">Add setup or form notes</span>
-              </button>
-            ))}
-          <div className="flex min-h-[clamp(40px,5.2dvh,44px)] flex-wrap items-center gap-2">
-            {avgRestSec != null && (
-              <span
-                className="num shrink-0 text-xs text-soft"
-                title="Average rest between sets of this exercise"
-                data-testid={`block-${block.name}-rest-avg`}
-              >
-                rest {formatRest(avgRestSec)} avg
-              </span>
             )}
-          </div>
-        </div>
-        {(lastState || nudge || directThis) && (
-          <div
-            className="flex flex-col gap-2 px-4 pt-1"
-            data-testid="set-result"
+            onWhy={() => setEvidenceOpen(true)}
+          />
+        )}
+        {/* Notes are always on screen once written (boss 2026-12-06):
+            the setup/form note in full, and the routine's note for this
+            exercise. A tap on the setup note still opens its editor. */}
+        {exercise?.notes && (
+          <button
+            type="button"
+            onClick={() => {
+              setSetupDraft(exercise.notes ?? "");
+              setSetupOpen(true);
+            }}
+            aria-label={`Setup and form notes: ${exercise.notes}. Edit`}
+            className="mt-2 flex max-h-[18dvh] w-full items-start gap-2 overflow-y-auto rounded-md bg-surface px-3 py-2 text-left transition-colors duration-100 hover:bg-surface-hover"
+            data-testid="setup-row"
           >
-            {lastState && lastWorking && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={cn(
-                    "num inline-flex h-5 items-center rounded-xs px-2 text-2xs font-semibold",
-                    lastState.kind === "over"
-                      ? "bg-accent-soft text-accent-ink"
-                      : "bg-hover text-soft",
-                  )}
-                  data-testid="range-chip"
-                >
-                  {lastState.label}
-                </span>
-                {lastWorkingE1rm?.kind === "value" && (
-                  <span className="num text-2xs text-soft">
-                    e1RM {toDisplayWeight(lastWorkingE1rm.kg, blockUnit)}{" "}
-                    {unitLabel(blockUnit)}
-                  </span>
-                )}
-                {lastWorkingE1rm?.kind === "not_estimable" && (
-                  <span className="text-2xs text-soft">
-                    Over 10 reps in total: no strength estimate for this set
-                  </span>
-                )}
-                {(() => {
-                  const g = ghostFor(ghost, lastWorking[0].setNo);
-                  const w = lastWorking[0].weightKg;
-                  if (g.weightKg == null || w == null) return null;
-                  const d = toDisplayWeight(w - g.weightKg, blockUnit);
-                  if (Math.abs(d) < 0.1) return null;
-                  return (
-                    <DeltaChip
-                      delta={d}
-                      unit={` ${unitLabel(blockUnit)}`}
-                      basis="vs last time"
-                    />
-                  );
-                })()}
-                <SaveDot
-                  state={lastWorking.reduce<SaveState>(
-                    (acc, r) =>
-                      acc === "failed" || saveStateOf(r.id) === "failed"
-                        ? "failed"
-                        : acc === "queued" || saveStateOf(r.id) === "queued"
-                          ? "queued"
-                          : "saved",
-                    "saved",
-                  )}
-                  onRetry={onRetrySets}
-                />
-              </div>
-            )}
-            {nudge && (
-              <p className="text-xs text-soft" data-testid="coach-nudge">
-                {nudge}
-              </p>
-            )}
-            {directThis && (
-              <p className="text-xs text-soft" data-testid="direct-sets-note">
-                {directThis.direct} direct sets for{" "}
-                {muscleLabel(directThis.muscle)} in one session: a planning
-                range is 2-5.
-              </p>
-            )}
+            <Wrench
+              className="mt-0.5 size-4 shrink-0 text-accent-ink"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-2xs font-bold tracking-widest text-soft uppercase">
+                Setup &amp; form
+              </span>
+              <span
+                className="block text-sm leading-snug break-words whitespace-pre-line text-ink"
+                data-testid="setup-note"
+              >
+                {exercise.notes}
+              </span>
+            </span>
+            <PencilSimple
+              className="mt-0.5 size-4 shrink-0 text-soft"
+              aria-hidden="true"
+            />
+          </button>
+        )}
+        {routineNote && (
+          <p
+            className="mt-2 flex max-h-[14dvh] items-start gap-2 overflow-y-auto rounded-md bg-surface px-3 py-2 text-sm leading-snug break-words whitespace-pre-line text-ink"
+            data-testid="routine-note"
+          >
+            <Notepad
+              className="mt-0.5 size-4 shrink-0 text-accent-ink"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-2xs font-bold tracking-widest text-soft uppercase">
+                Routine note
+              </span>
+              <span className="block">{routineNote}</span>
+            </span>
+          </p>
+        )}
+        {copyError && (
+          <div
+            role="status"
+            data-testid={`block-${block.name}-copy-error`}
+            className="mt-2 flex items-center justify-between gap-2 px-2 py-2"
+          >
+            <span className="min-w-0 text-2xs text-neg">
+              {copyError.unresolved
+                ? "Couldn't confirm that change — check your connection and retry."
+                : "Couldn't update this exercise — couldn't reach the server."}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={retryCopy}
+              disabled={copying}
+              data-testid={`block-${block.name}-copy-retry`}
+            >
+              {copying ? "Retrying…" : "Retry"}
+            </Button>
           </div>
         )}
-
-        {/* 3. Set band: the last block above the entry panel; the live Now
-            row is the panel's own header (SetRows variant="tab"). */}
-        <div className="pt-2">
-          {(() => {
-            // Where this exercise stands: set N of M and how many are left,
-            // so the top of the screen says more than one row.
-            const offered = offeredSets({
-              planned: plannedSetCount(seedSets.length),
-              added: addedSets,
-              committed: committedGroups.length,
-            });
-            const left = Math.max(0, offered - committedGroups.length);
-            return (
-              <div className="flex items-center gap-2 px-4 pb-2">
-                <p
-                  className="num flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-soft"
-                  data-testid="exercise-progress"
-                >
-                  <span className="text-ink">
-                    {committedGroups.length} of {offered}{" "}
-                    {offered === 1 ? "set" : "sets"} done
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{left === 0 ? "all logged" : `${left} to go`}</span>
-                </p>
-                {/* Sits above the list so the Now row can stay the last row,
-                  attached to the entry panel. */}
+      </header>
+      {/* The list and the logger sheet that overlays it. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scrollRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            pinnedRef.current =
+              el.scrollHeight - el.scrollTop - el.clientHeight <= 2;
+          }}
+          // Never thinner than one set row plus its gap, so the last logged
+          // set stays readable even when the keyboard leaves little room; the
+          // entry panel gives way (scrolls inside itself) instead.
+          className="flex min-h-[calc(clamp(40px,5.4dvh,48px)+20px)] flex-1 flex-col overflow-y-auto overscroll-contain"
+          data-testid="session-scroll"
+        >
+          <div ref={listRef} className="flex shrink-0 grow flex-col">
+            {/* Everything below the header is bottom-anchored as one cluster
+                (setup, result, set list), so the logged sets sit directly on the
+                entry panel and any spare height stays under the exercise title
+                instead of between the sets and the panel (item 6). */}
+            <div
+              className="mt-auto flex flex-col gap-2 px-4 pb-[clamp(8px,1.2dvh,12px)]"
+              data-testid="exercise-extras"
+            >
+              {exercise && !exercise.notes && (
                 <button
                   type="button"
+                  onClick={() => {
+                    setSetupDraft("");
+                    setSetupOpen(true);
+                  }}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-md bg-surface px-3 py-2 text-left text-sm font-medium text-soft transition-colors duration-100 hover:bg-surface-hover"
+                  data-testid="setup-add"
+                >
+                  <Plus className="size-5 shrink-0 text-soft" />
+                  <span className="min-w-0 flex-1">
+                    Add setup or form notes
+                  </span>
+                </button>
+              )}
+              {avgRestSec != null && (
+                <p
+                  className="num text-xs text-soft"
+                  data-testid={`block-${block.name}-rest-avg`}
+                >
+                  Average rest {formatRest(avgRestSec)}
+                </p>
+              )}
+            </div>
+            {(lastState || nudge || directThis) && (
+              <div
+                className="flex flex-col gap-2 px-4 pt-1"
+                data-testid="set-result"
+              >
+                {lastState && lastWorking && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={cn(
+                        "num inline-flex h-5 items-center rounded-xs px-2 text-2xs font-semibold",
+                        lastState.kind === "over"
+                          ? "bg-accent-soft text-accent-ink"
+                          : "bg-hover text-soft",
+                      )}
+                      data-testid="range-chip"
+                    >
+                      {lastState.label}
+                    </span>
+                    {lastWorkingE1rm?.kind === "value" && (
+                      <span className="num text-2xs text-soft">
+                        e1RM {toDisplayWeight(lastWorkingE1rm.kg, blockUnit)}{" "}
+                        {unitLabel(blockUnit)}
+                      </span>
+                    )}
+                    {lastWorkingE1rm?.kind === "not_estimable" && (
+                      <span className="text-2xs text-soft">
+                        Over 10 reps in total: no strength estimate for this set
+                      </span>
+                    )}
+                    {(() => {
+                      const g = ghostFor(ghost, lastWorking[0].setNo);
+                      const w = lastWorking[0].weightKg;
+                      if (g.weightKg == null || w == null) return null;
+                      const d = toDisplayWeight(w - g.weightKg, blockUnit);
+                      if (Math.abs(d) < 0.1) return null;
+                      return (
+                        <DeltaChip
+                          delta={d}
+                          unit={` ${unitLabel(blockUnit)}`}
+                          basis="vs last time"
+                        />
+                      );
+                    })()}
+                    <SaveDot
+                      state={lastWorking.reduce<SaveState>(
+                        (acc, r) =>
+                          acc === "failed" || saveStateOf(r.id) === "failed"
+                            ? "failed"
+                            : acc === "queued" || saveStateOf(r.id) === "queued"
+                              ? "queued"
+                              : "saved",
+                        "saved",
+                      )}
+                      onRetry={onRetrySets}
+                    />
+                  </div>
+                )}
+                {nudge && (
+                  <p className="text-xs text-soft" data-testid="coach-nudge">
+                    {nudge}
+                  </p>
+                )}
+                {directThis && (
+                  <p
+                    className="text-xs text-soft"
+                    data-testid="direct-sets-note"
+                  >
+                    {directThis.direct} direct sets for{" "}
+                    {muscleLabel(directThis.muscle)} in one session: a planning
+                    range is 2-5.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* 3. Set band: the last block above the entry panel; the live Now
+                row is the panel's own header (SetRows variant="tab"). */}
+            <div className="pt-2">
+              {(() => {
+                // Where this exercise stands: set N of M and how many are left,
+                // so the top of the screen says more than one row.
+                const offered = offeredSets({
+                  planned: plannedSetCount(seedSets.length),
+                  added: addedSets,
+                  committed: committedGroups.length,
+                });
+                const left = Math.max(0, offered - committedGroups.length);
+                return (
+                  <div className="flex items-center gap-2 px-4 pb-2">
+                    <p
+                      className="num flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-soft"
+                      data-testid="exercise-progress"
+                    >
+                      <span className="text-ink">
+                        {committedGroups.length} of {offered}{" "}
+                        {offered === 1 ? "set" : "sets"} done
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{left === 0 ? "all logged" : `${left} to go`}</span>
+                    </p>
+                    {/* Sits above the list so the Now row can stay the last row,
+                      attached to the entry panel. */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAddSet();
+                        focusLive();
+                      }}
+                      className="flex min-h-11 shrink-0 items-center gap-1 rounded-md bg-surface-2 px-3 text-sm font-medium text-ink press duration-100 hover:bg-surface-hover"
+                      data-testid="add-set"
+                    >
+                      <Plus className="size-4" />
+                      Add a set
+                    </button>
+                  </div>
+                );
+              })()}
+              <SetRows {...setRowProps} />
+            </div>
+            <MachinePickerDialog
+              open={machineOpen}
+              onOpenChange={setMachineOpen}
+              blockName={block.name}
+              onPick={(machineId) => editOrCopy({ machineId })}
+            />
+            <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
+              <DialogContent title="Setup & form">
+                <SetupPresets draft={setupDraft} onChange={setSetupDraft} />
+                <SetupSection title="Notes">
+                  <Textarea
+                    rows={4}
+                    placeholder="Seat height, grip, cues, left knee…"
+                    value={setupDraft}
+                    onChange={(e) => setSetupDraft(e.target.value)}
+                    data-testid="setup-notes"
+                    className="w-full resize-y border border-field bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint"
+                  />
+                </SetupSection>
+                <Button
+                  className="mt-3 h-11 w-full md:h-11"
+                  onClick={() => {
+                    editOrCopy({ notes: setupDraft.trim() || null });
+                    setSetupOpen(false);
+                  }}
+                  data-testid="setup-save"
+                >
+                  Save
+                </Button>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </div>
+
+        <LoggerSheet contentRef={listRef} onInsetChange={keepListInView}>
+          {/* 4 + 5. The spotlight + action zone — one persistent spotlight, live
+              or focused on a committed set via a marks-band tap (never a second
+              modal copy of the same fields; testid-contract.md).
+
+              Held back on its FIRST paint until the ghost query settles when
+              it's the live (not-yet-logged) set that's showing: Spotlight fills
+              weight/reps from `ghost` once, via a useState initializer, on
+              mount — mounting it while the query is still loading would freeze
+              the fields at "no last time" even after the real ghost data lands,
+              which is exactly the bug this guards ("opens already filled, no
+              user action" has to be true the instant it's visible, not after a
+              blank flash). Editing an already-committed set never depends on
+              ghost — its values come straight from `committedGroup`. */}
+          {committedGroups[focusedIndex] == null && !openSet ? (
+            <div
+              className="shrink-0 bg-surface px-4 pt-1 pb-[max(clamp(12px,3.2dvh,34px),env(safe-area-inset-bottom))]"
+              data-testid="sets-done"
+            >
+              {/* Centered confirmation, not a left-hung caption (boss r2 note 1). */}
+              <p
+                className="num flex items-center justify-center gap-2 pb-3 text-sm font-semibold text-ink"
+                data-testid="sets-done-label"
+                data-sheet-peek
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-6 items-center justify-center rounded-full bg-accent-soft text-accent-ink"
+                >
+                  <Check className="size-3.5" weight="bold" />
+                </span>
+                {countSets(block.committed)}{" "}
+                {countSets(block.committed) === 1 ? "set" : "sets"} logged
+              </p>
+              {/* What was done, where the weight and reps normally sit: one tile
+                  per set, a per-side set split into its two sides. */}
+              <div
+                className="flex flex-wrap justify-center gap-2 pb-3"
+                data-testid="sets-done-summary"
+              >
+                {committedGroups.map((g, i) => {
+                  const one = (r: LoggedSet) =>
+                    fieldsFor(type)
+                      .map((k) => fieldText(k, r, blockUnit, distUnit))
+                      .filter((t) => t !== "—")
+                      .join(" × ");
+                  const warm = g[0].setType === "warmup";
+                  return (
+                    <button
+                      type="button"
+                      // biome-ignore lint/suspicious/noArrayIndexKey: fixed set order
+                      key={i}
+                      onClick={() => {
+                        setManualFocus(i);
+                        setFocusSide(null);
+                      }}
+                      className="num flex min-h-11 min-w-[8.5rem] flex-col items-center gap-0.5 rounded-sm bg-surface-2 px-3 py-1.5 text-center text-sm font-semibold text-ink transition-colors duration-100 hover:bg-surface-hover"
+                      data-testid={`sets-done-${i}`}
+                    >
+                      <span
+                        className={cn(
+                          "text-2xs font-bold",
+                          warm ? "text-warn" : "text-soft",
+                        )}
+                      >
+                        {warm ? "Warm-up" : `Set ${i + 1}`}
+                      </span>
+                      {g.length === 2 ? (
+                        // Same two outlined side cells as the set list above.
+                        <span
+                          className="flex flex-col items-center gap-1"
+                          data-testid={`sets-done-${i}-sides`}
+                        >
+                          <SideCell side="left">{one(g[0])}</SideCell>
+                          <SideCell side="right">{one(g[1])}</SideCell>
+                        </span>
+                      ) : (
+                        <span>{one(g[0]) || "—"}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-col gap-2">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="h-12 w-full"
                   onClick={() => {
                     onAddSet();
                     focusLive();
                   }}
-                  className="flex min-h-11 shrink-0 items-center gap-1 rounded-md bg-surface-2 px-3 text-sm font-medium text-ink press duration-100 hover:bg-surface-hover"
-                  data-testid="add-set"
+                  data-testid="add-set-panel"
                 >
                   <Plus className="size-4" />
                   Add a set
-                </button>
-              </div>
-            );
-          })()}
-          <SetRows {...setRowProps} />
-        </div>
-        <MachinePickerDialog
-          open={machineOpen}
-          onOpenChange={setMachineOpen}
-          blockName={block.name}
-          onPick={(machineId) => editOrCopy({ machineId })}
-        />
-        <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
-          <DialogContent title="Setup & form">
-            <SetupPresets draft={setupDraft} onChange={setSetupDraft} />
-            <SetupSection title="Notes">
-              <Textarea
-                rows={4}
-                placeholder="Seat height, grip, cues, left knee…"
-                value={setupDraft}
-                onChange={(e) => setSetupDraft(e.target.value)}
-                data-testid="setup-notes"
-                className="w-full resize-y border border-field bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint"
-              />
-            </SetupSection>
-            <Button
-              className="mt-3 h-11 w-full md:h-11"
-              onClick={() => {
-                editOrCopy({ notes: setupDraft.trim() || null });
-                setSetupOpen(false);
-              }}
-              data-testid="setup-save"
-            >
-              Save
-            </Button>
-          </DialogContent>
-        </Dialog>
-      </div>
-
-      {/* 4 + 5. The spotlight + action zone — one persistent spotlight, live
-          or focused on a committed set via a marks-band tap (never a second
-          modal copy of the same fields; testid-contract.md).
-
-          Held back on its FIRST paint until the ghost query settles when
-          it's the live (not-yet-logged) set that's showing: Spotlight fills
-          weight/reps from `ghost` once, via a useState initializer, on
-          mount — mounting it while the query is still loading would freeze
-          the fields at "no last time" even after the real ghost data lands,
-          which is exactly the bug this guards ("opens already filled, no
-          user action" has to be true the instant it's visible, not after a
-          blank flash). Editing an already-committed set never depends on
-          ghost — its values come straight from `committedGroup`. */}
-      {committedGroups[focusedIndex] == null && !openSet ? (
-        <div
-          className="z-10 shrink-0 rounded-t-lg bg-surface px-4 pt-3 pb-[max(clamp(12px,3.2dvh,34px),env(safe-area-inset-bottom))]"
-          data-testid="sets-done"
-        >
-          {/* Centered confirmation, not a left-hung caption (boss r2 note 1). */}
-          <p
-            className="num flex items-center justify-center gap-2 pb-3 text-sm font-semibold text-ink"
-            data-testid="sets-done-label"
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-6 items-center justify-center rounded-full bg-accent-soft text-accent-ink"
-            >
-              <Check className="size-3.5" weight="bold" />
-            </span>
-            {countSets(block.committed)}{" "}
-            {countSets(block.committed) === 1 ? "set" : "sets"} logged
-          </p>
-          {/* What was done, where the weight and reps normally sit: one tile
-              per set, a per-side set split into its two sides. */}
-          <div
-            className="flex flex-wrap justify-center gap-2 pb-3"
-            data-testid="sets-done-summary"
-          >
-            {committedGroups.map((g, i) => {
-              const one = (r: LoggedSet) =>
-                fieldsFor(type)
-                  .map((k) => fieldText(k, r, blockUnit, distUnit))
-                  .filter((t) => t !== "—")
-                  .join(" × ");
-              const warm = g[0].setType === "warmup";
-              return (
-                <button
-                  type="button"
-                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed set order
-                  key={i}
-                  onClick={() => {
-                    setManualFocus(i);
-                    setFocusSide(null);
-                  }}
-                  className="num flex min-h-11 min-w-[8.5rem] flex-col items-center gap-0.5 rounded-sm bg-surface-2 px-3 py-1.5 text-center text-sm font-semibold text-ink transition-colors duration-100 hover:bg-surface-hover"
-                  data-testid={`sets-done-${i}`}
-                >
-                  <span
-                    className={cn(
-                      "text-2xs font-bold",
-                      warm ? "text-warn" : "text-soft",
-                    )}
+                </Button>
+                {nextName && (
+                  <Button
+                    size="lg"
+                    className="h-12 w-full min-w-0"
+                    onClick={() => onSwipe(1)}
+                    data-testid="next-exercise"
                   >
-                    {warm ? "Warm-up" : `Set ${i + 1}`}
-                  </span>
-                  {g.length === 2 ? (
-                    // Same two outlined side cells as the set list above.
-                    <span
-                      className="flex flex-col items-center gap-1"
-                      data-testid={`sets-done-${i}-sides`}
-                    >
-                      <SideCell side="left">{one(g[0])}</SideCell>
-                      <SideCell side="right">{one(g[1])}</SideCell>
-                    </span>
-                  ) : (
-                    <span>{one(g[0]) || "—"}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex flex-col gap-2">
-            <Button
-              size="lg"
-              variant="outline"
-              className="h-12 w-full"
-              onClick={() => {
-                onAddSet();
+                    {/* A long name truncates to one line; the chevron stays. */}
+                    <span className="min-w-0 truncate">Next: {nextName}</span>
+                    <CaretRight className="size-4 shrink-0" weight="bold" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : committedGroups[focusedIndex] == null && ghostLoading ? (
+            <p
+              className="px-4 py-10 text-center text-xs text-soft"
+              data-testid="spotlight-loading"
+            >
+              Loading…
+            </p>
+          ) : (
+            <Spotlight
+              key={`${block.seId}-${focusedIndex}-${seedNonce}-${
+                committedGroups[focusedIndex]?.map((r) => r.id).join(",") ??
+                "live"
+              }-${manualFocus != null ? (focusSide ?? "") : ""}`}
+              tab={
+                marks[setRowProps.selectedIndex]?.kind === "current" ? (
+                  <SetRows {...setRowProps} variant="tab" />
+                ) : undefined
+              }
+              initialSide={manualFocus != null ? focusSide : null}
+              rulerEnabled={block.committed.length > 0}
+              seId={block.seId}
+              index={focusedIndex}
+              unit={blockUnit}
+              distUnit={distUnit}
+              type={type}
+              seed={seedSets[focusedIndex]}
+              plan={plan}
+              topSet={
+                committedGroups
+                  .slice(0, focusedIndex)
+                  .every((g) => g[0].setType === "warmup") &&
+                (plan?.firstSetMax ?? mechanic === "compound")
+              }
+              nextSeedType={seedSets[focusedIndex + 1]?.setType ?? null}
+              ghost={ghostFor(ghost, focusedIndex)}
+              prevSet={(() => {
+                // The set before this one in this session (not a warm-up): the
+                // placeholder when there is no last time yet, so set 2 of a new
+                // exercise never opens on a bare 0. Display only, never logged
+                // untouched, and never used for "vs last time" comparisons.
+                const prev = committedGroups
+                  .slice(0, focusedIndex)
+                  .reverse()
+                  .find((grp) => grp[0].setType !== "warmup");
+                if (!prev) return null;
+                const pick = (x: LoggedSet) => ({
+                  weightKg: x.weightKg,
+                  reps: x.reps,
+                  durationSec: x.durationSec,
+                  distanceM: x.distanceM,
+                });
+                return {
+                  ...pick(prev[0]),
+                  otherSide: prev[1] ? pick(prev[1]) : null,
+                };
+              })()}
+              enabledMetrics={enabledMetrics}
+              committedGroup={committedGroups[focusedIndex] ?? null}
+              barLoaded={barLoaded}
+              weightRequired={isWeightRequired(type, exercise?.equipment)}
+              exerciseLaterality={exercise?.laterality ?? null}
+              lateralityOverride={lateralityOverride}
+              onLateralityOverrideChange={setLateralityOverride}
+              onOpenPlates={(target) => {
+                setPlateTarget(target);
+                setPlateOpen(true);
+              }}
+              timerRunning={timerRunning}
+              timerStartedAt={timerStartedAt}
+              onToggleTimer={onToggleTimer}
+              restStartedAt={
+                focusedIndex === activeIndex ? restStartedAt : null
+              }
+              onStopRest={onStopRest}
+              onCommit={onCommit}
+              onSaveCommitted={(setId, patch) => onSaveSet(setId, patch)}
+              onSaveType={(patch) => {
+                const group = committedGroups[focusedIndex];
+                if (group) for (const r of group) onSaveSet(r.id, patch);
+              }}
+              onDeleteCommitted={() => {
+                const group = committedGroups[focusedIndex];
+                if (group) for (const r of group) onRemoveSet(r.id);
                 focusLive();
               }}
-              data-testid="add-set-panel"
-            >
-              <Plus className="size-4" />
-              Add a set
-            </Button>
-            {nextName && (
-              <Button
-                size="lg"
-                className="h-12 w-full min-w-0"
-                onClick={() => onSwipe(1)}
-                data-testid="next-exercise"
-              >
-                {/* A long name truncates to one line; the chevron stays. */}
-                <span className="min-w-0 truncate">Next: {nextName}</span>
-                <CaretRight className="size-4 shrink-0" weight="bold" />
-              </Button>
-            )}
-          </div>
-        </div>
-      ) : committedGroups[focusedIndex] == null && ghostLoading ? (
-        <p
-          className="px-4 py-10 text-center text-xs text-soft"
-          data-testid="spotlight-loading"
-        >
-          Loading…
-        </p>
-      ) : (
-        <Spotlight
-          key={`${block.seId}-${focusedIndex}-${seedNonce}-${
-            committedGroups[focusedIndex]?.map((r) => r.id).join(",") ?? "live"
-          }-${manualFocus != null ? (focusSide ?? "") : ""}`}
-          tab={
-            marks[setRowProps.selectedIndex]?.kind === "current" ? (
-              <SetRows {...setRowProps} variant="tab" />
-            ) : undefined
-          }
-          initialSide={manualFocus != null ? focusSide : null}
-          rulerEnabled={block.committed.length > 0}
-          seId={block.seId}
-          index={focusedIndex}
-          unit={blockUnit}
-          distUnit={distUnit}
-          type={type}
-          seed={seedSets[focusedIndex]}
-          plan={plan}
-          topSet={
-            committedGroups
-              .slice(0, focusedIndex)
-              .every((g) => g[0].setType === "warmup") &&
-            (plan?.firstSetMax ?? mechanic === "compound")
-          }
-          nextSeedType={seedSets[focusedIndex + 1]?.setType ?? null}
-          ghost={ghostFor(ghost, focusedIndex)}
-          prevSet={(() => {
-            // The set before this one in this session (not a warm-up): the
-            // placeholder when there is no last time yet, so set 2 of a new
-            // exercise never opens on a bare 0. Display only, never logged
-            // untouched, and never used for "vs last time" comparisons.
-            const prev = committedGroups
-              .slice(0, focusedIndex)
-              .reverse()
-              .find((grp) => grp[0].setType !== "warmup");
-            if (!prev) return null;
-            const pick = (x: LoggedSet) => ({
-              weightKg: x.weightKg,
-              reps: x.reps,
-              durationSec: x.durationSec,
-              distanceM: x.distanceM,
-            });
-            return {
-              ...pick(prev[0]),
-              otherSide: prev[1] ? pick(prev[1]) : null,
-            };
-          })()}
-          enabledMetrics={enabledMetrics}
-          committedGroup={committedGroups[focusedIndex] ?? null}
-          barLoaded={barLoaded}
-          weightRequired={isWeightRequired(type, exercise?.equipment)}
-          exerciseLaterality={exercise?.laterality ?? null}
-          lateralityOverride={lateralityOverride}
-          onLateralityOverrideChange={setLateralityOverride}
-          onOpenPlates={(target) => {
-            setPlateTarget(target);
-            setPlateOpen(true);
-          }}
-          timerRunning={timerRunning}
-          timerStartedAt={timerStartedAt}
-          onToggleTimer={onToggleTimer}
-          restStartedAt={focusedIndex === activeIndex ? restStartedAt : null}
-          onStopRest={onStopRest}
-          onCommit={onCommit}
-          onSaveCommitted={(setId, patch) => onSaveSet(setId, patch)}
-          onSaveType={(patch) => {
-            const group = committedGroups[focusedIndex];
-            if (group) for (const r of group) onSaveSet(r.id, patch);
-          }}
-          onDeleteCommitted={() => {
-            const group = committedGroups[focusedIndex];
-            if (group) for (const r of group) onRemoveSet(r.id);
-            focusLive();
-          }}
-          onSetLaterality={(unilateral) => {
-            const group = committedGroups[focusedIndex];
-            if (group) onSetLaterality(block.seId, type, group[0], unilateral);
-          }}
-          onFocusLive={focusLive}
-          exerciseId={block.exerciseId}
-          prSnapshot={prSnapshot}
-          voiceFill={voiceFill}
-          onVoiceFillConsumed={onVoiceFillConsumed}
-        />
-      )}
+              onSetLaterality={(unilateral) => {
+                const group = committedGroups[focusedIndex];
+                if (group)
+                  onSetLaterality(block.seId, type, group[0], unilateral);
+              }}
+              onFocusLive={focusLive}
+              exerciseId={block.exerciseId}
+              prSnapshot={prSnapshot}
+              voiceFill={voiceFill}
+              onVoiceFillConsumed={onVoiceFillConsumed}
+            />
+          )}
+        </LoggerSheet>
+      </div>
 
       <EvidenceSheet
         open={evidenceOpen}
@@ -5744,23 +5834,9 @@ function Spotlight({
       setPad({ open: false, fresh: true, typed: null, prev: "" });
       setReady(true);
       requestAnimationFrame(() => {
-        const b = logButton();
-        b?.focus({ preventScroll: true });
-        // The armed pulse waits for the pad to finish sliding away, so the
-        // two never play at once.
-        if (b && !reducedMotion())
-          b.animate(
-            [
-              { transform: "scale(1)" },
-              { transform: "scale(1.02)", offset: 0.4 },
-              { transform: "scale(1)" },
-            ],
-            {
-              duration: 320,
-              delay: pad.open ? DUR_SHEET_OUT * 1000 : 0,
-              easing: cssEase(EASE_OUT),
-            },
-          );
+        // No pulse: the armed ring is the cue, and a scale pulse right after
+        // the pad's slide read as a second animation (ask 5, 2026-12-06).
+        logButton()?.focus({ preventScroll: true });
       });
       announce("All set. Log is ready.");
       return;
@@ -6487,9 +6563,10 @@ function Spotlight({
         // panel's top edge (item 6, docs/ux-audit/2026-11-25/fix-6-8).
         // Sticky: when space is short the panel scrolls, the Now row stays.
         tab &&
-          "sticky -top-2 z-10 -mx-4 -mt-2 mb-1 min-h-[clamp(48px,6.4dvh,56px)] rounded-t-lg bg-accent-soft py-1 pr-4 pl-7",
+          "sticky -top-2 z-10 -mx-4 -mt-2 mb-1 min-h-[clamp(48px,6.4dvh,56px)] bg-accent-soft py-1 pr-4 pl-7",
       )}
       data-testid={tab ? "now-tab" : undefined}
+      data-sheet-peek
     >
       {tab}
       {/* Same numbered badge as the highlighted set row above, so the panel
@@ -6553,7 +6630,7 @@ function Spotlight({
     const logQuiet = missingSide != null;
     return (
       <div
-        className="relative z-10 min-h-0 overflow-y-auto overscroll-contain rounded-t-lg bg-surface px-4 pt-2"
+        className="relative min-h-0 overflow-y-auto overscroll-contain bg-surface px-4 pt-2"
         ref={panelRef}
         data-testid="entry-panel"
         data-set-index={index}
@@ -6596,6 +6673,7 @@ function Spotlight({
             // Kept mounted through its slide down (usePadSheet), inert.
             <div
               ref={padRef}
+              data-pad-host
               className={cn(!pad.open && "pointer-events-none")}
               inert={!pad.open || undefined}
             >
@@ -6628,7 +6706,7 @@ function Spotlight({
                   "h-[clamp(48px,7dvh,60px)] min-w-0 flex-1 rounded-lg text-[19px] font-bold",
                   ready &&
                     !logQuiet &&
-                    "ring-[3px] ring-accent-mark ring-offset-2 ring-offset-surface",
+                    "ring-[3px] ring-(--color-accent-mark) ring-offset-2 ring-offset-surface",
                   logQuiet
                     ? "bg-surface-2 text-soft hover:bg-surface-hover"
                     : "bg-action text-on-action hover:bg-action-hover dark:bg-accent dark:text-on-accent dark:hover:bg-accent-hover",
@@ -6669,12 +6747,13 @@ function Spotlight({
 
   return (
     <div
-      className="flex max-h-[72dvh] shrink-0 flex-col gap-3 overflow-y-auto rounded-t-lg bg-surface px-4 pt-2 pb-[max(clamp(12px,3.2dvh,34px),env(safe-area-inset-bottom))]"
+      className="flex min-h-0 shrink flex-col gap-3 overflow-y-auto bg-surface px-4 pt-2 pb-[max(clamp(12px,3.2dvh,34px),env(safe-area-inset-bottom))]"
       data-testid="entry-panel"
     >
       {tab && (
         <div
-          className="-mx-4 -mt-2 -mb-1 flex min-h-12 items-center rounded-t-lg bg-accent-soft pr-4 pl-7"
+          className="-mx-4 -mt-2 -mb-1 flex min-h-12 items-center bg-accent-soft pr-4 pl-7"
+          data-sheet-peek
           data-testid="now-tab"
         >
           {tab}

@@ -12,6 +12,7 @@ import {
   type RefObject,
   useLayoutEffect,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 
@@ -108,6 +109,32 @@ export function useMotionReady(): boolean {
     () => ready,
     () => false,
   );
+}
+
+/**
+ * True two frames after `active` turns on (default: after mount), false while
+ * it is off. An entrance gated on this starts after the frame that pays for
+ * mounting its content has painted. WebKit (the iOS app's WKWebView, Safari)
+ * otherwise starts the clock before that heavy frame, so the first visible
+ * frame of a sheet or slide landed 25-55% of the way through
+ * (docs/ux-audit/2026-12-06-ios/). Same idea as the number pad's double-rAF
+ * start (components/session/pad-sheet.ts).
+ */
+export function usePainted(active = true): boolean {
+  const [painted, setPainted] = useState(false);
+  useLayoutEffect(() => {
+    setPainted(false);
+    if (!active) return;
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => {
+      r2 = requestAnimationFrame(() => setPainted(true));
+    });
+    return () => {
+      cancelAnimationFrame(r1);
+      cancelAnimationFrame(r2);
+    };
+  }, [active]);
+  return painted;
 }
 
 export function MotionProvider({ children }: { children: ReactNode }) {

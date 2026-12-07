@@ -66,6 +66,8 @@ type Args = Record<string, unknown>;
 export interface ConvexTransport {
   query<T>(name: string, args: Args): Promise<T>;
   mutation<T>(name: string, args: Args): Promise<T>;
+  /** Public Convex action (server-side side effects, e.g. account deletion). */
+  action?<T>(name: string, args: Args): Promise<T>;
   /** A file's bytes, read as the signed-in user; null when it isn't theirs. */
   file(storageId: string): Promise<Blob | null>;
 }

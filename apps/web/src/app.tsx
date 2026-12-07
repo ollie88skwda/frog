@@ -34,6 +34,12 @@ const MonthlyReportScreen = lazyRoute(() => import("@/screens/monthly-report"));
 const YearReviewScreen = lazyRoute(() => import("@/screens/year-review"));
 const TipsScreen = lazyRoute(() => import("@/screens/tips"));
 const ChangelogScreen = lazyRoute(() => import("@/screens/changelog"));
+const PrivacyScreen = lazyRoute(() =>
+  import("@/screens/legal").then((m) => ({ default: m.PrivacyScreen })),
+);
+const SupportScreen = lazyRoute(() =>
+  import("@/screens/legal").then((m) => ({ default: m.SupportScreen })),
+);
 const NotFoundScreen = lazyRoute(() => import("@/screens/not-found"));
 
 // Dev-only data-kit gallery (J5). Same dead-branch shape as the annotate overlay
@@ -86,6 +92,8 @@ export function App() {
               <Suspense fallback={null}>
                 <Routes>
                   <Route path="/auth" element={<AuthScreen />} />
+                  <Route path="/privacy" element={<PrivacyScreen />} />
+                  <Route path="/support" element={<SupportScreen />} />
                   <Route element={<RequireAuth />}>
                     <Route element={<AppShell />}>
                       <Route index element={<HomeScreen />} />

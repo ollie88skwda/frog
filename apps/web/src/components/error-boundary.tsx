@@ -1,5 +1,6 @@
 import { APP_NAME } from "@frog/core";
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { isNative } from "../lib/native";
 
 // The app's only error boundary, and the floor under every screen: React 19
 // unmounts the whole tree on an uncaught render error, so without this the
@@ -33,6 +34,20 @@ export class AppErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error(`${APP_NAME} crashed:`, error, info.componentStack);
+    try {
+      console.error(
+        "FROG_DIAG " +
+          JSON.stringify({
+            name: error.name,
+            message: error.message,
+            stack: String(error.stack ?? "").slice(0, 1500),
+            component: String(info.componentStack ?? "").slice(0, 800),
+            href: window.location.href,
+          }),
+      );
+    } catch {
+      /* diagnostics must never throw */
+    }
   }
 
   render(): ReactNode {
@@ -56,6 +71,14 @@ export class AppErrorBoundary extends Component<Props, State> {
             ? "This tab is still running an older version. Reloading picks up the new one."
             : "The frog dropped it. Reloading usually sorts it out."}
         </p>
+        {isNative() && !stale ? (
+          <p
+            data-testid="app-error-detail"
+            className="max-w-full break-words text-[10px] text-faint"
+          >
+            {error.name}: {error.message}
+          </p>
+        ) : null}
         <button
           type="button"
           data-testid="app-error-reload"

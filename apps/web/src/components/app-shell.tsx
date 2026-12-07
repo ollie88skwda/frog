@@ -99,7 +99,7 @@ export function AppShell() {
         <p className="px-4 pt-2 pb-1 text-2xs font-medium tracking-widest text-faint uppercase">
           Workspace
         </p>
-        <nav className="flex flex-col gap-1 px-2">
+        <nav aria-label="Main" className="flex flex-col gap-1 px-2">
           {nav.map(
             ({
               to,
@@ -192,6 +192,7 @@ export function AppShell() {
         </NavLink>
       )}
       <nav
+        aria-label="Main"
         data-vt="tab-bar"
         className={cn(
           "floating float-in fixed inset-x-0 bottom-0 z-40 mx-auto mb-[calc(0.75rem+env(safe-area-inset-bottom))] flex w-fit items-center gap-2 p-2 md:hidden",
@@ -204,7 +205,6 @@ export function AppShell() {
               key={label}
               to={to}
               end={end}
-              title={label}
               className={({ isActive }) =>
                 cn(
                   "relative flex h-11 min-w-[4.25rem] flex-col items-center justify-center gap-1 px-2 text-2xs font-medium press duration-150",

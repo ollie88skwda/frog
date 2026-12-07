@@ -1,10 +1,13 @@
-import { SignIn } from "@clerk/react";
+import { SignIn, useClerk } from "@clerk/react";
 import { APP_NAME } from "@frog/core";
-import { type RefObject, useEffect, useRef } from "react";
-import { Navigate } from "react-router";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { Link, Navigate } from "react-router";
 import { FrogMark } from "@/components/frog-mark";
 import { useSignedIn } from "@/lib/auth";
 import { e2eBridge } from "@/lib/e2e-bridge";
+import { isNative } from "@/lib/native";
+import { nativeAppleAvailable, signInWithApple } from "@/lib/native-apple";
+import { nativeOAuth } from "@/lib/native-oauth";
 import { useVoice } from "@/lib/voice";
 
 // Clerk's prebuilt sign-in UI (Google + email — methods are configured in the
@@ -53,6 +56,65 @@ function useKeyboardClearance(ref: RefObject<HTMLDivElement | null>) {
   }, [ref]);
 }
 
+/** Native app: Apple + Google through the system browser (Clerk's own
+ * social buttons are hidden there, they cannot return to the WebView). When
+ * the native Apple sheet flag is on, Apple uses that instead. */
+function NativeSocialButtons() {
+  const clerk = useClerk();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!isNative()) return null;
+  const cls =
+    "flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-secondary text-on-secondary text-sm font-semibold disabled:opacity-60";
+  async function go(
+    run: () => Promise<{ ok: boolean; cancelled?: boolean; message?: string }>,
+  ) {
+    setBusy(true);
+    setError(null);
+    const r = await run();
+    setBusy(false);
+    if (!r.ok && !r.cancelled) setError(r.message ?? "Sign-in failed.");
+  }
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <button
+        type="button"
+        disabled={busy}
+        data-testid="apple-native-btn"
+        className={cls}
+        onClick={() =>
+          go(() =>
+            nativeAppleAvailable()
+              ? signInWithApple(clerk)
+              : nativeOAuth(clerk, "oauth_apple"),
+          )
+        }
+      >
+        Continue with Apple
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        data-testid="google-native-btn"
+        className={cls}
+        onClick={() => go(() => nativeOAuth(clerk, "oauth_google"))}
+      >
+        Continue with Google
+      </button>
+      {error && (
+        <p
+          className="text-center text-xs text-neg"
+          role="alert"
+          data-testid="oauth-error"
+        >
+          {error}
+        </p>
+      )}
+      <p className="text-center text-xs text-soft">or use email</p>
+    </div>
+  );
+}
+
 function ClerkAuthScreen() {
   const signedIn = useSignedIn();
   const { t } = useVoice();
@@ -83,6 +145,7 @@ function ClerkAuthScreen() {
             </p>
           </div>
         </div>
+        <NativeSocialButtons />
         <SignIn
           routing="hash"
           fallbackRedirectUrl="/"
@@ -118,6 +181,13 @@ function ClerkAuthScreen() {
             // No lines: the card and social buttons separate by tone + shadow.
             elements: {
               header: { display: "none" },
+              // Native: social sign-in is our system-browser buttons above.
+              ...(isNative()
+                ? {
+                    socialButtons: { display: "none" },
+                    dividerRow: { display: "none" },
+                  }
+                : {}),
               cardBox: {
                 boxShadow: "var(--shadow-2)",
                 borderRadius: "var(--r-md)",
@@ -136,6 +206,17 @@ function ClerkAuthScreen() {
             },
           }}
         />
+        <p className="text-center text-2xs text-faint">
+          By continuing you agree to our{" "}
+          <Link to="/privacy" className="underline" data-testid="auth-privacy">
+            privacy policy
+          </Link>
+          . Need help?{" "}
+          <Link to="/support" className="underline" data-testid="auth-support">
+            Support
+          </Link>
+          .
+        </p>
       </div>
     </div>
   );
