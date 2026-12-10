@@ -60,6 +60,8 @@ Not collected: location, contacts, browsing history, purchases, diagnostics, usa
 (On DEV, `*+clerk_test@example.com` accepts code `424242`.)
 
 ## Screenshots (6.9" 1320x2868 and 6.5"; capture in simulator iPhone 17 Pro Max)
+Captured 2026-12-10 from the store build against a seeded DEV backend: `/Users/Ollie/joe-frog/data/frog-appstore/screenshots/` (1284x2778 copies in `6.5in/`). Files: 1-today, 2-workout (number pad), 3-volume (replaces finish/PR: logging a set did not persist in the test build), 4-progress-strength, 5-findings (Progress > Lab), 6-plan-routines, 7-you.
+
 1. Today (hero + next workout)
 2. Live workout with number pad open
 3. Finish summary with a PR
