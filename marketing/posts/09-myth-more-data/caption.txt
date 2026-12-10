@@ -1,0 +1,3 @@
+Log fewer conditions for longer. Each one needs its own sessions before a finding shows. Slow data beats noisy data. Correlation, not causation, and your numbers only.
+
+#frogapp #liftinglog #weightlifting #strengthtraining #trainingdata

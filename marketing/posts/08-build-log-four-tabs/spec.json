@@ -1,0 +1,53 @@
+{
+  "slug": "08-build-log-four-tabs",
+  "series": "build-log",
+  "title": "What frog is",
+  "mode": "night",
+  "facts": {
+    "tabs": {
+      "value": 4,
+      "source": "const:tabs"
+    }
+  },
+  "slides": [
+    {
+      "template": "hook",
+      "label": "build log",
+      "text": "i built a lab notebook for lifting."
+    },
+    {
+      "template": "statement",
+      "text": "log the work: sets, reps, weight, effort."
+    },
+    {
+      "template": "statement",
+      "text": "log the conditions: sleep, bodyweight, caffeine, stress."
+    },
+    {
+      "template": "statement",
+      "text": "Frog shows what your **own** data says.",
+      "sub": "plain statistics. no black box."
+    },
+    {
+      "template": "stat",
+      "valueFact": "tabs",
+      "unit": " tabs",
+      "text": "Today, Plan, Progress, You"
+    },
+    {
+      "template": "statement",
+      "text": "export your data any time. it is yours."
+    },
+    {
+      "template": "cta"
+    }
+  ],
+  "caption": "Frog is a training lab notebook, not a workout tracker. Log the work and the conditions around it, and see what your own numbers say. Plain statistics, JSON/CSV export, delete your account in the app.",
+  "hashtags": [
+    "#frogapp",
+    "#liftinglog",
+    "#weightlifting",
+    "#strengthtraining",
+    "#trainingdata"
+  ]
+}

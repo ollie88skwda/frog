@@ -1,0 +1,9 @@
+# Series briefs (lifting "lab notebook" angle)
+Templates: hook, statement, stat (big number), compare (bars), formula (monospace lines), myth (myth chip + answer), cta (auto). Formats: 1080x1350 IG carousel, same slides at 1080x1920 for TikTok/Reels covers.
+
+- **what-my-data-says**: one finding shape per post ("top sets vs 7h+ sleep", "caffeine and rep quality", "meal timing"). Use `sample:` facts with the sample badge, or explain how a finding is built (min sessions, median split, confidence). Always end with "correlation, not causation". Ideas: sleep split; what a finding needs before it shows (6 sessions, 3 per side); why a 5% gap is the floor; the day Frog says "not enough data"; bodyweight trend vs lifts; pre-workout carbs split; stress rating vs top sets; meal timing vs session quality; "your best lift day, by condition".
+- **pr-breakdown**: pick apart a PR with the math. Ideas: how e1RM is estimated (Brzycki with RIR, 10 total reps max); "is it a PR or noise" (10% band); why a set over 10 total reps is not used; warm-ups excluded; the stall call needs 7 sessions; reps in reserve changes the estimate; PR day conditions checklist.
+- **myth-vs-my-numbers**: state the myth, then show how to test it on your own log, never claim the answer. Ideas: "i slept badly so the session is cooked" (check n first); "more caffeine, more weight" (needs logged doses and 6 sessions); "my lifts are stalling" (7 sessions before a firm call); "bodyweight up means strength up" (trend vs trend, correlation only); "one bad day means something" (noise band).
+- **build-log**: faceless "i built a lab notebook for lifting": findings with guardrails, number pad logging, 4 tabs, export JSON/CSV, no black-box AI, delete your account in app. True statements only, no user counts.
+
+Do not do: workout programs, diet advice, supplement or body-composition claims, before/after, "gains" content, challenges.

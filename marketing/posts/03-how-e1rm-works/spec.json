@@ -1,0 +1,79 @@
+{
+  "slug": "03-how-e1rm-works",
+  "series": "pr-breakdown",
+  "title": "How Frog estimates your max",
+  "mode": "day",
+  "facts": {
+    "ex-load-kg": {
+      "value": 100,
+      "source": "sample:ex-load-kg"
+    },
+    "ex-reps": {
+      "value": 5,
+      "source": "sample:ex-reps"
+    },
+    "ex-rir": {
+      "value": 2,
+      "source": "sample:ex-rir"
+    },
+    "ex-total": {
+      "value": 7,
+      "source": "sample:ex-total"
+    },
+    "ex-e1rm-kg": {
+      "value": 120,
+      "source": "sample:ex-e1rm-kg"
+    },
+    "brzycki-numerator": {
+      "value": 36,
+      "source": "const:brzycki-numerator"
+    },
+    "brzycki-offset": {
+      "value": 37,
+      "source": "const:brzycki-offset"
+    }
+  },
+  "slides": [
+    {
+      "template": "hook",
+      "label": "pr breakdown",
+      "text": "how a top set becomes an estimated max."
+    },
+    {
+      "template": "statement",
+      "text": "load x reps, plus **reps in reserve**.",
+      "sub": "RIR counts as reps you left."
+    },
+    {
+      "template": "formula",
+      "sample": true,
+      "text": "sample set",
+      "lines": [
+        "100 kg x 5 reps, 2 RIR",
+        "5 + 2 = 7 total reps",
+        "100 x 36 / (37 - 7)",
+        "= 120 kg e1RM"
+      ]
+    },
+    {
+      "template": "statement",
+      "text": "no RIR logged? Frog assumes zero and flags it.",
+      "sub": "a lower bound, not a guess up."
+    },
+    {
+      "template": "statement",
+      "text": "it is an estimate. your real max is a different question."
+    },
+    {
+      "template": "cta"
+    }
+  ],
+  "caption": "Sample set, not a real lifter: how Frog turns a top set into an estimated max (Brzycki with reps in reserve). An estimate, not a max test. Your numbers only.",
+  "hashtags": [
+    "#frogapp",
+    "#liftinglog",
+    "#weightlifting",
+    "#strengthtraining",
+    "#trainingdata"
+  ]
+}

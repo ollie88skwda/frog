@@ -1,0 +1,3 @@
+Frog caps confidence at 75% when it only has a few data points and never shows full certainty. Correlation, not causation.
+
+#frogapp #liftinglog #weightlifting #strengthtraining #trainingdata

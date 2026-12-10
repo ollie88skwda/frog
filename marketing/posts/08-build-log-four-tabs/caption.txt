@@ -1,0 +1,3 @@
+Frog is a training lab notebook, not a workout tracker. Log the work and the conditions around it, and see what your own numbers say. Plain statistics, JSON/CSV export, delete your account in the app.
+
+#frogapp #liftinglog #weightlifting #strengthtraining #trainingdata

@@ -1,0 +1,122 @@
+{
+  "_note": "const = true product facts, each cited to source code. sample = illustrative example numbers, always shown with a 'sample data' badge; never presented as user results or Oliver's results.",
+  "const": {
+    "noise-band-pct": {
+      "value": 10,
+      "source": "packages/core/src/coach/constants.ts NOISE_BAND = 0.1"
+    },
+    "stall-min-sessions": {
+      "value": 7,
+      "source": "packages/core/src/domain/stall.ts STALL_MIN_SESSIONS"
+    },
+    "min-bucket-sessions": {
+      "value": 3,
+      "source": "packages/core/src/findings/conditions.ts MIN_BUCKET_N"
+    },
+    "min-valued-sessions": {
+      "value": 6,
+      "source": "packages/core/src/findings/conditions.ts MIN_BUCKET_N * 2"
+    },
+    "min-effect-pct": {
+      "value": 5,
+      "source": "packages/core/src/findings/conditions.ts MIN_EFFECT_PCT"
+    },
+    "e1rm-max-total-reps": {
+      "value": 10,
+      "source": "packages/core/src/domain/e1rm.ts E1RM_MAX_TOTAL_REPS"
+    },
+    "few-points-cap-pct": {
+      "value": 75,
+      "source": "packages/core/src/domain/confidence.ts FEW_POINTS_CAP"
+    },
+    "tabs": {
+      "value": 4,
+      "source": "AGENTS.md App structure: Today, Plan, Progress, You"
+    },
+    "brzycki-numerator": {
+      "value": 36,
+      "source": "packages/core/src/domain/e1rm.ts brzycki()"
+    },
+    "brzycki-offset": {
+      "value": 37,
+      "source": "packages/core/src/domain/e1rm.ts brzycki()"
+    }
+  },
+  "sample": {
+    "ex-load-kg": {
+      "value": 100,
+      "note": "illustrative top set load"
+    },
+    "ex-reps": {
+      "value": 5,
+      "note": "illustrative reps"
+    },
+    "ex-rir": {
+      "value": 2,
+      "note": "illustrative reps in reserve"
+    },
+    "ex-total": {
+      "value": 7,
+      "note": "reps + RIR"
+    },
+    "ex-e1rm-kg": {
+      "value": 120,
+      "calc": "100 x 36 / (37 - 7) = 120",
+      "note": "Brzycki with RIR"
+    },
+    "ex-prev-e1rm-kg": {
+      "value": 116,
+      "note": "illustrative earlier session"
+    },
+    "ex-high-sleep-n": {
+      "value": 4,
+      "note": "illustrative sessions on 7h+ sleep"
+    },
+    "ex-low-sleep-n": {
+      "value": 4,
+      "note": "illustrative sessions under 7h"
+    },
+    "ex-sleep-h": {
+      "value": 7,
+      "note": "illustrative sleep threshold in hours"
+    },
+    "ex-sessions-logged": {
+      "value": 5,
+      "note": "illustrative count"
+    },
+    "ex-bw-start": {
+      "value": 80,
+      "note": "illustrative bodyweight kg"
+    },
+    "ex-bw-end": {
+      "value": 80.6,
+      "note": "illustrative bodyweight kg"
+    },
+    "ex-weeks": {
+      "value": 6,
+      "note": "illustrative span"
+    },
+    "ex-conf-pct": {
+      "value": 60,
+      "note": "illustrative shown confidence"
+    },
+    "ex-delta-kg": {
+      "value": 4,
+      "calc": "120 - 116",
+      "note": "illustrative"
+    },
+    "ex-high-sleep-kg": {
+      "value": 125,
+      "note": "illustrative median top-set e1RM, 7h+ sleep"
+    },
+    "ex-low-sleep-kg": {
+      "value": 118,
+      "note": "illustrative median top-set e1RM, under 7h sleep"
+    },
+    "ex-gap-pct": {
+      "value": 5.9,
+      "calc": "(125-118)/118 = 5.93%, above the 5% minimum effect",
+      "note": "illustrative"
+    }
+  }
+}

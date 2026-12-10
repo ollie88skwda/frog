@@ -1,0 +1,49 @@
+{
+  "slug": "09-myth-more-data",
+  "series": "myth-vs-my-numbers",
+  "title": "Myth: more logged inputs means more insight",
+  "mode": "day",
+  "facts": {
+    "min-valued-sessions": {
+      "value": 6,
+      "source": "const:min-valued-sessions"
+    }
+  },
+  "slides": [
+    {
+      "template": "hook",
+      "label": "myth vs my numbers",
+      "text": "\"i'll track everything, then know everything.\""
+    },
+    {
+      "template": "myth",
+      "myth": "more inputs, more answers.",
+      "sub": "not on a small log."
+    },
+    {
+      "template": "statement",
+      "text": "each condition needs its own sessions.",
+      "sub": "Frog wants 6 sessions with it logged."
+    },
+    {
+      "template": "statement",
+      "text": "start with one or two inputs.",
+      "sub": "sleep and bodyweight are easy."
+    },
+    {
+      "template": "statement",
+      "text": "the notebook gets useful **slowly**."
+    },
+    {
+      "template": "cta"
+    }
+  ],
+  "caption": "Log fewer conditions for longer. Each one needs its own sessions before a finding shows. Slow data beats noisy data. Correlation, not causation, and your numbers only.",
+  "hashtags": [
+    "#frogapp",
+    "#liftinglog",
+    "#weightlifting",
+    "#strengthtraining",
+    "#trainingdata"
+  ]
+}

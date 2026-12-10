@@ -1,0 +1,48 @@
+{
+  "slug": "10-never-100",
+  "series": "what-my-data-says",
+  "title": "Confidence never says 100",
+  "mode": "night",
+  "facts": {
+    "few-points-cap-pct": {
+      "value": 75,
+      "source": "const:few-points-cap-pct"
+    }
+  },
+  "slides": [
+    {
+      "template": "hook",
+      "label": "lab notebook rules",
+      "text": "frog is never fully certain. on purpose."
+    },
+    {
+      "template": "stat",
+      "valueFact": "few-points-cap-pct",
+      "unit": "%",
+      "text": "the cap with just two or three data points"
+    },
+    {
+      "template": "statement",
+      "text": "more sessions raise it. nothing reaches certainty."
+    },
+    {
+      "template": "statement",
+      "text": "a number you can trust says how much to trust it."
+    },
+    {
+      "template": "statement",
+      "text": "**correlation, not causation**, every time."
+    },
+    {
+      "template": "cta"
+    }
+  ],
+  "caption": "Frog caps confidence at 75% when it only has a few data points and never shows full certainty. Correlation, not causation.",
+  "hashtags": [
+    "#frogapp",
+    "#liftinglog",
+    "#weightlifting",
+    "#strengthtraining",
+    "#trainingdata"
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "slug": "01-sleep-split-sample",
+  "series": "what-my-data-says",
+  "title": "What a sleep split looks like",
+  "mode": "day",
+  "facts": {
+    "ex-sleep-h": {
+      "value": 7,
+      "source": "sample:ex-sleep-h"
+    },
+    "ex-high-sleep-kg": {
+      "value": 125,
+      "source": "sample:ex-high-sleep-kg"
+    },
+    "ex-low-sleep-kg": {
+      "value": 118,
+      "source": "sample:ex-low-sleep-kg"
+    },
+    "ex-high-sleep-n": {
+      "value": 4,
+      "source": "sample:ex-high-sleep-n"
+    },
+    "ex-low-sleep-n": {
+      "value": 4,
+      "source": "sample:ex-low-sleep-n"
+    },
+    "ex-gap-pct": {
+      "value": 5.9,
+      "source": "sample:ex-gap-pct"
+    },
+    "min-effect-pct": {
+      "value": 5,
+      "source": "const:min-effect-pct"
+    }
+  },
+  "slides": [
+    {
+      "template": "hook",
+      "label": "what my data says",
+      "text": "do my top sets line up with sleep?"
+    },
+    {
+      "template": "statement",
+      "text": "split your sessions in two: **7h+** nights and the rest.",
+      "sub": "then compare the top sets."
+    },
+    {
+      "template": "compare",
+      "sample": true,
+      "text": "median top-set e1RM, sample",
+      "rows": [
+        {
+          "label": "7h+ sleep",
+          "valueFact": "ex-high-sleep-kg",
+          "unit": " kg"
+        },
+        {
+          "label": "under 7h",
+          "valueFact": "ex-low-sleep-kg",
+          "unit": " kg"
+        }
+      ],
+      "sub": "4 sessions on each side."
+    },
+    {
+      "template": "stat",
+      "sample": true,
+      "valueFact": "ex-gap-pct",
+      "unit": "%",
+      "text": "gap in this sample",
+      "sub": "Frog shows gaps of 5% or more."
+    },
+    {
+      "template": "statement",
+      "text": "a gap is a **correlation**, not a cause.",
+      "sub": "it can be your program, your week, luck."
+    },
+    {
+      "template": "statement",
+      "text": "it is a question to test, not a rule to follow."
+    },
+    {
+      "template": "cta"
+    }
+  ],
+  "caption": "Sample numbers, not anyone's results: what a sleep split looks like in Frog's Findings. Correlation, not causation. Log the work and the conditions, then see what your own numbers say.",
+  "hashtags": [
+    "#frogapp",
+    "#liftinglog",
+    "#weightlifting",
+    "#strengthtraining",
+    "#trainingdata"
+  ]
+}

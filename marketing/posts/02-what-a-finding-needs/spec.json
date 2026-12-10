@@ -1,0 +1,65 @@
+{
+  "slug": "02-what-a-finding-needs",
+  "series": "what-my-data-says",
+  "title": "What a finding needs",
+  "mode": "night",
+  "facts": {
+    "min-valued-sessions": {
+      "value": 6,
+      "source": "const:min-valued-sessions"
+    },
+    "min-bucket-sessions": {
+      "value": 3,
+      "source": "const:min-bucket-sessions"
+    },
+    "min-effect-pct": {
+      "value": 5,
+      "source": "const:min-effect-pct"
+    }
+  },
+  "slides": [
+    {
+      "template": "hook",
+      "label": "lab notebook rules",
+      "text": "frog won't show a finding on thin data."
+    },
+    {
+      "template": "stat",
+      "valueFact": "min-valued-sessions",
+      "unit": " sessions",
+      "text": "with that condition logged"
+    },
+    {
+      "template": "stat",
+      "valueFact": "min-bucket-sessions",
+      "unit": " per side",
+      "text": "high and low halves each need them"
+    },
+    {
+      "template": "stat",
+      "valueFact": "min-effect-pct",
+      "unit": "%",
+      "text": "smallest gap worth showing"
+    },
+    {
+      "template": "statement",
+      "text": "less than that? it says **not enough data yet**.",
+      "sub": "that is the feature."
+    },
+    {
+      "template": "statement",
+      "text": "every finding carries a **correlation, not causation** note."
+    },
+    {
+      "template": "cta"
+    }
+  ],
+  "caption": "Frog's Findings need a minimum number of sessions and a minimum gap before anything shows. Correlation, not causation, and it says so on every finding.",
+  "hashtags": [
+    "#frogapp",
+    "#liftinglog",
+    "#weightlifting",
+    "#strengthtraining",
+    "#trainingdata"
+  ]
+}

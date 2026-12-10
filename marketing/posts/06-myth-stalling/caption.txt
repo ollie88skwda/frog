@@ -1,0 +1,3 @@
+Frog waits for enough comparable sessions before calling a stall, and shows a best guess with a confidence until then. Your numbers, not a verdict from one bad week.
+
+#frogapp #liftinglog #weightlifting #strengthtraining #trainingdata

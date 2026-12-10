@@ -1,0 +1,3 @@
+Frog only estimates a max from sets of 10 total reps or fewer, and leaves warm-ups out by default. Fewer numbers, more honest ones.
+
+#frogapp #liftinglog #weightlifting #strengthtraining #trainingdata

@@ -1,0 +1,77 @@
+{
+  "slug": "04-pr-or-noise",
+  "series": "pr-breakdown",
+  "title": "PR or noise",
+  "mode": "night",
+  "facts": {
+    "noise-band-pct": {
+      "value": 10,
+      "source": "const:noise-band-pct"
+    },
+    "ex-prev-e1rm-kg": {
+      "value": 116,
+      "source": "sample:ex-prev-e1rm-kg"
+    },
+    "ex-e1rm-kg": {
+      "value": 120,
+      "source": "sample:ex-e1rm-kg"
+    },
+    "ex-delta-kg": {
+      "value": 4,
+      "source": "sample:ex-delta-kg"
+    }
+  },
+  "slides": [
+    {
+      "template": "hook",
+      "label": "pr breakdown",
+      "text": "is that a pr or just a good day?"
+    },
+    {
+      "template": "compare",
+      "sample": true,
+      "text": "top-set e1RM, sample",
+      "rows": [
+        {
+          "label": "last session",
+          "valueFact": "ex-prev-e1rm-kg",
+          "unit": " kg"
+        },
+        {
+          "label": "today",
+          "valueFact": "ex-e1rm-kg",
+          "unit": " kg"
+        }
+      ]
+    },
+    {
+      "template": "stat",
+      "sample": true,
+      "valueFact": "ex-delta-kg",
+      "unit": " kg",
+      "text": "up, which sits inside normal swing"
+    },
+    {
+      "template": "stat",
+      "valueFact": "noise-band-pct",
+      "unit": "%",
+      "text": "Frog's normal-swing band",
+      "sub": "deltas inside it show neutral."
+    },
+    {
+      "template": "statement",
+      "text": "one session is a **data point**, not a trend."
+    },
+    {
+      "template": "cta"
+    }
+  ],
+  "caption": "Sample numbers: Frog reads changes inside a 10% band as normal swing and shows them neutral. One session is a data point, not a trend.",
+  "hashtags": [
+    "#frogapp",
+    "#liftinglog",
+    "#weightlifting",
+    "#strengthtraining",
+    "#trainingdata"
+  ]
+}

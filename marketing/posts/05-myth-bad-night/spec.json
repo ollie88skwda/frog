@@ -1,0 +1,49 @@
+{
+  "slug": "05-myth-bad-night",
+  "series": "myth-vs-my-numbers",
+  "title": "Myth: one bad night ruins the session",
+  "mode": "day",
+  "facts": {
+    "min-bucket-sessions": {
+      "value": 3,
+      "source": "const:min-bucket-sessions"
+    }
+  },
+  "slides": [
+    {
+      "template": "hook",
+      "label": "myth vs my numbers",
+      "text": "\"i slept badly so today is cooked.\""
+    },
+    {
+      "template": "myth",
+      "myth": "bad night, bad session.",
+      "text": "maybe. maybe not.",
+      "sub": "you can check your own log."
+    },
+    {
+      "template": "statement",
+      "text": "look at your short-sleep sessions only.",
+      "sub": "is the sample big enough? Frog wants 3 per side."
+    },
+    {
+      "template": "statement",
+      "text": "if the top sets were fine, that is your **answer for you**."
+    },
+    {
+      "template": "statement",
+      "text": "your numbers, not a rule for everyone."
+    },
+    {
+      "template": "cta"
+    }
+  ],
+  "caption": "Test it on your own log instead of trusting a rule. Frog compares your sessions on short vs longer sleep and only shows it with enough sessions. Correlation, not causation.",
+  "hashtags": [
+    "#frogapp",
+    "#liftinglog",
+    "#weightlifting",
+    "#strengthtraining",
+    "#trainingdata"
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "slug": "06-myth-stalling",
+  "series": "myth-vs-my-numbers",
+  "title": "Myth: my lift is stalling",
+  "mode": "night",
+  "facts": {
+    "stall-min-sessions": {
+      "value": 7,
+      "source": "const:stall-min-sessions"
+    },
+    "noise-band-pct": {
+      "value": 10,
+      "source": "const:noise-band-pct"
+    }
+  },
+  "slides": [
+    {
+      "template": "hook",
+      "label": "myth vs my numbers",
+      "text": "\"my bench has stalled.\""
+    },
+    {
+      "template": "myth",
+      "myth": "two flat weeks means a stall.",
+      "sub": "flat inside the noise band is just flat."
+    },
+    {
+      "template": "stat",
+      "valueFact": "stall-min-sessions",
+      "unit": " sessions",
+      "text": "before Frog makes a firm call"
+    },
+    {
+      "template": "statement",
+      "text": "earlier on, you get a best guess and a confidence."
+    },
+    {
+      "template": "statement",
+      "text": "drops under **10%** are normal swing."
+    },
+    {
+      "template": "cta"
+    }
+  ],
+  "caption": "Frog waits for enough comparable sessions before calling a stall, and shows a best guess with a confidence until then. Your numbers, not a verdict from one bad week.",
+  "hashtags": [
+    "#frogapp",
+    "#liftinglog",
+    "#weightlifting",
+    "#strengthtraining",
+    "#trainingdata"
+  ]
+}

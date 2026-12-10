@@ -1,0 +1,50 @@
+{
+  "slug": "07-sets-over-ten",
+  "series": "pr-breakdown",
+  "title": "Why high-rep sets are not used",
+  "mode": "day",
+  "facts": {
+    "e1rm-max-total-reps": {
+      "value": 10,
+      "source": "const:e1rm-max-total-reps"
+    }
+  },
+  "slides": [
+    {
+      "template": "hook",
+      "label": "pr breakdown",
+      "text": "why your high-rep set won't make your e1RM."
+    },
+    {
+      "template": "stat",
+      "valueFact": "e1rm-max-total-reps",
+      "unit": " reps",
+      "text": "most the estimate is valid for",
+      "sub": "reps plus reps in reserve."
+    },
+    {
+      "template": "statement",
+      "text": "past that, the estimate gets shaky.",
+      "sub": "so Frog flags the set and skips it."
+    },
+    {
+      "template": "statement",
+      "text": "warm-ups stay out of your stats too."
+    },
+    {
+      "template": "statement",
+      "text": "fewer numbers, **better numbers**."
+    },
+    {
+      "template": "cta"
+    }
+  ],
+  "caption": "Frog only estimates a max from sets of 10 total reps or fewer, and leaves warm-ups out by default. Fewer numbers, more honest ones.",
+  "hashtags": [
+    "#frogapp",
+    "#liftinglog",
+    "#weightlifting",
+    "#strengthtraining",
+    "#trainingdata"
+  ]
+}
