@@ -16,6 +16,7 @@
 //  - Per-machine remembered settings (seat height etc.) are no longer
 //    editable from the session screen — the header chip only attaches /
 //    swaps the machine now (Library still owns per-machine setup).
+
 import {
   APP_NAME,
   checkSetForPR,
@@ -237,6 +238,7 @@ import {
 import { sessionConditionsLine } from "@/lib/share/conditions";
 import { compareToLast, rirSegmentOf, segmentToFields } from "@/lib/spotlight";
 import { cn } from "@/lib/utils";
+import { STORE_BUILD } from "@/lib/variant";
 import { useVoice, voice } from "@/lib/voice";
 import { getWarmupMethod } from "@/lib/warmup-method";
 import { useKeepAwake, useLivePrBanner } from "@/lib/workout-prefs";
@@ -856,6 +858,7 @@ export default function SessionScreen() {
   const clearVoiceFill = useCallback(() => setVoiceFill(null), []);
 
   const speechSupported =
+    !STORE_BUILD &&
     typeof window !== "undefined" &&
     window.isSecureContext &&
     (window.SpeechRecognition != null ||

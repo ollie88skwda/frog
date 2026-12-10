@@ -6,7 +6,7 @@ import {
   type Tier,
 } from "@frog/core";
 import { Barbell, Star } from "@phosphor-icons/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 
@@ -158,20 +158,24 @@ export function ExerciseThumb({
   size?: "sm" | "lg";
   className?: string;
 }) {
+  // A dead image URL (third-party host 404) shows the same glyph as "no photo".
+  const [failed, setFailed] = useState<string | null>(null);
+  const shown = imageUrl && failed !== imageUrl ? imageUrl : null;
   return (
     <span
       className={cn(
         "flex shrink-0 items-center justify-center",
-        imageUrl ? "bg-white" : "bg-surface-2",
+        shown ? "bg-white" : "bg-surface-2",
         size === "sm" ? "size-6" : "size-16",
         className,
       )}
     >
-      {imageUrl ? (
+      {shown ? (
         <img
-          src={imageUrl}
+          src={shown}
           alt={name}
           loading="lazy"
+          onError={() => setFailed(shown)}
           className="size-full object-contain"
         />
       ) : (

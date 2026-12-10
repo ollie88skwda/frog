@@ -29,7 +29,9 @@ Every session is an experiment. Log the work and the conditions, and let your ow
 First release.
 
 ## Age rating answers
-All "None": cartoon/fantasy violence, realistic violence, sexual content, nudity, profanity, horror, alcohol/tobacco/drugs, gambling, contests, medical/treatment info (training logs only, no medical advice), unrestricted web access = No, user-generated content shared with others = No (the store build hides other users' shared exercises; see Compliance map). Resulting rating: **4+**.
+All "None": cartoon/fantasy violence, realistic violence, sexual content, nudity, profanity, horror, alcohol/tobacco/drugs, gambling, contests, medical/treatment info (training logs only, no medical advice), unrestricted web access = No, user-generated content shared with others = No (the store build hides other users' shared exercises; see Compliance map). Health or Wellness Topics = **Yes** (workout, sleep and bodyweight logging). Resulting rating: **9+** (matches App Store Connect).
+
+Demo account for App Review: `frog.review@olivernguyen.com` exists in prod Clerk; credentials are in `~/.frog/appreview.txt` (never commit or print them).
 
 ## Privacy nutrition label
 Tracking: **No** (no ads, no cross-app tracking, no analytics SDKs). Data **linked to the user, not used for tracking**, purposes "App Functionality" only:

@@ -1,4 +1,4 @@
-import { SignIn, useClerk } from "@clerk/react";
+import { SignIn, SignUp, useClerk } from "@clerk/react";
 import { APP_NAME } from "@frog/core";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router";
@@ -116,11 +116,73 @@ function NativeSocialButtons() {
   );
 }
 
+const appearance = {
+  // Same tokens as the app: Clerk reads CSS vars at render, so the
+  // Because day/night roles follow data-mode automatically.
+  variables: {
+    colorPrimary: "var(--color-action-primary-bg)",
+    colorPrimaryForeground: "var(--color-action-primary-text)",
+    colorBackground: "var(--color-bg-raised)",
+    colorForeground: "var(--color-text-primary)",
+    colorMutedForeground: "var(--color-text-secondary)",
+    colorInput: "var(--color-bg-sunken)",
+    colorInputForeground: "var(--color-text-primary)",
+    colorNeutral: "var(--color-text-primary)",
+    colorDanger: "var(--color-danger-text)",
+    colorSuccess: "var(--color-success-text)",
+    colorRing: "var(--color-border-focus)",
+    colorBorder: "var(--color-border-field)",
+    colorShadow: "transparent",
+    fontFamily: "var(--font-body)",
+    fontWeight: {
+      normal: 410,
+      medium: 600,
+      semibold: 600,
+      bold: 700,
+    },
+    borderRadius: "var(--r-sm)",
+  },
+  // Clerk's card renders its own "Sign in to <Clerk app name>"
+  // heading, which duplicates ours and shows the Clerk-side app
+  // name rather than APP_NAME. Ours is the source of truth.
+  // No lines: the card and social buttons separate by tone + shadow.
+  elements: {
+    header: { display: "none" },
+    // Native: social sign-in is our system-browser buttons above.
+    ...(isNative() || STORE_BUILD
+      ? {
+          socialButtons: { display: "none" },
+          dividerRow: { display: "none" },
+        }
+      : {}),
+    cardBox: {
+      boxShadow: "var(--shadow-2)",
+      borderRadius: "var(--r-md)",
+      border: "0",
+    },
+    card: { boxShadow: "none", border: "0" },
+    footer: STORE_BUILD
+      ? { display: "none" }
+      : { background: "transparent", border: "0" },
+    footerAction: { border: "0" },
+    dividerLine: { display: "none" },
+    socialButtonsBlockButton: {
+      border: "0",
+      background: "var(--color-action-secondary-bg)",
+      boxShadow: "none",
+    },
+    formButtonPrimary: { boxShadow: "none" },
+  },
+};
+
 function ClerkAuthScreen() {
   const signedIn = useSignedIn();
   const { t } = useVoice();
   const pageRef = useRef<HTMLDivElement>(null);
   useKeyboardClearance(pageRef);
+  // Store build: sign-up is embedded and email only; Clerk's own footer link
+  // would open the hosted Account Portal in Safari (Apple/Google buttons).
+  const [mode, setMode] = useState<"in" | "up">("in");
   if (signedIn) return <Navigate to="/" replace />;
 
   return (
@@ -136,7 +198,9 @@ function ClerkAuthScreen() {
           <FrogMark className="size-8" />
           <div className="flex flex-col items-center gap-1">
             <h1 className="text-lg font-semibold tracking-tight">
-              Sign in to {APP_NAME}
+              {STORE_BUILD && mode === "up"
+                ? "Create your account"
+                : `Sign in to ${APP_NAME}`}
             </h1>
             <p className="text-center text-sm text-soft">
               {t(
@@ -147,66 +211,33 @@ function ClerkAuthScreen() {
           </div>
         </div>
         <NativeSocialButtons />
-        <SignIn
-          routing="hash"
-          fallbackRedirectUrl="/"
-          appearance={{
-            // Same tokens as the app: Clerk reads CSS vars at render, so the
-            // Because day/night roles follow data-mode automatically.
-            variables: {
-              colorPrimary: "var(--color-action-primary-bg)",
-              colorPrimaryForeground: "var(--color-action-primary-text)",
-              colorBackground: "var(--color-bg-raised)",
-              colorForeground: "var(--color-text-primary)",
-              colorMutedForeground: "var(--color-text-secondary)",
-              colorInput: "var(--color-bg-sunken)",
-              colorInputForeground: "var(--color-text-primary)",
-              colorNeutral: "var(--color-text-primary)",
-              colorDanger: "var(--color-danger-text)",
-              colorSuccess: "var(--color-success-text)",
-              colorRing: "var(--color-border-focus)",
-              colorBorder: "var(--color-border-field)",
-              colorShadow: "transparent",
-              fontFamily: "var(--font-body)",
-              fontWeight: {
-                normal: 410,
-                medium: 600,
-                semibold: 600,
-                bold: 700,
-              },
-              borderRadius: "var(--r-sm)",
-            },
-            // Clerk's card renders its own "Sign in to <Clerk app name>"
-            // heading, which duplicates ours and shows the Clerk-side app
-            // name rather than APP_NAME. Ours is the source of truth.
-            // No lines: the card and social buttons separate by tone + shadow.
-            elements: {
-              header: { display: "none" },
-              // Native: social sign-in is our system-browser buttons above.
-              ...(isNative() || STORE_BUILD
-                ? {
-                    socialButtons: { display: "none" },
-                    dividerRow: { display: "none" },
-                  }
-                : {}),
-              cardBox: {
-                boxShadow: "var(--shadow-2)",
-                borderRadius: "var(--r-md)",
-                border: "0",
-              },
-              card: { boxShadow: "none", border: "0" },
-              footer: { background: "transparent", border: "0" },
-              footerAction: { border: "0" },
-              dividerLine: { display: "none" },
-              socialButtonsBlockButton: {
-                border: "0",
-                background: "var(--color-action-secondary-bg)",
-                boxShadow: "none",
-              },
-              formButtonPrimary: { boxShadow: "none" },
-            },
-          }}
-        />
+        {STORE_BUILD && mode === "up" ? (
+          <SignUp
+            routing="hash"
+            fallbackRedirectUrl="/"
+            signInUrl="#/"
+            appearance={appearance}
+          />
+        ) : (
+          <SignIn
+            routing="hash"
+            fallbackRedirectUrl="/"
+            signUpUrl="#/"
+            appearance={appearance}
+          />
+        )}
+        {STORE_BUILD && (
+          <button
+            type="button"
+            data-testid="auth-mode-toggle"
+            className="-mt-3 flex h-11 items-center text-sm text-soft underline"
+            onClick={() => setMode(mode === "in" ? "up" : "in")}
+          >
+            {mode === "in"
+              ? "New here? Create an account"
+              : "Have an account? Sign in"}
+          </button>
+        )}
         <p className="text-center text-2xs text-faint">
           By continuing you agree to our{" "}
           <Link to="/privacy" className="underline" data-testid="auth-privacy">

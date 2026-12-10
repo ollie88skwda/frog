@@ -65,6 +65,7 @@ import {
 } from "@/lib/settings";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { STORE_BUILD } from "@/lib/variant";
 import { type Register, useRegister, useVoice, voice } from "@/lib/voice";
 import { getWarmupMethod, useWarmupMethod } from "@/lib/warmup-method";
 import {
@@ -1303,18 +1304,27 @@ function CoachSection() {
 
 const ISSUES_URL = "https://github.com/ollie88skwda/frog/issues/new";
 
+const SUPPORT_MAILTO = `mailto:niobium.co+frog@gmail.com?subject=${encodeURIComponent(`${APP_NAME}: problem report`)}`;
+
 function ReportSection() {
   return (
     <Section title="Report a problem">
       <div className="mt-1">
         <Row
           label="Something wrong?"
-          hint="Opens a GitHub issue form. Don't paste personal data."
+          hint={
+            STORE_BUILD
+              ? "Opens an email to support."
+              : "Opens a GitHub issue form. Don't paste personal data."
+          }
         >
           <a
-            href={`${ISSUES_URL}?title=${encodeURIComponent(`${APP_NAME}: `)}`}
-            target="_blank"
-            rel="noreferrer"
+            href={
+              STORE_BUILD
+                ? SUPPORT_MAILTO
+                : `${ISSUES_URL}?title=${encodeURIComponent(`${APP_NAME}: `)}`
+            }
+            {...(STORE_BUILD ? {} : { target: "_blank", rel: "noreferrer" })}
             className="flex h-11 items-center rounded-sm bg-secondary px-3 text-xs font-medium text-on-secondary transition-colors duration-150 hover:bg-active md:h-8"
             data-testid="report-problem"
           >
