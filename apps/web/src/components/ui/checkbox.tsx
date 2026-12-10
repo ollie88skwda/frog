@@ -14,7 +14,7 @@ export function Checkbox({
   return (
     <CheckboxPrimitive.Root
       className={cn(
-        "flex size-5 shrink-0 items-center justify-center rounded-xs bg-hover text-on-accent transition-colors duration-150 data-[state=checked]:bg-accent disabled:cursor-not-allowed disabled:opacity-50",
+        "flex size-5 shrink-0 items-center justify-center rounded-xs bg-(--color-border-field) text-(--color-text-inverse) transition-colors duration-150 data-[state=checked]:bg-(--color-accent-mark) disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}

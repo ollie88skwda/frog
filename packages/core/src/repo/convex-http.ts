@@ -79,7 +79,7 @@ export function convexHttpTransport(opts: ConvexHttpOpts): ConvexTransport {
     }
   };
   const call = async <T>(
-    kind: "query" | "mutation",
+    kind: "query" | "mutation" | "action",
     fn: string,
     args: Record<string, unknown>,
   ): Promise<T> => {
@@ -118,6 +118,7 @@ export function convexHttpTransport(opts: ConvexHttpOpts): ConvexTransport {
   return {
     query: (fn, args) => call("query", fn, args),
     mutation: (fn, args) => call("mutation", fn, args),
+    action: (fn, args) => call("action", fn, args),
     file: async (storageId) => {
       const res = await send(
         `${convexSiteUrl(base)}/files/${encodeURIComponent(storageId)}`,

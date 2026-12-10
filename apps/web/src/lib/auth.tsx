@@ -15,6 +15,7 @@ import {
 import { Navigate, Outlet, useLocation } from "react-router";
 import { bindClerkSession } from "./auth-token";
 import { e2eBridge } from "./e2e-bridge";
+import { installNativeClerk } from "./native-clerk";
 import { resetUserScopedState } from "./user-scoped-state";
 
 // Clerk is the identity provider (Google + email, prebuilt UI). In E2E builds
@@ -76,6 +77,11 @@ function ClerkSessionBinder({ children }: { children: ReactNode }) {
   }, [getToken]);
   return children;
 }
+
+// Cookie-less Clerk on the iOS app (see native-clerk.ts). Do NOT pass
+// standardBrowser={false}: it skips loading Clerk UI and <SignIn> then throws
+// "Clerk was not loaded with Ui components".
+installNativeClerk();
 
 function ClerkAuthProvider({ children }: { children: ReactNode }) {
   if (!publishableKey) {

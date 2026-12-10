@@ -68,7 +68,7 @@ export function ScaleSlider({
       onKeyDown={(e) => {
         if (value == null && PICK_KEYS.has(e.key)) commit(e.currentTarget);
       }}
-      style={{ accentColor: "var(--color-accent-solid)" }}
+      style={{ accentColor: "var(--color-accent-mark)" }}
       className={cn(
         "block h-11 w-full cursor-pointer md:h-8",
         value == null && "opacity-50",

@@ -10,7 +10,13 @@ import {
 } from "@frog/core";
 import { Copy, DownloadSimple, Plus, X } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router";
 import { ImportCard } from "@/components/import-card";
 import { Button } from "@/components/ui/button";
@@ -20,9 +26,17 @@ import { Input } from "@/components/ui/input";
 import { QueryState } from "@/components/ui/query-state";
 import { Row as ListRow } from "@/components/ui/row";
 import { Select } from "@/components/ui/select";
+import { DELETE_CONFIRM_WORD, useDeleteAccount } from "@/lib/account";
 import { useSignOut } from "@/lib/auth";
 import { useChangelogHasUnseen } from "@/lib/changelog-prefs";
 import { formatDate } from "@/lib/format";
+import {
+  ensureNotificationPermission,
+  getRestReminderSec,
+  isNative,
+  saveOrShareFile,
+  setRestReminderSec,
+} from "@/lib/native";
 import {
   useResolvedUserPrefs,
   useUpdateUserPrefs,
@@ -59,13 +73,9 @@ import {
   useSmartSupersetScroll,
 } from "@/lib/workout-prefs";
 
+// Native app: the iOS share sheet (Save to Files, AirDrop, Mail); web: a download.
 function download(filename: string, mime: string, content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: mime }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  return saveOrShareFile(filename, mime, content);
 }
 
 // ── Shared building blocks ──────────────────────────────────────────────────
@@ -99,6 +109,9 @@ function Section({
   );
 }
 
+/** The settings row's label, so a control inside can name its group. */
+const RowLabel = createContext<string | undefined>(undefined);
+
 /** `hint` is the explanation, behind the ⓘ; `note` is live state that must stay visible (blocked, unsupported). */
 function Row({
   label,
@@ -120,7 +133,9 @@ function Row({
         </p>
         {note && <p className="mt-1 text-2xs text-faint">{note}</p>}
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="shrink-0">
+        <RowLabel.Provider value={label}>{children}</RowLabel.Provider>
+      </div>
     </div>
   );
 }
@@ -136,12 +151,19 @@ function Segmented<T extends string | number>({
   onChange: (v: T) => void;
   testid?: string;
 }) {
+  const label = useContext(RowLabel);
   return (
-    <div className="inline-flex gap-2 rounded-md bg-subtle p-1">
+    // biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons, not a fieldset of inputs
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex gap-2 rounded-md bg-subtle p-1"
+    >
       {options.map((o) => (
         <button
           key={String(o.value)}
           type="button"
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           data-testid={testid ? `${testid}-${o.value}` : undefined}
           className={cn(
@@ -237,6 +259,7 @@ export default function SettingsScreen() {
         <LearnSection />
         <ChangelogSection />
         <ReportSection />
+        <LegalSection />
         <Section title="Sign out">
           <div className="mt-3 flex flex-wrap gap-2">
             <Button
@@ -249,8 +272,115 @@ export default function SettingsScreen() {
             </Button>
           </div>
         </Section>
+        <DeleteAccountSection />
       </Group>
     </div>
+  );
+}
+
+// ── Legal + delete account ───────────────────────────────────────────────────
+
+function LegalSection() {
+  const linkCls =
+    "flex h-11 items-center rounded-sm bg-secondary px-3 text-xs font-medium text-on-secondary transition-colors duration-150 ease-(--ease-out-quad) hover:bg-active md:h-8";
+  return (
+    <Section title="Privacy and support">
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link to="/privacy" className={linkCls} data-testid="privacy-link">
+          Privacy policy
+        </Link>
+        <Link to="/support" className={linkCls} data-testid="support-link">
+          Support
+        </Link>
+      </div>
+    </Section>
+  );
+}
+
+function DeleteAccountSection() {
+  const deleteAccount = useDeleteAccount();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const armed = typed.trim().toUpperCase() === DELETE_CONFIRM_WORD;
+
+  async function run() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteAccount();
+    } catch (e) {
+      setError(userFacingRepoError(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title="Delete account">
+      <p className="mt-2 text-xs text-soft">
+        Permanently erases your account, workouts, measurements and photos.
+        Export first if you want a copy. This can't be undone.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          variant="danger"
+          size="sm"
+          onClick={() => {
+            setTyped("");
+            setError(null);
+            setOpen(true);
+          }}
+          data-testid="delete-account-btn"
+        >
+          Delete account
+        </Button>
+      </div>
+      <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
+        <DialogContent title="Delete your account?">
+          <p className="text-sm text-soft">
+            This erases everything {APP_NAME} holds for you and removes your
+            sign-in. It can't be undone. Type {DELETE_CONFIRM_WORD} to confirm.
+          </p>
+          <Input
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder={DELETE_CONFIRM_WORD}
+            autoCapitalize="characters"
+            autoCorrect="off"
+            aria-label={`Type ${DELETE_CONFIRM_WORD} to confirm`}
+            data-testid="delete-account-input"
+            className="mt-3"
+          />
+          {error && (
+            <p
+              className="mt-2 text-xs text-neg"
+              role="alert"
+              data-testid="delete-account-error"
+            >
+              {error}
+            </p>
+          )}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={!armed || busy}
+              onClick={() => void run()}
+              data-testid="delete-account-confirm"
+            >
+              {busy ? "Deleting…" : "Delete forever"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </Section>
   );
 }
 
@@ -343,6 +473,37 @@ function VoiceSection() {
 
 // ── Workouts ────────────────────────────────────────────────────────────────
 
+function RestReminderRow() {
+  const [sec, setSec] = useState(getRestReminderSec());
+  const [denied, setDenied] = useState(false);
+  if (!isNative()) return null;
+  return (
+    <Row
+      label="Rest reminder"
+      hint="A notification on your phone when your rest between sets is over, so you can put it down. Runs on the device only."
+      note={
+        denied ? "Allow notifications for Frog in iPhone Settings." : undefined
+      }
+    >
+      <Segmented
+        options={[
+          { label: "Off", value: 0 },
+          { label: "1:30", value: 90 },
+          { label: "2:00", value: 120 },
+          { label: "3:00", value: 180 },
+        ]}
+        value={sec}
+        onChange={async (v) => {
+          setSec(v);
+          setRestReminderSec(v);
+          setDenied(v > 0 && !(await ensureNotificationPermission()));
+        }}
+        testid="rest-reminder"
+      />
+    </Row>
+  );
+}
+
 function WorkoutsSection() {
   const { t } = useVoice();
   const { data: prefs } = useUserPrefs();
@@ -373,6 +534,7 @@ function WorkoutsSection() {
   return (
     <Section title="Workouts">
       <div className="mt-1 [&>*+*]:mt-2">
+        <RestReminderRow />
         <Row
           label="Previous values"
           hint="Which past workout the PREVIOUS column fills from."
@@ -779,19 +941,19 @@ function ExportSection() {
       const bundle = await repo.exportAll();
       const stamp = new Date().toISOString().slice(0, 10);
       if (kind === "json") {
-        download(
+        await download(
           `${APP_NAME.toLowerCase()}-export-${stamp}.json`,
           "application/json",
           JSON.stringify(bundle, null, 2),
         );
       } else if (kind === "csv") {
-        download(
+        await download(
           `${APP_NAME.toLowerCase()}-sets-${stamp}.csv`,
           "text/csv",
           setsCsv(bundle),
         );
       } else {
-        download(
+        await download(
           `${APP_NAME.toLowerCase()}-measurements-${stamp}.csv`,
           "text/csv",
           measurementsCsv(bundle.measurements ?? []),

@@ -8,7 +8,9 @@
  * @module
  */
 
+import type * as account from "../account.js";
 import type * as admin from "../admin.js";
+import type * as clerkDelete from "../clerkDelete.js";
 import type * as coach from "../coach.js";
 import type * as data from "../data.js";
 import type * as exercises from "../exercises.js";
@@ -30,7 +32,9 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  account: typeof account;
   admin: typeof admin;
+  clerkDelete: typeof clerkDelete;
   coach: typeof coach;
   data: typeof data;
   exercises: typeof exercises;
