@@ -8,6 +8,7 @@ import { e2eBridge } from "@/lib/e2e-bridge";
 import { isNative } from "@/lib/native";
 import { nativeAppleAvailable, signInWithApple } from "@/lib/native-apple";
 import { nativeOAuth } from "@/lib/native-oauth";
+import { STORE_BUILD } from "@/lib/variant";
 import { useVoice } from "@/lib/voice";
 
 // Clerk's prebuilt sign-in UI (Google + email — methods are configured in the
@@ -63,7 +64,7 @@ function NativeSocialButtons() {
   const clerk = useClerk();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!isNative()) return null;
+  if (!isNative() || STORE_BUILD) return null;
   const cls =
     "flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-secondary text-on-secondary text-sm font-semibold disabled:opacity-60";
   async function go(
@@ -182,7 +183,7 @@ function ClerkAuthScreen() {
             elements: {
               header: { display: "none" },
               // Native: social sign-in is our system-browser buttons above.
-              ...(isNative()
+              ...(isNative() || STORE_BUILD
                 ? {
                     socialButtons: { display: "none" },
                     dividerRow: { display: "none" },
