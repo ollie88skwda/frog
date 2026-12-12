@@ -40,3 +40,30 @@ export function afterLog(opts: {
   if (opts.committedAfter < opts.planned + opts.added) return "next-set";
   return opts.hasNextExercise ? "next-exercise" : "stay";
 }
+
+/**
+ * The header's set counter (boss 2026-12-11): "Set 2 of 4" for the open set,
+ * plus how many follow it ("2 left"), "Last set" on the final one, nothing
+ * extra for a one-set exercise, and "All 4 sets done" once everything is
+ * logged. The total is what the exercise offers right now (planned + added,
+ * never fewer than logged), so an added set grows it and it can never read
+ * "Set 5 of 4".
+ */
+export function setCounter(opts: {
+  planned: number;
+  added: number;
+  committed: number;
+}): { label: string; detail: string | null } {
+  const total = offeredSets(opts);
+  if (!hasOpenSet(opts))
+    return {
+      label: total === 1 ? "Set done" : `All ${total} sets done`,
+      detail: null,
+    };
+  const current = opts.committed + 1;
+  const left = total - current;
+  return {
+    label: `Set ${current} of ${total}`,
+    detail: total === 1 ? null : left === 0 ? "Last set" : `${left} left`,
+  };
+}

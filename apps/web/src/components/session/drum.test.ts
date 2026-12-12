@@ -57,15 +57,16 @@ describe("entryOrder / nextEntry", () => {
     expect(nextEntry(o, "rir")).toBeNull();
   });
 
-  it("is row-major per side: weight, reps L, reps R, RIR L, RIR R", () => {
+  it("is one side at a time: weight, reps L, RIR L, reps R, RIR R", () => {
     const o = entryOrder({
       weight: true,
       effort: true,
       unilateral: true,
       splitWeight: false,
     });
-    expect(o).toEqual(["weight", "reps", "repsR", "rir", "rirR"]);
-    expect(nextEntry(o, "repsR")).toBe("rir");
+    expect(o).toEqual(["weight", "reps", "rir", "repsR", "rirR"]);
+    expect(nextEntry(o, "reps")).toBe("rir");
+    expect(nextEntry(o, "rir")).toBe("repsR");
   });
 
   it("keeps an uneven stored pair's two weights in order", () => {
@@ -76,7 +77,7 @@ describe("entryOrder / nextEntry", () => {
         unilateral: true,
         splitWeight: true,
       }),
-    ).toEqual(["weight", "weightR", "reps", "repsR"]);
+    ).toEqual(["weight", "reps", "weightR", "repsR"]);
   });
 });
 

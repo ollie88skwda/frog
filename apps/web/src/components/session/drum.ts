@@ -39,9 +39,11 @@ export function coastPx(v: number, feel: Flick = SLOW_FLICK): number {
 
 export type EntryKey = "weight" | "weightR" | "reps" | "repsR" | "rir" | "rirR";
 
-/** Tap-to-advance order. Per side is row-major, the reading order of the
- * stacked card: Weight (shared) → Reps L → Reps R → RIR L → RIR R. A stored
- * uneven pair being edited keeps its two weights (Weight L → Weight R). */
+/** Tap-to-advance order: one side at a time (boss 2026-12-11), so after a
+ * side's reps Next goes to that side's RIR, never to the other side's reps:
+ * Weight (shared) → Reps L → RIR L → Reps R → RIR R. A stored uneven pair
+ * being edited keeps each weight with its side (Weight L → Reps L → RIR L →
+ * Weight R → Reps R → RIR R). Bilateral: Weight → Reps → RIR. */
 export function entryOrder(o: {
   weight: boolean;
   effort: boolean;
@@ -49,15 +51,13 @@ export function entryOrder(o: {
   splitWeight: boolean;
 }): EntryKey[] {
   const out: EntryKey[] = [];
-  if (o.weight) {
-    out.push("weight");
-    if (o.unilateral && o.splitWeight) out.push("weightR");
-  }
+  if (o.weight) out.push("weight");
   out.push("reps");
-  if (o.unilateral) out.push("repsR");
-  if (o.effort) {
-    out.push("rir");
-    if (o.unilateral) out.push("rirR");
+  if (o.effort) out.push("rir");
+  if (o.unilateral) {
+    if (o.weight && o.splitWeight) out.push("weightR");
+    out.push("repsR");
+    if (o.effort) out.push("rirR");
   }
   return out;
 }
