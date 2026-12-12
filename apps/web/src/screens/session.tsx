@@ -146,8 +146,8 @@ import { haptic, reducedMotion } from "@/components/session/haptics";
 import {
   afterLog,
   hasOpenSet,
-  offeredSets,
   plannedSetCount,
+  setCounter,
 } from "@/components/session/log-nav";
 import { LoggerSheet } from "@/components/session/logger-sheet";
 import {
@@ -1788,12 +1788,10 @@ export default function SessionScreen() {
 
   return (
     <>
-      <PrBanner data={prBanner} onDismiss={() => setPrBanner(null)} />
       {failedSetCount > 0 && (
         <div
           className={cn(
-            "pointer-events-none fixed inset-x-0 z-30 flex justify-center px-4",
-            prBanner ? "top-44" : "top-28",
+            "pointer-events-none fixed inset-x-0 top-28 z-30 flex justify-center px-4",
           )}
           role="status"
           data-testid="set-sync-error"
@@ -2004,6 +2002,8 @@ export default function SessionScreen() {
               nextName={blocks[activeIdx + 1]?.name ?? null}
               prSetIds={prSetIds}
               prSnapshot={prSnapshot}
+              prToast={prBanner}
+              onPrToastDone={() => setPrBanner(null)}
               voiceFill={
                 voiceFill?.seId === activeBlock.seId ? voiceFill : null
               }
@@ -3446,6 +3446,8 @@ function ExerciseSpotlight({
   nextName,
   prSetIds,
   prSnapshot,
+  prToast,
+  onPrToastDone,
   voiceFill,
   onVoiceFillConsumed,
   timerRunning,
@@ -3487,6 +3489,9 @@ function ExerciseSpotlight({
   onSwipe: (delta: -1 | 1) => void;
   prSetIds: Set<string>;
   prSnapshot: Map<string, ExerciseRecords> | null;
+  /** Live PR toast, drawn just under this exercise's header. */
+  prToast: PrBannerData | null;
+  onPrToastDone: () => void;
   voiceFill: { weightKg: number | null; reps: number | null } | null;
   onVoiceFillConsumed: () => void;
   timerRunning: boolean;
@@ -3997,6 +4002,33 @@ function ExerciseSpotlight({
             busy={copying || copyError != null}
           />
         </div>
+        {(() => {
+          // Where this exercise stands (boss 2026-12-11): in the fixed
+          // header, so the logger sheet and the PR toast never cover it.
+          const c = setCounter({
+            planned: plannedSetCount(seedSets.length),
+            added: addedSets,
+            committed: committedGroups.length,
+          });
+          return (
+            <p
+              className="num flex items-center gap-1.5 text-sm font-semibold text-ink"
+              data-testid="exercise-progress"
+            >
+              <span data-testid="set-counter">{c.label}</span>
+              {c.detail && (
+                <>
+                  <span aria-hidden="true" className="text-faint">
+                    ·
+                  </span>
+                  <span className="text-soft" data-testid="set-counter-left">
+                    {c.detail}
+                  </span>
+                </>
+              )}
+            </p>
+          );
+        })()}
         {total > 1 && (
           <div className="mt-2 flex items-center gap-2">
             <IconButton
@@ -4180,6 +4212,11 @@ function ExerciseSpotlight({
       </header>
       {/* The list and the logger sheet that overlays it. */}
       <div className="relative flex min-h-0 flex-1 flex-col">
+        <PrBanner
+          data={prToast}
+          activeExerciseName={block.name}
+          onDismiss={onPrToastDone}
+        />
         <div
           ref={scrollRef}
           onScroll={(e) => {
@@ -4306,27 +4343,10 @@ function ExerciseSpotlight({
                 row is the panel's own header (SetRows variant="tab"). */}
             <div className="pt-2">
               {(() => {
-                // Where this exercise stands: set N of M and how many are left,
-                // so the top of the screen says more than one row.
-                const offered = offeredSets({
-                  planned: plannedSetCount(seedSets.length),
-                  added: addedSets,
-                  committed: committedGroups.length,
-                });
-                const left = Math.max(0, offered - committedGroups.length);
+                // The set counter lives in the header (setCounter); this row
+                // keeps Add a set above the list.
                 return (
-                  <div className="flex items-center gap-2 px-4 pb-2">
-                    <p
-                      className="num flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-soft"
-                      data-testid="exercise-progress"
-                    >
-                      <span className="text-ink">
-                        {committedGroups.length} of {offered}{" "}
-                        {offered === 1 ? "set" : "sets"} done
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{left === 0 ? "all logged" : `${left} to go`}</span>
-                    </p>
+                  <div className="flex items-center justify-end gap-2 px-4 pb-2">
                     {/* Sits above the list so the Now row can stay the last row,
                       attached to the entry panel. */}
                     <button
@@ -4541,6 +4561,7 @@ function ExerciseSpotlight({
                   reps: x.reps,
                   durationSec: x.durationSec,
                   distanceM: x.distanceM,
+                  rir: x.rirMin ?? x.rir ?? x.rirMax ?? null,
                 });
                 return {
                   ...pick(prev[0]),
@@ -5728,8 +5749,8 @@ function Spotlight({
   // (approved 2026-11-29, mockup round 6). The value tapped last is the
   // active one and the Drum tape ruler under the values drives it. A tap on
   // the active value, the tape or its pill keeps the value and moves on in
-  // `entryOrder` (Weight → Reps → RIR; per side Weight → Reps L → Reps R →
-  // RIR L → RIR R); after the last one Log is armed and focused, never
+  // `entryOrder` (Weight → Reps → RIR; per side one side at a time, Weight →
+  // Reps L → RIR L → Reps R → RIR R); after the last one Log is armed and focused, never
   // pressed. On a touch screen each value is a button and Frog's own number
   // pad (keypad button beside Log) types into it, so no real input ever takes
   // focus and iOS never raises its keyboard. With a mouse or trackpad each
@@ -5807,9 +5828,22 @@ function Spotlight({
     const r = rirFor(k);
     return r.value == null ? "" : String(r.value);
   };
-  /** Last time's value that an empty weight/reps shows (and takes on Next). */
-  const ghostOf = (k: EntryKey): string =>
-    isRir(k) ? "" : ghostText(kindOf(k) as "weight" | "reps", k.endsWith("R"));
+  /** Last time's RIR for this set and side (else this session's previous
+   * set), as the entry holds it: 0-5, 5 = 5+. Null when none was logged. */
+  const ghostRir = (k: EntryKey): number | null => {
+    if (isEditing) return null;
+    const v = (k === "rirR" ? hintRight : hint).rir;
+    return v == null ? null : Math.min(5, v);
+  };
+  /** Last time's value that an empty weight/reps/RIR shows (and takes on
+   * Next or a tap on the ruler). An untouched ghost is never logged: Log
+   * straight from a ghosted RIR still saves it blank (2026-11-14 rule). */
+  const ghostOf = (k: EntryKey): string => {
+    if (!isRir(k))
+      return ghostText(kindOf(k) as "weight" | "reps", k.endsWith("R"));
+    const v = ghostRir(k);
+    return v == null ? "" : v >= 5 ? "5+" : String(v);
+  };
   const setText = (k: EntryKey, t: string) => {
     setReady(false);
     if (k === "weight") setWeight(t);
@@ -5855,14 +5889,16 @@ function Spotlight({
     activate(k);
     setPad((p) => ({ ...p, fresh: true, typed: null, prev: textOf(k) }));
   };
-  /** Keeps the active value before moving on: an emptied pad entry goes back
-   * to what it was, and an empty weight/reps takes last time's value it was
-   * showing. An empty RIR stays empty. */
+  /** Keeps the active value before moving on: an emptied weight/reps pad
+   * entry goes back to what it was, and an empty value takes last time's
+   * value it was showing (RIR too, boss 2026-12-11). An RIR emptied on the
+   * pad stays empty. */
   function commitActive() {
     const k = activeCol;
-    if (isRir(k)) return;
+    // RIR emptied on the pad on purpose stays blank (no ghost refill).
+    if (isRir(k) && pad.open && pad.typed === "") return;
     let t = textOf(k);
-    if (pad.open && pad.typed === "") {
+    if (pad.open && pad.typed === "" && !isRir(k)) {
       t = pad.prev;
       setText(k, t);
     }
@@ -6074,7 +6110,7 @@ function Spotlight({
       cellTestId: sd == null ? "entry-col-rir" : `entry-col-rir-${sd}`,
       value: prev,
       placeholder: "–",
-      ghost: "",
+      ghost: ghostOf(k),
       // A deletion clears; otherwise the newest digit wins, so typing over a
       // value replaces it (RIR is one digit, 5 means 5+).
       onValue: (raw) => {
@@ -6463,7 +6499,11 @@ function Spotlight({
       return (sideR ? weight2 : weight) !== "" || !!ghostText("weight", sideR);
     }
     if (col === "rir" || col === "rirR") {
-      return rirFor(col).value != null || rirHintValue != null;
+      return (
+        rirFor(col).value != null ||
+        rirHintValue != null ||
+        ghostRir(col) != null
+      );
     }
     const sideR = col === "repsR";
     return (sideR ? rightReps : reps) !== "" || !!ghostText("reps", sideR);
@@ -6515,21 +6555,24 @@ function Spotlight({
     }
     if ((col === "rir" || col === "rirR") && effort) {
       const sideR = col === "rirR";
+      // Last time's RIR leads (grey, taken on a tap like reps/weight); the
+      // plan's midpoint is the fallback outline.
+      const last = ghostRir(col);
       return (
         <Ruler
           key={col}
           {...shared}
           value={rirFor(col).value}
-          rest={rirHintValue ?? 2}
+          rest={last ?? rirHintValue ?? 2}
           min={0}
           max={5}
           step={1}
           pps={50}
           labelEvery={1}
           jump={1}
-          ghost={rirHintValue}
+          ghost={last ?? rirHintValue}
           format={(v) => (v >= 5 ? "5+" : String(v))}
-          emptyText="–"
+          emptyText={ghostOf(col) || "–"}
           label={isUnilateral ? `${sideName(sideR)} RIR ruler` : "RIR ruler"}
           unit="RIR"
           testId="rir-ruler"

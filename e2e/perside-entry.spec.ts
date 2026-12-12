@@ -164,8 +164,8 @@ test("per-side shows both sides, one ruler edits each value, both sides are stor
   );
   await expect(page.getByTestId("reps-field-right")).toHaveValue("8");
 
-  // Next session: last time's reps are per-side grey ghosts in the fields
-  // (boss r2 note 9), not prefilled values; RIR stays blank.
+  // Next session: last time's reps and RIR are per-side grey ghosts in the
+  // fields (boss r2 note 9, RIR since 2026-12-11), not prefilled values.
   // Set 2 is the pair (set 1 was the throwaway that unlocks the ruler).
   await finishSession(page);
   await startSessionWith(page, EX);
@@ -183,6 +183,14 @@ test("per-side shows both sides, one ruler edits each value, both sides are stor
     "8",
   );
   await expect(page.getByTestId("rir-column-left")).toHaveValue("");
+  await expect(page.getByTestId("rir-column-left")).toHaveAttribute(
+    "placeholder",
+    "1",
+  );
+  await expect(page.getByTestId("rir-column-right")).toHaveAttribute(
+    "placeholder",
+    "5+",
+  );
 });
 
 test("validation names the side that's missing reps and selects it", async ({

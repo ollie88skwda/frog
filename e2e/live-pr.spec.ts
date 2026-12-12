@@ -67,9 +67,13 @@ test("beating a prior session raises the PR banner + medal; first log never PRs"
   await logFirstSet(page, "120", "5");
 
   await expect(page.getByTestId("pr-banner")).toBeVisible();
-  await expect(page.getByTestId("pr-banner-types")).toContainText(
-    "Heaviest weight",
-  );
+  // Two words, under the header, never over the exercise name, and gone
+  // within ~2s (boss 2026-12-11).
+  await expect(page.getByTestId("pr-banner-types")).toHaveText("Weight PR");
+  const toast = await page.getByTestId("pr-banner").boundingBox();
+  const name = await page.getByTestId("exercise-name").boundingBox();
+  if (!toast || !name) throw new Error("toast or exercise name not laid out");
+  expect(toast.y).toBeGreaterThanOrEqual(name.y + name.height);
   // Not a contract-named hook, but present in the real implementation
   // (session.tsx's MarksBand: `set-mark-{i}-medal`) — the winning set's mark.
   await expect(page.getByTestId("set-mark-0-medal")).toBeVisible();
@@ -89,4 +93,5 @@ test("beating a prior session raises the PR banner + medal; first log never PRs"
     return parts.length === 4 ? Number(parts[3]) : 1;
   });
   expect(alpha).toBe(1);
+  await expect(page.getByTestId("pr-banner")).toBeHidden({ timeout: 2500 });
 });
