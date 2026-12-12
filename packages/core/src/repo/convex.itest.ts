@@ -224,6 +224,7 @@ describe("ConvexRepo (integration, local convex)", () => {
         reps: 5,
         durationSec: null,
         distanceM: null,
+        rir: null,
         otherSide: null,
       },
       {
@@ -231,6 +232,7 @@ describe("ConvexRepo (integration, local convex)", () => {
         reps: 3,
         durationSec: null,
         distanceM: null,
+        rir: null,
         otherSide: null,
       },
     ]);
@@ -265,11 +267,13 @@ describe("ConvexRepo (integration, local convex)", () => {
         reps: 10,
         durationSec: null,
         distanceM: null,
+        rir: null,
         otherSide: {
           weightKg: 28,
           reps: 8,
           durationSec: null,
           distanceM: null,
+          rir: null,
         },
       },
     ]);
