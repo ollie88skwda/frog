@@ -21,6 +21,7 @@ import { FrogMark } from "@/components/frog-mark";
 import { IconButton } from "@/components/ui/icon-button";
 import { useChangelogHasUnseen } from "@/lib/changelog-prefs";
 import { m, SLIDE, useReducedMotion, useRouteFade } from "@/lib/motion";
+import { isNative } from "@/lib/native";
 import { useActiveSession } from "@/lib/queries";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,9 @@ import { cn } from "@/lib/utils";
 const CommandPalette = lazy(() =>
   import("./command-palette").then((m) => ({ default: m.CommandPalette })),
 );
+// iOS lock-screen widget / Live Activity sync (docs/ios-widget.md). Native
+// only, so the web never loads its chunk.
+const WidgetSync = lazy(() => import("./widget-sync"));
 
 // Four tabs (redesign §7). Labels are always visible; the workout is a
 // full-screen takeover with the tab bar hidden.
@@ -238,6 +242,7 @@ export function AppShell() {
 
       <Suspense fallback={null}>
         <CommandPalette />
+        {isNative() && <WidgetSync activeId={active?.id ?? null} />}
       </Suspense>
     </div>
   );

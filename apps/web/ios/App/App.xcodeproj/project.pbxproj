@@ -7,7 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0BE6EB1C8167519276629244 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 29DC84A31679901A11BD36EE /* Foundation.framework */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		46DEB30C39408B3E3F2C3E77 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4DCAA3F01BACF731F0473969 /* ActivityKit.framework */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -15,11 +17,46 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		53D75F3FA20B3C7B0EF3929A /* WorkoutWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A1C3144867B68C7A5DF03AC /* WorkoutWidgetShared.swift */; };
+		6A674F674EC51932C2AFA176 /* FrogWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 6EB2BACEF7187FED1C2F0D8C /* FrogWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		72F4B8D0B40AEC64090010C3 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 513E7E3912E830BB8E531B2D /* WidgetKit.framework */; };
+		88A466D762EC75326D2A84D9 /* FrogWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88C48FF19FB9678BBB35CC63 /* FrogWidgetPlugin.swift */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		A7810EA91A37D0A5359A3B55 /* FrogWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 897AC017CD651E7E181C1FF0 /* FrogWidget.swift */; };
+		D5F0BC96A01698A287596F49 /* WorkoutWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A1C3144867B68C7A5DF03AC /* WorkoutWidgetShared.swift */; };
+		FFAA2D2C83778360CC5500B4 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EE05F183D630B7EF24149FEF /* SwiftUI.framework */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		0FEDC21A1CE66B09DB8CF1DF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 89F44200176D72B631374A49;
+			remoteInfo = FrogWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		898A4ACD459B3C39F5AA17B7 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				6A674F674EC51932C2AFA176 /* FrogWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		13E996A89559BC3DEDFE6F9E /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		1A1C3144867B68C7A5DF03AC /* WorkoutWidgetShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutWidgetShared.swift; sourceTree = "<group>"; };
+		29DC84A31679901A11BD36EE /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		4DCAA3F01BACF731F0473969 /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/ActivityKit.framework; sourceTree = DEVELOPER_DIR; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -28,8 +65,16 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		513E7E3912E830BB8E531B2D /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/WidgetKit.framework; sourceTree = DEVELOPER_DIR; };
+		6EB2BACEF7187FED1C2F0D8C /* FrogWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FrogWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		79E463B59FCBB39EB3C06E3E /* FrogWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = FrogWidget.entitlements; sourceTree = "<group>"; };
+		88C48FF19FB9678BBB35CC63 /* FrogWidgetPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FrogWidgetPlugin.swift; sourceTree = "<group>"; };
+		897AC017CD651E7E181C1FF0 /* FrogWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FrogWidget.swift; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		D69B96AE24E61946A45C56C7 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		EE05F183D630B7EF24149FEF /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/SwiftUI.framework; sourceTree = DEVELOPER_DIR; };
+		F629D1C065E069DFD631683A /* FrogWidget.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = FrogWidget.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -41,15 +86,37 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		DC625100FD2A54C829EE2B66 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0BE6EB1C8167519276629244 /* Foundation.framework in Frameworks */,
+				72F4B8D0B40AEC64090010C3 /* WidgetKit.framework in Frameworks */,
+				FFAA2D2C83778360CC5500B4 /* SwiftUI.framework in Frameworks */,
+				46DEB30C39408B3E3F2C3E77 /* ActivityKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		2DA64E51D458DE6248A7D367 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				5A97C57214C794658EBF2D7F /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				E6BEC37DBD07314DEDED55A6 /* Shared */,
+				2DA64E51D458DE6248A7D367 /* Frameworks */,
+				60D3A6776F45753CCB4A0558 /* FrogWidget */,
 			);
 			sourceTree = "<group>";
 		};
@@ -57,6 +124,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				6EB2BACEF7187FED1C2F0D8C /* FrogWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -73,8 +141,42 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				88C48FF19FB9678BBB35CC63 /* FrogWidgetPlugin.swift */,
+				13E996A89559BC3DEDFE6F9E /* App.entitlements */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		5A97C57214C794658EBF2D7F /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				29DC84A31679901A11BD36EE /* Foundation.framework */,
+				513E7E3912E830BB8E531B2D /* WidgetKit.framework */,
+				EE05F183D630B7EF24149FEF /* SwiftUI.framework */,
+				4DCAA3F01BACF731F0473969 /* ActivityKit.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		60D3A6776F45753CCB4A0558 /* FrogWidget */ = {
+			isa = PBXGroup;
+			children = (
+				897AC017CD651E7E181C1FF0 /* FrogWidget.swift */,
+				D69B96AE24E61946A45C56C7 /* Info.plist */,
+				79E463B59FCBB39EB3C06E3E /* FrogWidget.entitlements */,
+				F629D1C065E069DFD631683A /* FrogWidget.xcconfig */,
+			);
+			name = FrogWidget;
+			path = FrogWidget;
+			sourceTree = "<group>";
+		};
+		E6BEC37DBD07314DEDED55A6 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				1A1C3144867B68C7A5DF03AC /* WorkoutWidgetShared.swift */,
+			);
+			name = Shared;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -87,10 +189,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				898A4ACD459B3C39F5AA17B7 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				DF1030E5064E2AB7FA250556 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -99,6 +203,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		89F44200176D72B631374A49 /* FrogWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B6F9815E295C5EA611330D95 /* Build configuration list for PBXNativeTarget "FrogWidget" */;
+			buildPhases = (
+				47727DB0163B9A44EC1DCA28 /* Sources */,
+				DC625100FD2A54C829EE2B66 /* Frameworks */,
+				1E7CD5928D363398BB771159 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FrogWidget;
+			productName = FrogWidget;
+			productReference = 6EB2BACEF7187FED1C2F0D8C /* FrogWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -133,11 +254,19 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				89F44200176D72B631374A49 /* FrogWidget */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1E7CD5928D363398BB771159 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3021FED79650016851F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -154,16 +283,36 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		47727DB0163B9A44EC1DCA28 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7810EA91A37D0A5359A3B55 /* FrogWidget.swift in Sources */,
+				D5F0BC96A01698A287596F49 /* WorkoutWidgetShared.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3001FED79650016851F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				88A466D762EC75326D2A84D9 /* FrogWidgetPlugin.swift in Sources */,
+				53D75F3FA20B3C7B0EF3929A /* WorkoutWidgetShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		DF1030E5064E2AB7FA250556 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = FrogWidget;
+			target = 89F44200176D72B631374A49 /* FrogWidget */;
+			targetProxy = 0FEDC21A1CE66B09DB8CF1DF /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -185,6 +334,34 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		1290C196558CE3542B70B3BF /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F629D1C065E069DFD631683A /* FrogWidget.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = FrogWidget/FrogWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				DEVELOPMENT_TEAM = NJWLCA252M;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FrogWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.olivernguyen.frog.FrogWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		504EC3141FED79650016851F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
@@ -299,8 +476,10 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
+				DEVELOPMENT_TEAM = NJWLCA252M;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -310,8 +489,6 @@
 				MARKETING_VERSION = 1.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.olivernguyen.frog;
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = NJWLCA252M;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
@@ -323,8 +500,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
+				DEVELOPMENT_TEAM = NJWLCA252M;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -333,14 +512,39 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.olivernguyen.frog;
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = NJWLCA252M;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
+		};
+		620FDC3E956E6F7E6CBE0AEB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F629D1C065E069DFD631683A /* FrogWidget.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = FrogWidget/FrogWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				DEVELOPMENT_TEAM = NJWLCA252M;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FrogWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.olivernguyen.frog.FrogWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
 		};
 /* End XCBuildConfiguration section */
 
@@ -359,6 +563,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B6F9815E295C5EA611330D95 /* Build configuration list for PBXNativeTarget "FrogWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1290C196558CE3542B70B3BF /* Release */,
+				620FDC3E956E6F7E6CBE0AEB /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
