@@ -38,6 +38,10 @@ import {
   setRestReminderSec,
 } from "@/lib/native";
 import {
+  setWidgetLoggingEnabled,
+  widgetLoggingEnabled,
+} from "@/lib/native-widget";
+import {
   useResolvedUserPrefs,
   useUpdateUserPrefs,
   useUserPrefs,
@@ -504,6 +508,26 @@ function RestReminderRow() {
   );
 }
 
+function WidgetLoggingRow() {
+  const [on, setOn] = useState(widgetLoggingEnabled());
+  if (!isNative()) return null;
+  return (
+    <Row
+      label="Log from lock screen"
+      hint="While a workout is open, the lock screen, Dynamic Island and the Frog widget show your next set with −/+ for weight and reps and a Looks good button. Sets logged there sync when Frog next opens."
+    >
+      <Toggle
+        on={on}
+        onChange={(v) => {
+          setOn(v);
+          setWidgetLoggingEnabled(v);
+        }}
+        testid="widget-logging"
+      />
+    </Row>
+  );
+}
+
 function WorkoutsSection() {
   const { t } = useVoice();
   const { data: prefs } = useUserPrefs();
@@ -535,6 +559,7 @@ function WorkoutsSection() {
     <Section title="Workouts">
       <div className="mt-1 [&>*+*]:mt-2">
         <RestReminderRow />
+        <WidgetLoggingRow />
         <Row
           label="Previous values"
           hint="Which past workout the PREVIOUS column fills from."

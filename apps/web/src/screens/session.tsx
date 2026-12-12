@@ -209,6 +209,11 @@ import {
   nativeSuccess,
   scheduleRestReminder,
 } from "@/lib/native";
+import {
+  requestWidgetRefresh,
+  WIDGET_LOGGED,
+  widgetLogsFor,
+} from "@/lib/native-widget";
 import { usePendingExercises } from "@/lib/pending-exercises";
 import { useUpdateUserPrefs, useUserPrefs } from "@/lib/profile-queries";
 import {
@@ -1057,6 +1062,8 @@ export default function SessionScreen() {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["records-data"] });
       void qc.invalidateQueries({ queryKey: ["recent-exercise-ids"] });
+      // The lock-screen widget offers the next set (no-op on the web).
+      requestWidgetRefresh();
     },
   });
 
@@ -1512,7 +1519,47 @@ export default function SessionScreen() {
     } catch {
       /* storage unavailable: resume falls back to set state */
     }
+    requestWidgetRefresh();
   }, [activeSeId, sessionId]);
+
+  // iOS: sets logged from the lock-screen widget / Live Activity, already
+  // written to Convex by WidgetSync, join the open blocks (deduped by id),
+  // and the screen follows the widget onto the exercise it moved to.
+  const blockSig = blocks?.map((b) => b.seId).join(",") ?? "";
+  useEffect(() => {
+    if (!blockSig) return;
+    const seIds = new Set(blockSig.split(","));
+    const merge = () => {
+      const rows = widgetLogsFor(seIds);
+      if (rows.length === 0) return;
+      let added = false;
+      setBlocks((prev) =>
+        (prev ?? []).map((b) => {
+          const mine = rows.filter(
+            (r) =>
+              r.seId === b.seId && !b.committed.some((s) => s.id === r.set.id),
+          );
+          if (mine.length === 0) return b;
+          added = true;
+          clearDraft(b.seId);
+          return {
+            ...b,
+            committed: [...b.committed, ...mine.map((r) => r.set)],
+          };
+        }),
+      );
+      if (!added) return;
+      try {
+        const saved = localStorage.getItem(ACTIVE_KEY + sessionId);
+        if (saved && seIds.has(saved)) setActiveSeId(saved);
+      } catch {
+        /* storage unavailable: stay put */
+      }
+    };
+    merge();
+    window.addEventListener(WIDGET_LOGGED, merge);
+    return () => window.removeEventListener(WIDGET_LOGGED, merge);
+  }, [blockSig, sessionId]);
 
   // How today's workout differs from its routine, one plain line per change
   // (boss r2 note 8): asked once at Finish; yes writes the structure back,
