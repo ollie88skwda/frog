@@ -260,6 +260,9 @@ export const lastSets = query({
       reps: r.reps,
       durationSec: r.durationSec,
       distanceM: r.distanceM,
+      rir: r.rir,
+      rirMin: r.rirMin,
+      rirMax: r.rirMax,
     }));
   },
 });

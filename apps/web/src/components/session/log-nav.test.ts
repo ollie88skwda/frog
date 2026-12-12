@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { afterLog, hasOpenSet, offeredSets, plannedSetCount } from "./log-nav";
+import {
+  afterLog,
+  hasOpenSet,
+  offeredSets,
+  plannedSetCount,
+  setCounter,
+} from "./log-nav";
 
 describe("afterLog", () => {
   it("stays on the exercise while planned sets remain", () => {
@@ -90,5 +96,42 @@ describe("no auto-created set", () => {
   it("never offers fewer sets than are already logged", () => {
     expect(offeredSets({ planned: 2, added: 0, committed: 5 })).toBe(5);
     expect(offeredSets({ planned: 2, added: 1, committed: 1 })).toBe(3);
+  });
+});
+
+describe("setCounter", () => {
+  it("names the open set, the total and how many follow it", () => {
+    expect(setCounter({ planned: 4, added: 0, committed: 1 })).toEqual({
+      label: "Set 2 of 4",
+      detail: "2 left",
+    });
+    expect(setCounter({ planned: 4, added: 0, committed: 3 })).toEqual({
+      label: "Set 4 of 4",
+      detail: "Last set",
+    });
+    expect(setCounter({ planned: 4, added: 0, committed: 4 })).toEqual({
+      label: "All 4 sets done",
+      detail: null,
+    });
+  });
+
+  it("reads plainly for a one-set exercise", () => {
+    expect(setCounter({ planned: 1, added: 0, committed: 0 })).toEqual({
+      label: "Set 1 of 1",
+      detail: null,
+    });
+    expect(setCounter({ planned: 1, added: 0, committed: 1 }).label).toBe(
+      "Set done",
+    );
+  });
+
+  it("grows with added sets and never says Set 5 of 4", () => {
+    expect(setCounter({ planned: 4, added: 1, committed: 4 }).label).toBe(
+      "Set 5 of 5",
+    );
+    // After a reload `added` is 0 again; the logged sets still count.
+    expect(setCounter({ planned: 4, added: 0, committed: 5 }).label).toBe(
+      "All 5 sets done",
+    );
   });
 });

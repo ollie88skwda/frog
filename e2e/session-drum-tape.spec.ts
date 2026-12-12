@@ -55,7 +55,7 @@ test("tap advances Weight → Reps → RIR, then arms Log without logging", asyn
   await expect(log).not.toHaveAttribute("data-armed", "true");
 });
 
-test("per side: one linked weight, order Weight → Reps L → Reps R → RIR L → RIR R", async ({
+test("per side: one linked weight, one side at a time: Weight → Reps L → RIR L → Reps R → RIR R", async ({
   page,
 }) => {
   await startSessionWith(page, await makeExercise(page, "DrumUni"));
@@ -70,12 +70,13 @@ test("per side: one linked weight, order Weight → Reps L → Reps R → RIR L 
   await page.getByTestId("pad-next").click();
   await active(page, "reps-left");
   await padType(page, "10");
-  await page.getByTestId("pad-next").click();
-  await active(page, "reps-right");
-  await padType(page, "10");
+  // Next after a side's reps goes to that side's RIR (boss 2026-12-11).
   await page.getByTestId("pad-next").click();
   await active(page, "rir-left");
   await padType(page, "2");
+  await page.getByTestId("pad-next").click();
+  await active(page, "reps-right");
+  await padType(page, "10");
   await page.getByTestId("pad-next").click();
   await active(page, "rir-right");
   await padType(page, "2");
