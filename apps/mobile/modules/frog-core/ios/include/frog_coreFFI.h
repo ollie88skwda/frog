@@ -243,65 +243,117 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureRes
     );
 
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_CLONE_FROGSTORE
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_CLONE_FROGSTORE
-uint64_t uniffi_frog_core_fn_clone_frogstore(uint64_t handle, RustCallStatus *_Nonnull out_status
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_ENGINE_LISTENER_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_ENGINE_LISTENER_METHOD0
+typedef void (*UniffiCallbackInterfaceEngineListenerMethod0)(uint64_t, RustBuffer, RustBuffer, void* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_HTTP_TRANSPORT_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_HTTP_TRANSPORT_METHOD0
+typedef void (*UniffiCallbackInterfaceHttpTransportMethod0)(uint64_t, RustBuffer, RustBuffer* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_ENGINE_LISTENER
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_ENGINE_LISTENER
+typedef struct UniffiVTableCallbackInterfaceEngineListener {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceEngineListenerMethod0 _Nonnull onEvent;
+} UniffiVTableCallbackInterfaceEngineListener;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_HTTP_TRANSPORT
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_HTTP_TRANSPORT
+typedef struct UniffiVTableCallbackInterfaceHttpTransport {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceHttpTransportMethod0 _Nonnull send;
+} UniffiVTableCallbackInterfaceHttpTransport;
+
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_CLONE_ENGINELISTENER
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_CLONE_ENGINELISTENER
+uint64_t uniffi_frog_core_fn_clone_enginelistener(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FREE_FROGSTORE
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FREE_FROGSTORE
-void uniffi_frog_core_fn_free_frogstore(uint64_t handle, RustCallStatus *_Nonnull out_status
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FREE_ENGINELISTENER
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FREE_ENGINELISTENER
+void uniffi_frog_core_fn_free_enginelistener(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_CONSTRUCTOR_FROGSTORE_OPEN
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_CONSTRUCTOR_FROGSTORE_OPEN
-uint64_t uniffi_frog_core_fn_constructor_frogstore_open(RustBuffer path, RustCallStatus *_Nonnull out_status
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_INIT_CALLBACK_VTABLE_ENGINELISTENER
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_INIT_CALLBACK_VTABLE_ENGINELISTENER
+void uniffi_frog_core_fn_init_callback_vtable_enginelistener(const UniffiVTableCallbackInterfaceEngineListener* _Nonnull vtable
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_FROGSTORE_ACK
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_FROGSTORE_ACK
-uint32_t uniffi_frog_core_fn_method_frogstore_ack(uint64_t ptr, RustBuffer seqs, RustCallStatus *_Nonnull out_status
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_ENGINELISTENER_ON_EVENT
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_ENGINELISTENER_ON_EVENT
+void uniffi_frog_core_fn_method_enginelistener_on_event(uint64_t ptr, RustBuffer event, RustBuffer payload_json, RustCallStatus *_Nonnull out_status
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_FROGSTORE_LIST_SETS
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_FROGSTORE_LIST_SETS
-RustBuffer uniffi_frog_core_fn_method_frogstore_list_sets(uint64_t ptr, RustBuffer session_exercise_id, RustCallStatus *_Nonnull out_status
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_CLONE_HTTPTRANSPORT
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_CLONE_HTTPTRANSPORT
+uint64_t uniffi_frog_core_fn_clone_httptransport(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_FROGSTORE_LOG_SET
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_FROGSTORE_LOG_SET
-RustBuffer uniffi_frog_core_fn_method_frogstore_log_set(uint64_t ptr, RustBuffer set, RustCallStatus *_Nonnull out_status
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FREE_HTTPTRANSPORT
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FREE_HTTPTRANSPORT
+void uniffi_frog_core_fn_free_httptransport(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_FROGSTORE_PENDING
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_FROGSTORE_PENDING
-RustBuffer uniffi_frog_core_fn_method_frogstore_pending(uint64_t ptr, uint32_t limit, RustCallStatus *_Nonnull out_status
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_INIT_CALLBACK_VTABLE_HTTPTRANSPORT
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_INIT_CALLBACK_VTABLE_HTTPTRANSPORT
+void uniffi_frog_core_fn_init_callback_vtable_httptransport(const UniffiVTableCallbackInterfaceHttpTransport* _Nonnull vtable
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_CORE_VERSION
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_CORE_VERSION
-RustBuffer uniffi_frog_core_fn_func_core_version(RustCallStatus *_Nonnull out_status
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_HTTPTRANSPORT_SEND
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_METHOD_HTTPTRANSPORT_SEND
+RustBuffer uniffi_frog_core_fn_method_httptransport_send(uint64_t ptr, RustBuffer req, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_BOOT
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_BOOT
+RustBuffer uniffi_frog_core_fn_func_engine_boot(RustBuffer args_json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_CALL
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_CALL
+RustBuffer uniffi_frog_core_fn_func_engine_call(RustBuffer method, RustBuffer args_json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_CALL_ASYNC
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_CALL_ASYNC
+RustBuffer uniffi_frog_core_fn_func_engine_call_async(RustBuffer method, RustBuffer _args_json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_SET_LISTENER
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_SET_LISTENER
+void uniffi_frog_core_fn_func_engine_set_listener(uint64_t l, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_SET_SERVER_URL
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_SET_SERVER_URL
+void uniffi_frog_core_fn_func_engine_set_server_url(RustBuffer url, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_SET_TRANSPORT
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_SET_TRANSPORT
+void uniffi_frog_core_fn_func_engine_set_transport(uint64_t t, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_SYNC_RUN
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_SYNC_RUN
+RustBuffer uniffi_frog_core_fn_func_engine_sync_run(RustBuffer jwt, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_VERSION
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ENGINE_VERSION
+RustBuffer uniffi_frog_core_fn_func_engine_version(RustCallStatus *_Nonnull out_status
     
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_PING
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_PING
-uint32_t uniffi_frog_core_fn_func_ping(uint32_t x, RustCallStatus *_Nonnull out_status
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_E1RM_VALUE
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_E1RM_VALUE
-RustBuffer uniffi_frog_core_fn_func_e1rm_value(double weight_kg, double reps, RustBuffer rir, RustCallStatus *_Nonnull out_status
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_KG_TO_LB
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_KG_TO_LB
-double uniffi_frog_core_fn_func_kg_to_lb(double kg, RustCallStatus *_Nonnull out_status
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_LB_TO_KG
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_LB_TO_KG
-double uniffi_frog_core_fn_func_lb_to_kg(double lb, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_FROG_CORE_RUSTBUFFER_ALLOC
@@ -564,63 +616,63 @@ void ffi_frog_core_rust_future_free_void(uint64_t handle
 void ffi_frog_core_rust_future_complete_void(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_CORE_VERSION
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_CORE_VERSION
-uint16_t uniffi_frog_core_checksum_func_core_version(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_BOOT
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_BOOT
+uint16_t uniffi_frog_core_checksum_func_engine_boot(void
     
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_PING
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_PING
-uint16_t uniffi_frog_core_checksum_func_ping(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_CALL
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_CALL
+uint16_t uniffi_frog_core_checksum_func_engine_call(void
     
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_E1RM_VALUE
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_E1RM_VALUE
-uint16_t uniffi_frog_core_checksum_func_e1rm_value(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_CALL_ASYNC
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_CALL_ASYNC
+uint16_t uniffi_frog_core_checksum_func_engine_call_async(void
     
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_KG_TO_LB
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_KG_TO_LB
-uint16_t uniffi_frog_core_checksum_func_kg_to_lb(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_SET_LISTENER
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_SET_LISTENER
+uint16_t uniffi_frog_core_checksum_func_engine_set_listener(void
     
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_LB_TO_KG
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_LB_TO_KG
-uint16_t uniffi_frog_core_checksum_func_lb_to_kg(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_SET_SERVER_URL
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_SET_SERVER_URL
+uint16_t uniffi_frog_core_checksum_func_engine_set_server_url(void
     
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_FROGSTORE_ACK
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_FROGSTORE_ACK
-uint16_t uniffi_frog_core_checksum_method_frogstore_ack(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_SET_TRANSPORT
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_SET_TRANSPORT
+uint16_t uniffi_frog_core_checksum_func_engine_set_transport(void
     
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_FROGSTORE_LIST_SETS
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_FROGSTORE_LIST_SETS
-uint16_t uniffi_frog_core_checksum_method_frogstore_list_sets(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_SYNC_RUN
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_SYNC_RUN
+uint16_t uniffi_frog_core_checksum_func_engine_sync_run(void
     
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_FROGSTORE_LOG_SET
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_FROGSTORE_LOG_SET
-uint16_t uniffi_frog_core_checksum_method_frogstore_log_set(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_VERSION
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ENGINE_VERSION
+uint16_t uniffi_frog_core_checksum_func_engine_version(void
     
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_FROGSTORE_PENDING
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_FROGSTORE_PENDING
-uint16_t uniffi_frog_core_checksum_method_frogstore_pending(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_ENGINELISTENER_ON_EVENT
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_ENGINELISTENER_ON_EVENT
+uint16_t uniffi_frog_core_checksum_method_enginelistener_on_event(void
     
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_CONSTRUCTOR_FROGSTORE_OPEN
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_CONSTRUCTOR_FROGSTORE_OPEN
-uint16_t uniffi_frog_core_checksum_constructor_frogstore_open(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_HTTPTRANSPORT_SEND
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_METHOD_HTTPTRANSPORT_SEND
+uint16_t uniffi_frog_core_checksum_method_httptransport_send(void
     
 );
 #endif

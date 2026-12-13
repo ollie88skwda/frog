@@ -1,52 +1,41 @@
 import ExpoModulesCore
-import QuartzCore
 
-// Thin JSI bridge over the uniffi-generated Swift API (frog_core.swift).
-// Sync functions on purpose: the log path must not hop threads.
+// Frozen wire shape (crates/frog-core/API.md §1): boot / call / callAsync / syncRun + events.
+// All payloads are JSON strings so a new engine method never touches this file.
 public class FrogCoreModule: Module {
-  private var store: FrogStore?
-
-  private func dict(_ s: SetLog) -> [String: Any?] {
-    ["id": s.id, "sessionExerciseId": s.sessionExerciseId, "setNo": s.setNo, "setType": s.setType,
-     "side": s.side, "weightKg": s.weightKg, "reps": s.reps, "rir": s.rir, "completed": s.completed,
-     "createdAt": s.createdAt, "updatedAt": s.updatedAt]
-  }
-
   public func definition() -> ModuleDefinition {
     Name("FrogCore")
+    Events("onChange", "onSyncStatus")
 
-    Function("ping") { (x: Int) -> Int in Int(frog_core_ping(x)) }
-    Function("version") { coreVersion() }
-
-    Function("e1rm") { (w: Double, reps: Double, rir: Double?) -> Double? in
-      e1rmValue(weightKg: w, reps: reps, rir: rir)
+    OnCreate {
+      FrogEngineHost.shared.wire()
+      FrogEngineHost.shared.onEvent = { [weak self] ev, json in
+        self?.sendEvent(ev, ["json": json])
+      }
     }
+    OnDestroy { FrogEngineHost.shared.onEvent = nil }
 
-    Function("open") { (name: String) -> String in
-      let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-      let path = dir.appendingPathComponent(name).path
-      self.store = try FrogStore.open(path: path)
-      return path
+    // Perf checks (C-P1/C-P2): wall-clock ms when this process started.
+    Function("processStartMs") { () -> Double in
+      var info = kinfo_proc(); var size = MemoryLayout<kinfo_proc>.stride
+      var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+      sysctl(&mib, 4, &info, &size, nil, 0)
+      let t = info.kp_proc.p_un.__p_starttime
+      return Double(t.tv_sec) * 1000 + Double(t.tv_usec) / 1000
     }
-
-    Function("logSet") { (input: [String: Any]) -> [String: Any?] in
-      guard let store = self.store else { throw Exception(name: "FROG_STORE_CLOSED", description: "open() first") }
-      let t0 = CACurrentMediaTime()
-      let set = SetLog(
-        id: input["id"] as! String,
-        sessionExerciseId: input["sessionExerciseId"] as! String,
-        setNo: UInt32(input["setNo"] as? Int ?? 1),
-        setType: input["setType"] as? String ?? "normal",
-        side: input["side"] as? String,
-        weightKg: input["weightKg"] as? Double,
-        reps: input["reps"] as? Double,
-        rir: input["rir"] as? Double,
-        completed: true, createdAt: 0, updatedAt: 0)
-      let r = try store.logSet(set: set)
-      return ["set": self.dict(r.set), "sets": r.sets.map { self.dict($0) }, "pending": r.pending,
-              "rustUs": r.rustUs, "nativeUs": Int((CACurrentMediaTime() - t0) * 1_000_000)]
+    // Diagnostics sink for perf checks (Release builds drop console.log): appends a line to Documents/frog-perf.log.
+    Function("perfLog") { (line: String) in
+      let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("frog-perf.log")
+      let data = (line + "\n").data(using: .utf8)!
+      if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(data); try? h.close() } else { try? data.write(to: url) }
     }
+    Function("dbDir") { FrogEngineHost.dbDir }
+    Function("boot") { (argsJson: String) -> String in FrogEngineHost.shared.boot(argsJson: argsJson) }
+    Function("call") { (method: String, argsJson: String) -> String in engineCall(method: method, argsJson: argsJson) }
+    AsyncFunction("callAsync") { (method: String, argsJson: String) -> String in
+      engineCallAsync(method: method, argsJson: argsJson)
+    }
+    AsyncFunction("syncRun") { (jwt: String) -> String in engineSyncRun(jwt: jwt) }
 
     // M7: the app process writes the widget plan; the extension only reads this JSON.
     Function("writeWidgetPlan") { (json: String) -> String in
@@ -57,11 +46,5 @@ public class FrogCoreModule: Module {
       try json.write(to: url, atomically: true, encoding: .utf8)
       return url.path
     }
-
-    Function("pendingCount") { () -> Int in
-      try self.store?.pending(limit: 10000).count ?? 0
-    }
   }
 }
-
-@inline(__always) func frog_core_ping(_ x: Int) -> UInt32 { ping(x: UInt32(x)) }

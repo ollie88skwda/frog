@@ -1,0 +1,20 @@
+# WP5b STUB of the engine FFI surface (see ../FFI.md). Lets the bridge, boot and
+# C-P1/C-P2 be built and measured before WP1/WP3 land. Not part of the root workspace.
+# Replace by exporting the same surface from crates/frog-core, then run scripts/build-rust.sh.
+[package]
+name = "frog-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["lib", "staticlib"]
+name = "frog_core"
+
+[dependencies]
+uniffi = "=0.31"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde_json = "1"
+thiserror = "2"
+
+[workspace]
