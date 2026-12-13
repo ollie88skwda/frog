@@ -107,7 +107,7 @@ pub fn c9b(ctx: &ExerciseCtx) -> RuleOutput {
         Some(b) => b,
         None => return out,
     };
-    let minute = local_minute_of_day(s.started_at, ctx.tz);
+    let minute = local_minute_of_day(s.started_at, &ctx.tz);
     if minute >= C9B_BEFORE_MINUTE {
         return out;
     }
@@ -154,7 +154,7 @@ pub fn c9b(ctx: &ExerciseCtx) -> RuleOutput {
 
 pub fn c10(ctx: &ExerciseCtx) -> RuleOutput {
     let mut out = empty();
-    let as_of_day = local_day_index(ctx.as_of, ctx.tz);
+    let as_of_day = local_day_index(ctx.as_of, &ctx.tz);
     let recent: Vec<&CoachSession> = ctx
         .input
         .sessions
@@ -163,7 +163,7 @@ pub fn c10(ctx: &ExerciseCtx) -> RuleOutput {
             if s.sleep_h.is_none() || s.started_at > ctx.as_of {
                 return false;
             }
-            let d = local_day_index(s.started_at, ctx.tz);
+            let d = local_day_index(s.started_at, &ctx.tz);
             d > as_of_day - C10_WINDOW_DAYS && d <= as_of_day
         })
         .collect();

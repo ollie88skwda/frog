@@ -7,11 +7,29 @@ import { join } from "node:path";
 import { makeRng } from "./rng";
 
 const dir = import.meta.dir;
+
+// Fixtures stay small (repo budget: all fixtures < 2 MB). Per function keep the first HEAD cases (verbatim
+// TS-test inputs), (coach's worked examples + curated variants sit in the first ~50) plus an evenly spaced sample of the seeded random ones, up to CAP bytes.
+const HEAD_OF: Record<string, number> = { evaluateCoach: 60 }; // worked examples + curated variants that tests/coach_cases.rs addresses
+const HEAD_DEFAULT = 6, TAIL = 0, CAP = 7_000;
+type Cases = { input: unknown; output: unknown }[];
+function trim(o: Record<string, Cases>): Record<string, Cases> {
+  const r: Record<string, Cases> = {};
+  for (const [k, v] of Object.entries(o)) {
+    const HEAD = HEAD_OF[k] ?? HEAD_DEFAULT;
+    const bytes = JSON.stringify(v).length;
+    if (bytes <= CAP || v.length <= HEAD + TAIL) { r[k] = v; continue; }
+    const keep = Math.max(HEAD, Math.floor((v.length * CAP) / bytes));
+    const mid = v.slice(HEAD, v.length - TAIL), want = Math.max(0, keep - HEAD - TAIL);
+    r[k] = [...v.slice(0, HEAD), ...Array.from({ length: want }, (_, i) => mid[Math.floor((i * mid.length) / want)]), ...v.slice(v.length - TAIL)];
+  }
+  return r;
+}
 const only = process.argv.slice(2);
 const mods = readdirSync(join(dir, "gen")).filter((f) => f.endsWith(".ts")).map((f) => f.slice(0, -3)).filter((m) => !only.length || only.includes(m));
 for (const m of mods) {
   const gen = (await import(join(dir, "gen", `${m}.ts`))).default as (r: ReturnType<typeof makeRng>) => Record<string, { input: unknown; output: unknown }[]>;
-  const out = gen(makeRng(1212));
+  const out = trim(gen(makeRng(1212)));
   // round-trip through JSON so fixtures hold exactly what Rust will see
   writeFileSync(join(dir, "fixtures", `${m}.json`), JSON.stringify(out));
   console.log(m, Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.length])));

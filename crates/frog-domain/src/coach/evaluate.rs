@@ -122,7 +122,7 @@ pub fn evaluate_exercise(input: &CoachInput, exercise_id: &str, ref_week_start: 
     let readiness = readiness_of(input, current);
 
     let recent: Vec<f64> = win[win.len().saturating_sub(3)..].iter().map(|s| s.heaviest_kg).collect();
-    let base_load_kg = if !recent.is_empty() { median(&recent) } else { prev.as_ref().map_or(latest.heaviest_kg, |p| p.heaviest_kg) };
+    let base_load_kg = if let Ok(m) = median(&recent) { m } else { prev.as_ref().map_or(latest.heaviest_kg, |p| p.heaviest_kg) };
 
     let last_deload = hist_all.iter().rev().find(|s| s.is_deload);
     let deload_active = last_deload.filter(|d| ref_time - d.started_at < 7.0 * DAY_MS).map(|d| DeloadActive { until: d.started_at + 7.0 * DAY_MS });
@@ -283,7 +283,7 @@ fn base_load_for(input: &CoachInput, exercise_id: &str) -> Option<f64> {
     let ok: Vec<&ExSession> = h.iter().filter(|s| s.effort_ok != Some(false)).collect();
     let src: Vec<&ExSession> = if !ok.is_empty() { ok } else { h.iter().collect() };
     let last3: Vec<f64> = src[src.len().saturating_sub(3)..].iter().map(|s| s.heaviest_kg).collect();
-    if last3.is_empty() { None } else { Some(median(&last3)) }
+    median(&last3).ok()
 }
 
 fn is_primary_for(ex: &CoachExercise, muscle: &str) -> bool {
@@ -291,7 +291,7 @@ fn is_primary_for(ex: &CoachExercise, muscle: &str) -> bool {
 }
 
 pub fn evaluate_coach(input: &CoachInput) -> CoachResult {
-    let bw = bodyweight_summary(input.bodyweight.as_deref(), local_day_index(input.as_of, input.tz()));
+    let bw = bodyweight_summary(input.bodyweight.as_deref(), local_day_index(input.as_of, &input.tz()));
     if input.prefs.as_ref().and_then(|p| p.enabled) == Some(false) {
         return CoachResult { suggestions: vec![], suppressed: vec![], banner: None, per_exercise: vec![], not_evaluated: vec![], bodyweight: bw };
     }
@@ -362,7 +362,7 @@ pub fn evaluate_coach(input: &CoachInput) -> CoachResult {
         judged > 0
     };
     let stalled_fn = |id: &str| stalled.get(id).copied().unwrap_or(false);
-    let vol = volume(input, input.as_of, tz, &stalled_fn, &last_two_weeks_rir_ok);
+    let vol = volume(input, input.as_of, &tz, &stalled_fn, &last_two_weeks_rir_ok);
     all.extend(vol.suggestions);
 
     let readiness_session = input.current_session_id.as_ref().and_then(|id| input.sessions.iter().find(|s| s.id == *id));

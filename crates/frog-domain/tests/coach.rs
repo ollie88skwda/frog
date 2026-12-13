@@ -1,4 +1,5 @@
 mod common;
+use frog_domain::tz::Tz;
 use frog_domain::coach::bodyweight::*;
 use frog_domain::coach::dormant::*;
 use frog_domain::coach::e1rm::*;
@@ -56,9 +57,9 @@ fn parity() {
         let sess: NudgeSession = de(&i[1]);
         ser(select_in_set_nudges(&s, &sess))
     });
-    common::check(&fx, "localDayIndex", |i| ser(local_day_index(n(&i[0]), n(&i[1]))));
-    common::check(&fx, "localMinuteOfDay", |i| ser(local_minute_of_day(n(&i[0]), n(&i[1]))));
-    common::check(&fx, "weekKey", |i| ser(week_key(n(&i[0]), n(&i[1]), n(&i[2]))));
+    common::check(&fx, "localDayIndex", |i| ser(local_day_index(n(&i[0]), &Tz::fixed(n(&i[1]) as i64))));
+    common::check(&fx, "localMinuteOfDay", |i| ser(local_minute_of_day(n(&i[0]), &Tz::fixed(n(&i[1]) as i64))));
+    common::check(&fx, "weekKey", |i| ser(week_key(n(&i[0]), &Tz::fixed(n(&i[1]) as i64), n(&i[2]))));
     common::check(&fx, "sevenDayAverage", |i| {
         let e: Vec<BodyweightEntry> = de(&i[0]);
         let (avg, cnt) = seven_day_average(&e, n(&i[1]));
@@ -72,7 +73,7 @@ fn parity() {
     common::check(&fx, "round05", |i| ser(round05(n(i))));
     common::check(&fx, "median", |i| {
         let xs: Vec<f64> = de(i);
-        ser(median(&xs))
+        ser(median(&xs).unwrap_or(f64::NAN))
     });
     common::check(&fx, "declinedMoreThan", |i| ser(declined_more_than(n(&i[0]), n(&i[1]), n(&i[2]))));
     common::check(&fx, "gridKg", |i| {

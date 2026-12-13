@@ -35,12 +35,12 @@ fn take(n: usize, from: &[ExSession]) -> Vec<Pooled> {
 }
 
 pub fn drift_pool(ctx: &ExerciseCtx) -> Vec<Pooled> {
-    let today = local_day_index(ctx.as_of, ctx.tz);
+    let today = local_day_index(ctx.as_of, &ctx.tz);
     let recent: Vec<ExSession> = ctx
         .hist
         .iter()
         .filter(|s| {
-            let d = local_day_index(s.started_at, ctx.tz);
+            let d = local_day_index(s.started_at, &ctx.tz);
             d > today - DRIFT_WINDOW_DAYS && d <= today
         })
         .cloned()

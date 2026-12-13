@@ -13,4 +13,4 @@ Pure-Rust port of Frog's `packages/core` domain logic (no I/O, no panics on user
 
 ## Parity
 `bun crates/frog-domain/parity/run.ts [module]` -> `parity/gen/<module>.ts` (default export `(rng) => Record<fn, {input, output}[]>`; calls the REAL TS functions from packages/core/src; include the TS test inputs verbatim + seeded random ones via `rng`) -> `parity/fixtures/<module>.json`. Rust: `tests/<module>.rs` uses `tests/common/mod.rs` (`load`, `check`) to feed fixture inputs into the Rust function and compare (exact ints/strings, 1e-9 floats). Also port the TS `*.test.ts` cases as plain Rust `#[test]`s (in-module or tests/). Run TS with `TZ=UTC`.
-Run all: `cd crates/frog-domain && cargo test`. Fixtures are committed (small).
+Run all: `cd crates/frog-domain && cargo test`. Fixtures are committed and trimmed by run.ts (first HEAD + evenly sampled cases, CAP bytes per function; total < 2 MB). DST cases (gen/dst.ts) run TS under real IANA TZs; tests pass `Tz::iana(..)`. Median of [] returns Err(EmptyMedian) (TS NaN). localeCompare is ICU (icu_collator, root locale).

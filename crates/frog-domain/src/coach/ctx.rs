@@ -19,7 +19,7 @@ pub struct Readiness {
 pub struct ExerciseCtx<'a> {
     pub input: &'a CoachInput,
     pub as_of: f64,
-    pub tz: f64,
+    pub tz: crate::tz::Tz,
     pub exercise: &'a CoachExercise,
     pub hist: Vec<ExSession>,
     pub win: Vec<ExSession>,

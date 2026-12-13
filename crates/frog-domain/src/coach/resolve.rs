@@ -253,7 +253,7 @@ pub fn resolve(all: Vec<CoachSuggestion>, opts: &ResolveOpts) -> Resolved {
         severity_rank(b.severity)
             .cmp(&severity_rank(a.severity))
             .then(priority(b.rule_id).partial_cmp(&priority(a.rule_id)).unwrap_or(Ordering::Equal))
-            .then_with(|| a.id.cmp(&b.id))
+            .then_with(|| crate::locale::locale_cmp(&a.id, &b.id))
     });
     let _ = rule_str;
     Resolved { suggestions: shown, suppressed }

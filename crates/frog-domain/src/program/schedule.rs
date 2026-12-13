@@ -1,6 +1,6 @@
 //! Port of program/schedule.ts. Schedule + block-week maths.
-//! TS `blockWeek` uses local-time weekStart; here an explicit `tz_offset_min` (minutes east of UTC) is the
-//! 5th param (fixtures run TZ=UTC => 0; DST not modelled).
+//! TS `blockWeek` uses local-time weekStart; here an explicit `Tz` (IANA zone, DST-correct, or fixed offset)
+//! is the 5th param (fixtures run TZ=UTC; DST cases are generated under real zones).
 use super::rules::PROGRAM_RULES;
 use super::types::*;
 use crate::domain::streak::week_start;
@@ -45,15 +45,15 @@ pub struct BlockState {
     pub total_weeks: Option<f64>,
 }
 
-pub fn block_week(schedule: &ProgramSchedule, started_at: f64, now: f64, first_weekday: i64, tz_offset_min: i64) -> f64 {
+pub fn block_week(schedule: &ProgramSchedule, started_at: f64, now: f64, first_weekday: i64, tz: &crate::tz::Tz) -> f64 {
     if now < started_at {
         return 1.0;
     }
     match schedule {
         ProgramSchedule::Interval { .. } => ((now - started_at) / WEEK_MS).floor() + 1.0,
         ProgramSchedule::Weekdays { .. } => {
-            let a = week_start(started_at as i64, first_weekday, tz_offset_min) as f64;
-            let b = week_start(now as i64, first_weekday, tz_offset_min) as f64;
+            let a = week_start(started_at as i64, first_weekday, tz) as f64;
+            let b = week_start(now as i64, first_weekday, tz) as f64;
             jsmath::round((b - a) / WEEK_MS) + 1.0
         }
     }
@@ -139,11 +139,11 @@ pub fn block_state_at(
     started_at: Option<f64>,
     now: f64,
     first_weekday: i64,
-    tz_offset_min: i64,
+    tz: &crate::tz::Tz,
 ) -> BlockState {
     match started_at {
         None => block_state_for_week(block, None),
-        Some(s) => block_state_for_week(block, Some(block_week(schedule, s, now, first_weekday, tz_offset_min))),
+        Some(s) => block_state_for_week(block, Some(block_week(schedule, s, now, first_weekday, tz))),
     }
 }
 
@@ -178,20 +178,20 @@ mod tests {
     fn interval_weeks() {
         let s = interval();
         let start = SUN + 2.0 * DAY;
-        assert_eq!(block_week(&s, start, start, 0, 0), 1.0);
-        assert_eq!(block_week(&s, start, start + 6.0 * DAY, 0, 0), 1.0);
-        assert_eq!(block_week(&s, start, start + 7.0 * DAY, 0, 0), 2.0);
-        assert_eq!(block_week(&s, start, start + 15.0 * DAY, 0, 0), 3.0);
-        assert_eq!(block_week(&s, SUN, SUN - DAY, 0, 0), 1.0);
+        assert_eq!(block_week(&s, start, start, 0, &crate::tz::Tz::utc()), 1.0);
+        assert_eq!(block_week(&s, start, start + 6.0 * DAY, 0, &crate::tz::Tz::utc()), 1.0);
+        assert_eq!(block_week(&s, start, start + 7.0 * DAY, 0, &crate::tz::Tz::utc()), 2.0);
+        assert_eq!(block_week(&s, start, start + 15.0 * DAY, 0, &crate::tz::Tz::utc()), 3.0);
+        assert_eq!(block_week(&s, SUN, SUN - DAY, 0, &crate::tz::Tz::utc()), 1.0);
     }
     #[test]
     fn weekday_weeks() {
         let s = wk(&[1, 3, 5]);
         let start = SUN + 5.0 * DAY;
-        assert_eq!(block_week(&s, start, start, 0, 0), 1.0);
-        assert_eq!(block_week(&s, start, SUN + 6.0 * DAY, 0, 0), 1.0);
-        assert_eq!(block_week(&s, start, SUN + 7.0 * DAY, 0, 0), 2.0);
-        assert_eq!(block_week(&s, start, SUN + 28.0 * DAY, 0, 0), 5.0);
+        assert_eq!(block_week(&s, start, start, 0, &crate::tz::Tz::utc()), 1.0);
+        assert_eq!(block_week(&s, start, SUN + 6.0 * DAY, 0, &crate::tz::Tz::utc()), 1.0);
+        assert_eq!(block_week(&s, start, SUN + 7.0 * DAY, 0, &crate::tz::Tz::utc()), 2.0);
+        assert_eq!(block_week(&s, start, SUN + 28.0 * DAY, 0, &crate::tz::Tz::utc()), 5.0);
         assert_eq!(sessions_per_week(&interval()), 3.5);
         assert_eq!(sessions_per_week(&wk(&[1, 3, 5])), 3.0);
     }
@@ -222,7 +222,7 @@ mod tests {
     #[test]
     fn not_started() {
         let f = frog_default();
-        let st = block_state_at(&f.block, &f.schedule, None, SUN, 0, 0);
+        let st = block_state_at(&f.block, &f.schedule, None, SUN, 0, &crate::tz::Tz::utc());
         assert_eq!(st.week, None);
         assert!(!st.is_deload);
     }

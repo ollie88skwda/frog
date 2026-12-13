@@ -66,9 +66,9 @@ pub fn weekly_muscle_sets(input: &CoachInput, from: f64, to: f64) -> Vec<MuscleW
 
 const WEEK_MS: f64 = 7.0 * 86_400_000.0;
 
-pub fn volume(input: &CoachInput, as_of: f64, tz: f64, stalled_by_exercise: &dyn Fn(&str) -> bool, last_session_rir_ok: &dyn Fn(&str) -> bool) -> RuleOutput {
+pub fn volume(input: &CoachInput, as_of: f64, tz: &crate::tz::Tz, stalled_by_exercise: &dyn Fn(&str) -> bool, last_session_rir_ok: &dyn Fn(&str) -> bool) -> RuleOutput {
     let mut out = empty();
-    let this_week = week_key(as_of, tz, COACH_WEEK_START) * 86_400_000.0 - tz * 60_000.0;
+    let this_week = crate::coach::time::local_day_start(week_key(as_of, tz, COACH_WEEK_START), tz);
     let w1 = weekly_muscle_sets(input, this_week - WEEK_MS, this_week);
     let w2 = weekly_muscle_sets(input, this_week - 2.0 * WEEK_MS, this_week - WEEK_MS);
     if w1.is_empty() && w2.is_empty() {
@@ -169,13 +169,13 @@ pub fn c19(ex: (&str, &str), sessions: &[SessionE1rmEntry], mk_ctx: Option<&Exer
         return vec![];
     }
     let carbs: Vec<f64> = with_carbs.iter().filter_map(|s| s.carbs_g).collect();
-    let cut = median(&carbs);
+    let Ok(cut) = median(&carbs) else { return vec![] };
     let low: Vec<&&SessionE1rmEntry> = with_carbs.iter().filter(|s| s.carbs_g.unwrap_or(f64::NAN) < cut).collect();
     let high: Vec<&&SessionE1rmEntry> = with_carbs.iter().filter(|s| s.carbs_g.unwrap_or(f64::NAN) >= cut).collect();
     if low.len() < C19_MIN_PATTERN || high.is_empty() {
         return vec![];
     }
-    let high_median = median(&high.iter().map(|s| s.e1rm).collect::<Vec<_>>());
+    let Ok(high_median) = median(&high.iter().map(|s| s.e1rm).collect::<Vec<_>>()) else { return vec![] };
     if !low.iter().all(|s| s.e1rm < high_median) {
         return vec![];
     }

@@ -166,7 +166,7 @@ pub fn build_ex_history(exercise_id: &str, sessions: &[CoachSession], plan_slot:
         let top_set = sets[top_idx].clone();
         let earlier: Vec<f64> = out.iter().filter(|e| !e.is_deload && e.e1rm.is_some() && e.effort_ok != Some(false)).filter_map(|e| e.e1rm).collect();
         let earlier = &earlier[earlier.len().saturating_sub(BASELINE_SESSIONS)..];
-        let baseline = if earlier.len() as f64 >= MIN_DROP_PRIOR { Some(median(earlier)) } else { None };
+        let baseline = if earlier.len() as f64 >= MIN_DROP_PRIOR { median(earlier).ok() } else { None };
         let (e1rm, flagged, skipped) = session_e1rm(&sets, baseline);
         let mut effort_ok = effort_check(&sets, planned.as_ref());
         if snap.is_none() {
@@ -271,7 +271,7 @@ pub fn stall_window(win: &[ExSession]) -> Vec<ExSession> {
 pub fn baseline_of(win: &[ExSession], i: usize) -> Option<f64> {
     let from = i.saturating_sub(BASELINE_SESSIONS);
     let prior: Vec<f64> = win.get(from..i.min(win.len()))?.iter().map(|s| s.e1rm.unwrap_or(f64::NAN)).collect();
-    if prior.len() as f64 >= MIN_DROP_PRIOR { Some(median(&prior)) } else { None }
+    if prior.len() as f64 >= MIN_DROP_PRIOR { median(&prior).ok() } else { None }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

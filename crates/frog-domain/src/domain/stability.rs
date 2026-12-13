@@ -1,9 +1,6 @@
 //! Port of domain/stability.ts (equipment -> stability rank).
-//! `compare_by_stability` name tiebreak: JS `localeCompare` (ICU) is approximated for ASCII:
-//! punctuation/space < digits < letters, letters case-insensitive first, then lowercase before uppercase.
-//! Diverges from ICU for non-ASCII and for exotic punctuation ordering.
+//! `compare_by_stability` name tiebreak: JS `localeCompare` via ICU collation (`crate::locale`).
 use serde::{Deserialize, Serialize};
-use std::cmp::Ordering;
 
 /// STABILITY_RANK lookup (None = unknown).
 pub fn stability_rank_of(equipment: &str) -> Option<i64> {
@@ -35,42 +32,7 @@ pub struct StabilityItem {
     pub name: Option<String>,
 }
 
-fn class_rank(c: char) -> (u8, char) {
-    if c.is_alphabetic() {
-        (3, c.to_lowercase().next().unwrap_or(c))
-    } else if c.is_ascii_digit() {
-        (2, c)
-    } else if c.is_whitespace() {
-        (0, c)
-    } else {
-        (1, c)
-    }
-}
-
-/// Approximation of `a.localeCompare(b)` returning -1/0/1.
-pub fn locale_compare(a: &str, b: &str) -> i64 {
-    let ka = a.chars().map(class_rank);
-    let kb = b.chars().map(class_rank);
-    let primary = ka.cmp(kb);
-    let ord = if primary != Ordering::Equal {
-        primary
-    } else {
-        // tertiary: lowercase before uppercase at first difference
-        let mut o = Ordering::Equal;
-        for (x, y) in a.chars().zip(b.chars()) {
-            if x != y {
-                o = if x.is_lowercase() && y.is_uppercase() { Ordering::Less } else if x.is_uppercase() && y.is_lowercase() { Ordering::Greater } else { x.cmp(&y) };
-                break;
-            }
-        }
-        o
-    };
-    match ord {
-        Ordering::Less => -1,
-        Ordering::Equal => 0,
-        Ordering::Greater => 1,
-    }
-}
+pub use crate::locale::locale_compare;
 
 /// Comparator: most stable first, then by name. Returns the JS comparator number (rank diff, else -1/0/1).
 pub fn compare_by_stability(a: &StabilityItem, b: &StabilityItem) -> i64 {
