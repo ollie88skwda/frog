@@ -92,6 +92,8 @@ export type GhostSet = {
   reps: number | null;
   durationSec?: number | null;
   distanceM?: number | null;
+  /** RIR logged on that set (the low end of a logged range; 5 = 5+). */
+  rir?: number | null;
   /** The other limb's values when the previous set was unilateral. */
   otherSide?: Omit<GhostSet, "otherSide"> | null;
 };

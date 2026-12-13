@@ -39,6 +39,8 @@
 	<string>Frog uses the camera when you choose to take a progress or workout photo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Frog reads photos you pick to attach to a workout or progress entry.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

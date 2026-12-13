@@ -1,0 +1,4 @@
+// FrogWidget extension settings. Kept out of project.pbxproj on purpose:
+// the Capacitor CLI reads the FIRST IPHONEOS_DEPLOYMENT_TARGET in the pbxproj
+// as the app's iOS version (CapApp-SPM/Package.swift), and the widget needs 17.
+IPHONEOS_DEPLOYMENT_TARGET = 17.0

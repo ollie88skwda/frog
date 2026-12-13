@@ -769,23 +769,32 @@ export class ConvexRepo implements Repo {
         reps: number | null;
         durationSec: number | null;
         distanceM: number | null;
+        rir?: number | null;
+        rirMin?: number | null;
+        rirMax?: number | null;
       }[]
     >("sessions:lastSets", {
       exerciseId,
       ...(excludeSessionExerciseId ? { excludeSessionExerciseId } : {}),
       ...(routineId ? { routineId } : {}),
     });
+    // RIR as the session entry holds it: one value, the low end of a
+    // logged range (rirMin), else a single logged rir.
+    const rirOf = (r: (typeof rows)[number]) =>
+      r.rirMin ?? r.rir ?? r.rirMax ?? null;
     return groupSetsBySetNo(rows).map(([left, right]) => ({
       weightKg: left.weightKg,
       reps: left.reps,
       durationSec: left.durationSec,
       distanceM: left.distanceM,
+      rir: rirOf(left),
       otherSide: right
         ? {
             weightKg: right.weightKg,
             reps: right.reps,
             durationSec: right.durationSec,
             distanceM: right.distanceM,
+            rir: rirOf(right),
           }
         : null,
     }));
