@@ -21,7 +21,7 @@ export function rowClass({
     "flex items-center justify-between gap-2 px-4",
     // dense = the 48px data row (sparkline + number + delta); same height on
     // touch and desktop so inline marks never get squeezed.
-    dense ? "h-12" : "h-11 md:h-8",
+    dense ? "min-h-12 py-1.5 md:h-12 md:py-0" : "h-11 md:h-8",
     interactive &&
       "transition-colors duration-150 ease-(--ease-out-quad) hover:bg-surface-hover",
     className,
