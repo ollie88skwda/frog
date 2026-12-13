@@ -993,7 +993,7 @@ const ExerciseRow = memo(function ExerciseRow({
             >
               <span
                 className={cn(
-                  "truncate text-sm font-semibold",
+                  "line-clamp-2 text-sm font-semibold",
                   tierNameClass(groupTier),
                 )}
               >

@@ -26,7 +26,7 @@ export function useCoarsePointer(): boolean {
 }
 
 const KEY =
-  "num grid touch-manipulation place-items-center rounded-sm bg-secondary text-[28px] font-semibold text-ink transition-colors duration-100 select-none active:bg-active";
+  "num grid touch-manipulation place-items-center rounded-sm bg-secondary text-[32px] font-semibold text-ink transition-colors duration-100 select-none active:bg-active";
 const FN =
   "grid touch-manipulation place-items-center rounded-sm bg-surface-2 text-soft transition-colors duration-100 select-none active:bg-active";
 
@@ -89,7 +89,7 @@ export function NumberPad({
       {decimal ? (
         <button
           type="button"
-          className={cn(FN, "num text-[28px] font-semibold")}
+          className={cn(FN, "num text-[32px] font-semibold")}
           aria-label="Decimal point"
           onClick={() => press(".")}
           data-testid="pad-key-dot"
@@ -110,7 +110,7 @@ export function NumberPad({
         data-testid={nextLabel ? "pad-next" : "pad-done"}
       >
         <span aria-hidden="true">{nextLabel ? "›" : "✓"}</span>
-        <span className="text-[13px]">{nextLabel ? "Next" : "Done"}</span>
+        <span className="text-[14px]">{nextLabel ? "Next" : "Done"}</span>
       </button>
     </div>
   );

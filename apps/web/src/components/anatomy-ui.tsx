@@ -284,7 +284,7 @@ export function ExerciseRibbon({
         <div className="flex min-w-0 items-center gap-2">
           <span
             className={cn(
-              "truncate text-sm font-semibold",
+              "line-clamp-2 text-sm font-semibold",
               tierNameClass(tier),
             )}
           >
