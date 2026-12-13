@@ -1,0 +1,56 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Modal, Pressable, View, useWindowDimensions } from "react-native";
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { motion, radius, useTheme } from "../theme";
+import { Button } from "./Button";
+import { Text } from "./Text";
+
+const ease = Easing.bezier(0.2, 0, 0, 1);
+
+/** Bottom sheet: scrim tap or Close dismisses. Mounts while animating out. */
+export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode }) {
+  const { c } = useTheme();
+  const { height } = useWindowDimensions();
+  const { bottom } = useSafeAreaInsets();
+  const [mounted, setMounted] = useState(visible);
+  const y = useSharedValue(height);
+  useEffect(() => {
+    if (visible) { setMounted(true); y.value = withTiming(0, { duration: motion.sheetIn, easing: ease }); }
+    else if (mounted) y.value = withTiming(height, { duration: motion.sheetOut, easing: ease }, (done) => { if (done) runOnJS(setMounted)(false); });
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const a = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  const s = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, y.value / height) }));
+  return (
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+        <Animated.View style={[{ position: "absolute", inset: 0, backgroundColor: c.scrim }, s]}>
+          <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
+        </Animated.View>
+        <Animated.View accessibilityViewIsModal style={[{ backgroundColor: c.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: 20, paddingBottom: 20 + bottom, gap: 12, maxHeight: height * 0.85 }, a]}>
+          <View style={{ alignSelf: "center", width: 36, height: 5, borderRadius: 3, backgroundColor: c.field, opacity: 0.5 }} />
+          {title ? <Text variant="heading" accessibilityRole="header">{title}</Text> : null}
+          {children}
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+export function Dialog({ visible, onClose, title, body, confirm, onConfirm, danger }: { visible: boolean; onClose: () => void; title: string; body?: string; confirm: string; onConfirm: () => void; danger?: boolean }) {
+  const { c } = useTheme();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <View accessibilityViewIsModal style={{ width: "100%", maxWidth: 400, backgroundColor: c.bg, borderRadius: radius.xl, padding: 24, gap: 12 }}>
+          <Text variant="heading" accessibilityRole="header">{title}</Text>
+          {body ? <Text tone="secondary">{body}</Text> : null}
+          <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
+            <Button label="Cancel" kind="ghost" onPress={onClose} />
+            <Button label={confirm} kind={danger ? "danger" : "ink"} onPress={() => { onConfirm(); onClose(); }} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
