@@ -20,19 +20,26 @@ pub fn round05(x: f64) -> f64 {
     jsmath::round(x * 2.0) / 2.0
 }
 
-/// TS median; empty input -> NaN (JS reads `s[-1] + s[0]`).
-pub fn median(xs: &[f64]) -> f64 {
+/// Empty input to `median`. TS has no guard: `s[-1] + s[0]` is NaN; callers here must handle it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmptyMedian;
+impl std::fmt::Display for EmptyMedian {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "median of an empty list")
+    }
+}
+impl std::error::Error for EmptyMedian {}
+
+/// TS median; empty input -> Err(EmptyMedian) (TS yields NaN). NaN inputs sort as equal, like `a - b` -> NaN.
+pub fn median(xs: &[f64]) -> Result<f64, EmptyMedian> {
+    if xs.is_empty() {
+        return Err(EmptyMedian);
+    }
     let mut s: Vec<f64> = xs.to_vec();
-    s.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    s.sort_by(|a, b| (a - b).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
     let m = s.len() >> 1;
-    if s.is_empty() {
-        return f64::NAN;
-    }
-    if s.len() % 2 == 1 {
-        s.get(m).copied().unwrap_or(f64::NAN)
-    } else {
-        (s.get(m - 1).copied().unwrap_or(f64::NAN) + s.get(m).copied().unwrap_or(f64::NAN)) / 2.0
-    }
+    let at = |i: usize| s.get(i).copied().unwrap_or(f64::NAN);
+    Ok(if s.len() % 2 == 1 { at(m) } else { (at(m.wrapping_sub(1)) + at(m)) / 2.0 })
 }
 
 pub fn declined_more_than(prev: f64, cur: f64, frac: f64) -> bool {
@@ -51,7 +58,7 @@ mod tests {
         assert!(!declined_more_than(120.0, 117.0, 0.025));
         assert!(declined_more_than(120.0, 116.9, 0.025));
         assert!(declined_more_than(124.14, 120.0, 0.025));
-        assert!(median(&[]).is_nan());
-        assert_eq!(median(&[3.0, 1.0, 2.0, 10.0]), 2.5);
+        assert_eq!(median(&[]), Err(EmptyMedian));
+        assert_eq!(median(&[3.0, 1.0, 2.0, 10.0]), Ok(2.5));
     }
 }

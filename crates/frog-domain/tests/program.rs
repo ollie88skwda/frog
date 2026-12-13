@@ -70,13 +70,13 @@ fn parity() {
         let sessions: Vec<ViewSession> = de(&i["sessions"]);
         ser(occurrences_per_week(&schedule, &sessions))
     });
-    common::check(&fx, "blockWeek", |i| ser(block_week(&de(&i[0]), i[1].as_f64().unwrap(), i[2].as_f64().unwrap(), 0, 0)));
+    common::check(&fx, "blockWeek", |i| ser(block_week(&de(&i[0]), i[1].as_f64().unwrap(), i[2].as_f64().unwrap(), 0, &frog_domain::tz::Tz::utc())));
     common::check(&fx, "fixedBlockWeeks", |i| match de::<BlockPlan>(i) {
         BlockPlan::Fixed { fixed, .. } => ser(fixed_block_weeks(&fixed)),
         _ => Value::Null,
     });
     common::check(&fx, "blockStateForWeek", |i| ser(block_state_for_week(&de(&i[0]), on(&i[1]))));
-    common::check(&fx, "blockStateAt", |i| ser(block_state_at(&de(&i[0]), &de(&i[1]), on(&i[2]), i[3].as_f64().unwrap(), 0, 0)));
+    common::check(&fx, "blockStateAt", |i| ser(block_state_at(&de(&i[0]), &de(&i[1]), on(&i[2]), i[3].as_f64().unwrap(), 0, &frog_domain::tz::Tz::utc())));
     common::check(&fx, "needsRestart", |i| ser(needs_restart(i.as_f64().unwrap())));
     common::check(&fx, "restartLoadKg", |i| {
         ser(restart_load_kg(i[0].as_f64().unwrap(), i[1].as_f64().unwrap(), on(&i[2]).unwrap_or(PROGRAM_RULES.restart_default_pct)))

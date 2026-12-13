@@ -318,6 +318,9 @@ pub struct CoachPrefs {
     pub features: Option<FeatureMap>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tz_offset_min: Option<f64>,
+    /// Rust-only: IANA zone id (DST-correct). Wins over `tz_offset_min` when set and valid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tz_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
 }
@@ -350,8 +353,13 @@ impl CoachInput {
     pub fn exercise(&self, id: &str) -> Option<&CoachExercise> {
         self.exercises.iter().find(|e| e.id == id)
     }
-    pub fn tz(&self) -> f64 {
-        self.prefs.as_ref().and_then(|p| p.tz_offset_min).unwrap_or(0.0)
+    pub fn tz(&self) -> crate::tz::Tz {
+        use crate::tz::Tz;
+        let Some(p) = self.prefs.as_ref() else { return Tz::utc() };
+        if let Some(Ok(z)) = p.tz_id.as_deref().map(Tz::iana) {
+            return z;
+        }
+        Tz::fixed(p.tz_offset_min.unwrap_or(0.0).round() as i64)
     }
 }
 

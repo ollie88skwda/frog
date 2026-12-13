@@ -22,7 +22,7 @@ pub fn weekly_bests(ctx: &ExerciseCtx) -> Vec<WeekBest> {
         if last_deload.is_some_and(|d| s.started_at < d.started_at) {
             continue;
         }
-        let wk = week_key(s.started_at, ctx.tz, ctx.week_start);
+        let wk = week_key(s.started_at, &ctx.tz, ctx.week_start);
         let e = s.e1rm.unwrap_or(f64::NAN);
         match by_week.iter_mut().find(|(w, _)| *w == wk) {
             Some((_, b)) => *b = f64::max(*b, e),
