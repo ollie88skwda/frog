@@ -1,0 +1,18 @@
+# check: B-LOG-VALUES  behavior: typing 100 / 5 / 2 on the pad logs 100 x 5 RIR 2 (value reaches the row)
+# requires: session-tab-weight,session-tab-reps,session-tab-rir,pad-key-1,pad-key-0,pad-key-5,pad-key-2,pad-key-next,session-log,session-logged-1
+appId: com.olivernguyen.frog
+---
+- launchApp: {arguments: {FROG_E2E: '1'}, clearState: true}
+- tapOn: {id: today-start-empty}
+- tapOn: {id: session-add-exercise}
+- tapOn: {id: picker-row-0}
+- tapOn: {id: session-tab-weight}
+- tapOn: {id: pad-key-1}
+- tapOn: {id: pad-key-0}
+- tapOn: {id: pad-key-0}
+- tapOn: {id: pad-key-next}
+- tapOn: {id: pad-key-5}
+- tapOn: {id: pad-key-next}
+- tapOn: {id: pad-key-2}
+- tapOn: {id: session-log}
+- assertVisible: {id: session-logged-1, text: '.*100.*5.*2.*'}

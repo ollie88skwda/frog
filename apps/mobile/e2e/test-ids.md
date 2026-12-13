@@ -1,0 +1,62 @@
+# Frog mobile: required testIDs (WP13 contract)
+
+Author: WP13 (independent test harness). Flows in `apps/mobile/e2e/flows/*.yaml` and the audit in `apps/mobile/e2e/lib/ui-audit.ts` target ONLY these ids (RN `testID` becomes the iOS accessibilityIdentifier). Builders add them; do not rename without telling WP13. Missing id = check reports `pending`, never fake-pass.
+
+Rules for every screen
+- Root view: `screen-<name>` (below). Scroll container, if any: `screen-<name>-scroll`.
+- Every Pressable/Button/Switch/TextInput that is a named behavior gets an id; lists use `<prefix>-<id>` (row id is the entity uuid, or index `-0` for first row in fixtures).
+- Touch targets >= 44x44 pt (hit area counts, via hitSlop is NOT counted by the audit: use real frame or `minHeight/minWidth`). Body text >= 17 pt, nothing < 13 pt, no horizontal overflow (content frame within 390 pt width).
+- Text that carries a number the test reads (weight/reps/RIR/timer) must expose it as accessibilityLabel/value AND visible text.
+- Test mode: `FROG_E2E=1` launch arg -> boot seeds fixture DB (21k sets) and a fake user; `-FROG_OFFLINE 1` forces transport offline; `-FROG_SYNC_URL <url>` + `-FROG_TEST_JWT <jwt>` point sync at the local test backend. WP5 owns these switches.
+
+## Shell / boot (WP5)
+| id | what |
+|---|---|
+| `boot-ready` | invisible marker view, rendered on the first frame that shows tabs (perf: cold start end) |
+| `tab-today` `tab-plan` `tab-progress` `tab-you` | tab bar buttons |
+| `sync-pill` | small status text ("N to sync" / "offline" / ""); value in accessibilityValue |
+| `error-banner` | any blocking error banner |
+
+## Today (WP7)
+`screen-today`, `today-resume` (Resume active session card), `today-start-routine-<i>` (suggested/next routine start), `today-start-empty` (empty workout), `today-readiness`, `today-last-session`.
+
+## Session (WP6): design C Dock, 390x844, pad up by default
+| id | what |
+|---|---|
+| `screen-session`, `session-timer`, `session-progress` ("2 of 5") | top bar |
+| `session-exercise-title` | current exercise name |
+| `session-set-no` | "Set 3" label |
+| `session-tab-weight` `session-tab-reps` `session-tab-rir` | value tabs; accessibilityValue = current value |
+| `session-pad` | the number pad container (visible = pad up) |
+| `pad-key-0` .. `pad-key-9`, `pad-key-dot`, `pad-key-back`, `pad-key-next` | pad keys |
+| `session-log` | the Log key (works from any field; one tap logs) |
+| `session-log-label` | text "Log set n" (disabled reason e.g. "Add right reps") |
+| `session-logged-<n>` | logged row n (1-based); accessibilityLabel "175 lb x 8 RIR 2" |
+| `session-last-time` | previous values card |
+| `session-rest` | rest bar/tile count-up; accessibilityValue seconds |
+| `session-pr-banner` | PR banner |
+| `session-save-error` | "Set n not saved. Retry" banner; `session-retry` retry button |
+| `session-undo` | undo toast action |
+| `session-prev-exercise` `session-next-exercise` | (swipe also) |
+| `session-menu` | the more menu; `session-finish`, `session-discard` inside |
+| `session-add-exercise` | add exercise; picker: `picker-search`, `picker-row-<id>` |
+| `finish-confirm`, `finish-title`, `finish-notes`, `finish-update-routine` (switch), `finish-summary` | finish flow |
+| `session-draft-indicator` | present while unlogged draft exists |
+
+## History / calendar (WP7)
+`screen-history`, `history-row-<id>` (accessibilityLabel includes title/date), `screen-history-detail`, `history-delete`, `screen-calendar`, `calendar-day-<YYYY-MM-DD>`.
+
+## Plan (WP8)
+`screen-plan`, `plan-segment-routines|library|programs`, `routine-row-<id>`, `routine-start-<id>`, `screen-routine-edit`, `routine-name`, `routine-save`, `library-search`, `exercise-row-<id>`, `exercise-create`, `exercise-name`, `exercise-save`, `screen-exercise-detail`, `program-row-<id>`.
+
+## Progress (WP9)
+`screen-progress`, `progress-segment-<name>`, `progress-chart-<n>`, `screen-measures`, `measure-add`.
+
+## You / auth / settings (WP10)
+`screen-you`, `screen-auth`, `auth-email`, `auth-code`, `auth-submit`, `screen-settings`, `settings-units`, `settings-sign-out`, `signout-warning` (unsynced ops warning), `signout-force`, `settings-delete-account`, `delete-confirm`, `screen-changelog`, `screen-privacy`.
+
+## Widget / Live Activity (WP11, XCUITest, not Maestro)
+Widget bundle id `com.olivernguyen.frog.FrogWidget`. Elements by accessibilityIdentifier in the widget: `widget-exercise`, `widget-weight-reps`, `widget-log` (the one big Log button). Live Activity: `la-log`, `la-rest`. App group file: `group.com.olivernguyen.frog/widget-plan.json`.
+
+## Dev hooks (WP5, only when FROG_E2E=1)
+`dev-engine-probe` screen (route `/dev/probe`) with: `probe-outbox-count` (text), `probe-set-count` (text), `probe-sync-run` (button), `probe-kill-network` (toggle), `probe-seed-21k` (button), `probe-wipe`. Perf and sim flows use these; real screens must not depend on them.

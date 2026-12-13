@@ -1,0 +1,8 @@
+# check: B-READABLE  behavior: every screen: targets >=44pt, no horizontal overflow at 390pt (text size audited statically)
+# The driver (run.ts) runs this flow to reach Today, then for each screen taps its tab id and runs lib/ui-audit.ts
+# (targets + overflow) on the accessibility tree from axe describe-ui.
+# requires: tab-today,tab-plan,tab-progress,tab-you,screen-today
+appId: com.olivernguyen.frog
+---
+- launchApp: {arguments: {FROG_E2E: '1', FROG_FIXTURE: 'full'}, clearState: true}
+- assertVisible: {id: screen-today}
