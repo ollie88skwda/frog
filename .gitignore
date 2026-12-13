@@ -42,3 +42,6 @@ treehouse.toml
 .convex-test/
 .convex/
 apps/web/public/ocr/
+
+# Rust workspace build output
+/target/

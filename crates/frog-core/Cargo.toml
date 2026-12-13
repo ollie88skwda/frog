@@ -1,0 +1,18 @@
+[package]
+name = "frog-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["lib", "staticlib"]
+name = "frog_core"
+
+[dependencies]
+uniffi = { workspace = true }
+frog-domain = { path = "../frog-domain" }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
