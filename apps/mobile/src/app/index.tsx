@@ -37,7 +37,7 @@ export default function Spike() {
   }, [sets]);
   const log = (s: string) => { console.log(`[spike] ${s}`); setOut((o) => [s, ...o].slice(0, 30)); };
 
-  useEffect(() => { log(`core ${FrogCore.version()} db ${FrogCore.open("frog-spike.sqlite")}`); }, []);
+  useEffect(() => { log(`core ${FrogCore.version()} db ${FrogCore.open("frog-spike.sqlite")}`); log(`widget plan ${FrogCore.writeWidgetPlan(JSON.stringify({ next: "Bench press 100 kg x 5" }))}`); }, []);
 
   const bench = () => {
     const N = 10000;

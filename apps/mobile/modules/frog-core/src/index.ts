@@ -27,6 +27,7 @@ type Native = {
   e1rm(w: number, reps: number, rir: number | null): number | null;
   open(name: string): string;
   logSet(input: Partial<SetLog>): LogResult;
+  writeWidgetPlan(json: string): string;
   pendingCount(): number;
 };
 

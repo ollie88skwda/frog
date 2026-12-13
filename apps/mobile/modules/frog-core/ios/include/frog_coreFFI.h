@@ -289,14 +289,9 @@ RustBuffer uniffi_frog_core_fn_func_core_version(RustCallStatus *_Nonnull out_st
 uint32_t uniffi_frog_core_fn_func_ping(uint32_t x, RustCallStatus *_Nonnull out_status
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_BRZYCKI
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_BRZYCKI
-RustBuffer uniffi_frog_core_fn_func_brzycki(double load_kg, double total_reps, RustCallStatus *_Nonnull out_status
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_E1RM_SET
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_E1RM_SET
-RustBuffer uniffi_frog_core_fn_func_e1rm_set(RustBuffer weight_kg, RustBuffer reps, RustBuffer effort, RustCallStatus *_Nonnull out_status
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_E1RM_VALUE
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_E1RM_VALUE
+RustBuffer uniffi_frog_core_fn_func_e1rm_value(double weight_kg, double reps, RustBuffer rir, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_KG_TO_LB
@@ -307,26 +302,6 @@ double uniffi_frog_core_fn_func_kg_to_lb(double kg, RustCallStatus *_Nonnull out
 #ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_LB_TO_KG
 #define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_LB_TO_KG
 double uniffi_frog_core_fn_func_lb_to_kg(double lb, RustCallStatus *_Nonnull out_status
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_RIR_FROM_RPE
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_RIR_FROM_RPE
-double uniffi_frog_core_fn_func_rir_from_rpe(double rpe, RustCallStatus *_Nonnull out_status
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_RIR_MIDPOINT
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_RIR_MIDPOINT
-RustBuffer uniffi_frog_core_fn_func_rir_midpoint(RustBuffer e, RustCallStatus *_Nonnull out_status
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ROUND_E1RM_DISPLAY
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_ROUND_E1RM_DISPLAY
-double uniffi_frog_core_fn_func_round_e1rm_display(double kg, RustCallStatus *_Nonnull out_status
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_TO_DISPLAY_WEIGHT
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_FN_FUNC_TO_DISPLAY_WEIGHT
-double uniffi_frog_core_fn_func_to_display_weight(double kg, RustBuffer unit, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_FROG_CORE_RUSTBUFFER_ALLOC
@@ -601,15 +576,9 @@ uint16_t uniffi_frog_core_checksum_func_ping(void
     
 );
 #endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_BRZYCKI
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_BRZYCKI
-uint16_t uniffi_frog_core_checksum_func_brzycki(void
-    
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_E1RM_SET
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_E1RM_SET
-uint16_t uniffi_frog_core_checksum_func_e1rm_set(void
+#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_E1RM_VALUE
+#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_E1RM_VALUE
+uint16_t uniffi_frog_core_checksum_func_e1rm_value(void
     
 );
 #endif
@@ -622,30 +591,6 @@ uint16_t uniffi_frog_core_checksum_func_kg_to_lb(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_LB_TO_KG
 #define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_LB_TO_KG
 uint16_t uniffi_frog_core_checksum_func_lb_to_kg(void
-    
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_RIR_FROM_RPE
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_RIR_FROM_RPE
-uint16_t uniffi_frog_core_checksum_func_rir_from_rpe(void
-    
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_RIR_MIDPOINT
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_RIR_MIDPOINT
-uint16_t uniffi_frog_core_checksum_func_rir_midpoint(void
-    
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ROUND_E1RM_DISPLAY
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_ROUND_E1RM_DISPLAY
-uint16_t uniffi_frog_core_checksum_func_round_e1rm_display(void
-    
-);
-#endif
-#ifndef UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_TO_DISPLAY_WEIGHT
-#define UNIFFI_FFIDEF_UNIFFI_FROG_CORE_CHECKSUM_FUNC_TO_DISPLAY_WEIGHT
-uint16_t uniffi_frog_core_checksum_func_to_display_weight(void
     
 );
 #endif

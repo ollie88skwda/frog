@@ -868,142 +868,6 @@ public func FfiConverterTypeOutboxItem_lower(_ value: OutboxItem) -> RustBuffer 
 }
 
 
-public struct RirInput: Equatable, Hashable {
-    public var rir: Double?
-    public var rirMin: Double?
-    public var rirMax: Double?
-    public var rpe: Double?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(rir: Double?, rirMin: Double?, rirMax: Double?, rpe: Double?) {
-        self.rir = rir
-        self.rirMin = rirMin
-        self.rirMax = rirMax
-        self.rpe = rpe
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension RirInput: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeRirInput: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RirInput {
-        return
-            try RirInput(
-                rir: FfiConverterOptionDouble.read(from: &buf), 
-                rirMin: FfiConverterOptionDouble.read(from: &buf), 
-                rirMax: FfiConverterOptionDouble.read(from: &buf), 
-                rpe: FfiConverterOptionDouble.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: RirInput, into buf: inout [UInt8]) {
-        FfiConverterOptionDouble.write(value.rir, into: &buf)
-        FfiConverterOptionDouble.write(value.rirMin, into: &buf)
-        FfiConverterOptionDouble.write(value.rirMax, into: &buf)
-        FfiConverterOptionDouble.write(value.rpe, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRirInput_lift(_ buf: RustBuffer) throws -> RirInput {
-    return try FfiConverterTypeRirInput.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRirInput_lower(_ value: RirInput) -> RustBuffer {
-    return FfiConverterTypeRirInput.lower(value)
-}
-
-
-public struct SetE1rm: Equatable, Hashable {
-    public var value: Double?
-    public var flagged: Bool
-    public var noRir: Bool
-    public var totalReps: Double?
-    public var rirUsed: Double?
-    public var quality: E1rmQuality
-    public var weightKg: Double?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(value: Double?, flagged: Bool, noRir: Bool, totalReps: Double?, rirUsed: Double?, quality: E1rmQuality, weightKg: Double?) {
-        self.value = value
-        self.flagged = flagged
-        self.noRir = noRir
-        self.totalReps = totalReps
-        self.rirUsed = rirUsed
-        self.quality = quality
-        self.weightKg = weightKg
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension SetE1rm: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeSetE1rm: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SetE1rm {
-        return
-            try SetE1rm(
-                value: FfiConverterOptionDouble.read(from: &buf), 
-                flagged: FfiConverterBool.read(from: &buf), 
-                noRir: FfiConverterBool.read(from: &buf), 
-                totalReps: FfiConverterOptionDouble.read(from: &buf), 
-                rirUsed: FfiConverterOptionDouble.read(from: &buf), 
-                quality: FfiConverterTypeE1rmQuality.read(from: &buf), 
-                weightKg: FfiConverterOptionDouble.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: SetE1rm, into buf: inout [UInt8]) {
-        FfiConverterOptionDouble.write(value.value, into: &buf)
-        FfiConverterBool.write(value.flagged, into: &buf)
-        FfiConverterBool.write(value.noRir, into: &buf)
-        FfiConverterOptionDouble.write(value.totalReps, into: &buf)
-        FfiConverterOptionDouble.write(value.rirUsed, into: &buf)
-        FfiConverterTypeE1rmQuality.write(value.quality, into: &buf)
-        FfiConverterOptionDouble.write(value.weightKg, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeSetE1rm_lift(_ buf: RustBuffer) throws -> SetE1rm {
-    return try FfiConverterTypeSetE1rm.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeSetE1rm_lower(_ value: SetE1rm) -> RustBuffer {
-    return FfiConverterTypeSetE1rm.lower(value)
-}
-
-
 /**
  * Mirrors the Convex `set_logs` row (convex/schema.ts), the fields the logger writes.
  */
@@ -1096,87 +960,6 @@ public func FfiConverterTypeSetLog_lower(_ value: SetLog) -> RustBuffer {
     return FfiConverterTypeSetLog.lower(value)
 }
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-
-public enum E1rmQuality: Equatable, Hashable {
-    
-    case ok
-    case assumedRir0
-    case over10TotalReps
-    case invalid
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension E1rmQuality: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeE1rmQuality: FfiConverterRustBuffer {
-    typealias SwiftType = E1rmQuality
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> E1rmQuality {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .ok
-        
-        case 2: return .assumedRir0
-        
-        case 3: return .over10TotalReps
-        
-        case 4: return .invalid
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: E1rmQuality, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .ok:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .assumedRir0:
-            writeInt(&buf, Int32(2))
-        
-        
-        case .over10TotalReps:
-            writeInt(&buf, Int32(3))
-        
-        
-        case .invalid:
-            writeInt(&buf, Int32(4))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeE1rmQuality_lift(_ buf: RustBuffer) throws -> E1rmQuality {
-    return try FfiConverterTypeE1rmQuality.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeE1rmQuality_lower(_ value: E1rmQuality) -> RustBuffer {
-    return FfiConverterTypeE1rmQuality.lower(value)
-}
-
-
 
 public enum StoreError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
@@ -1261,73 +1044,6 @@ public func FfiConverterTypeStoreError_lower(_ value: StoreError) -> RustBuffer 
     return FfiConverterTypeStoreError.lower(value)
 }
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-
-public enum WeightUnit: Equatable, Hashable {
-    
-    case kg
-    case lb
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension WeightUnit: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeWeightUnit: FfiConverterRustBuffer {
-    typealias SwiftType = WeightUnit
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WeightUnit {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .kg
-        
-        case 2: return .lb
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: WeightUnit, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .kg:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .lb:
-            writeInt(&buf, Int32(2))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeWeightUnit_lift(_ buf: RustBuffer) throws -> WeightUnit {
-    return try FfiConverterTypeWeightUnit.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeWeightUnit_lower(_ value: WeightUnit) -> RustBuffer {
-    return FfiConverterTypeWeightUnit.lower(value)
-}
-
-
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
@@ -1371,30 +1087,6 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterString.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeRirInput: FfiConverterRustBuffer {
-    typealias SwiftType = RirInput?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeRirInput.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeRirInput.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -1490,20 +1182,15 @@ public func ping(x: UInt32) -> UInt32  {
     )
 })
 }
-public func brzycki(loadKg: Double, totalReps: Double) -> Double?  {
+/**
+ * Brzycki e1RM for a set with optional RIR; None when not computable.
+ */
+public func e1rmValue(weightKg: Double, reps: Double, rir: Double?) -> Double?  {
     return try!  FfiConverterOptionDouble.lift(try! rustCall() {
-    uniffi_frog_core_fn_func_brzycki(
-        FfiConverterDouble.lower(loadKg),
-        FfiConverterDouble.lower(totalReps),$0
-    )
-})
-}
-public func e1rmSet(weightKg: Double?, reps: Double?, effort: RirInput?) -> SetE1rm  {
-    return try!  FfiConverterTypeSetE1rm_lift(try! rustCall() {
-    uniffi_frog_core_fn_func_e1rm_set(
-        FfiConverterOptionDouble.lower(weightKg),
-        FfiConverterOptionDouble.lower(reps),
-        FfiConverterOptionTypeRirInput.lower(effort),$0
+    uniffi_frog_core_fn_func_e1rm_value(
+        FfiConverterDouble.lower(weightKg),
+        FfiConverterDouble.lower(reps),
+        FfiConverterOptionDouble.lower(rir),$0
     )
 })
 }
@@ -1518,35 +1205,6 @@ public func lbToKg(lb: Double) -> Double  {
     return try!  FfiConverterDouble.lift(try! rustCall() {
     uniffi_frog_core_fn_func_lb_to_kg(
         FfiConverterDouble.lower(lb),$0
-    )
-})
-}
-public func rirFromRpe(rpe: Double) -> Double  {
-    return try!  FfiConverterDouble.lift(try! rustCall() {
-    uniffi_frog_core_fn_func_rir_from_rpe(
-        FfiConverterDouble.lower(rpe),$0
-    )
-})
-}
-public func rirMidpoint(e: RirInput?) -> Double?  {
-    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
-    uniffi_frog_core_fn_func_rir_midpoint(
-        FfiConverterOptionTypeRirInput.lower(e),$0
-    )
-})
-}
-public func roundE1rmDisplay(kg: Double) -> Double  {
-    return try!  FfiConverterDouble.lift(try! rustCall() {
-    uniffi_frog_core_fn_func_round_e1rm_display(
-        FfiConverterDouble.lower(kg),$0
-    )
-})
-}
-public func toDisplayWeight(kg: Double, unit: WeightUnit) -> Double  {
-    return try!  FfiConverterDouble.lift(try! rustCall() {
-    uniffi_frog_core_fn_func_to_display_weight(
-        FfiConverterDouble.lower(kg),
-        FfiConverterTypeWeightUnit_lower(unit),$0
     )
 })
 }
@@ -1572,28 +1230,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_frog_core_checksum_func_ping() != 10119) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_func_brzycki() != 21936) {
+    if (uniffi_frog_core_checksum_func_e1rm_value() != 27287) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_func_e1rm_set() != 19149) {
+    if (uniffi_frog_core_checksum_func_kg_to_lb() != 54970) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_func_kg_to_lb() != 51635) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_frog_core_checksum_func_lb_to_kg() != 9799) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_frog_core_checksum_func_rir_from_rpe() != 8554) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_frog_core_checksum_func_rir_midpoint() != 6827) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_frog_core_checksum_func_round_e1rm_display() != 15562) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_frog_core_checksum_func_to_display_weight() != 29932) {
+    if (uniffi_frog_core_checksum_func_lb_to_kg() != 11756) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_frog_core_checksum_method_frogstore_ack() != 40) {

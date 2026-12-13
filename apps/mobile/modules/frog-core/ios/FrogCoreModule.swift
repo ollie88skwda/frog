@@ -48,6 +48,16 @@ public class FrogCoreModule: Module {
               "rustUs": r.rustUs, "nativeUs": Int((CACurrentMediaTime() - t0) * 1_000_000)]
     }
 
+    // M7: the app process writes the widget plan; the extension only reads this JSON.
+    Function("writeWidgetPlan") { (json: String) -> String in
+      guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.olivernguyen.frog") else {
+        throw Exception(name: "FROG_APP_GROUP_MISSING", description: "App Group container unavailable (check signing entitlements)")
+      }
+      let url = dir.appendingPathComponent("widget-plan.json")
+      try json.write(to: url, atomically: true, encoding: .utf8)
+      return url.path
+    }
+
     Function("pendingCount") { () -> Int in
       try self.store?.pending(limit: 10000).count ?? 0
     }
