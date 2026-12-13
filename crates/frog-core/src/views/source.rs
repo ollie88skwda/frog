@@ -1,0 +1,402 @@
+//! Read trait the view models compute from, plus row types and an in-memory implementation.
+//!
+//! Contract (WP4): the integrator implements `ViewSource` over WP1's store (`store/read.rs`).
+//! Every method returns LIVE rows only (`deletedAt == null`), for the signed-in owner, and `version()`
+//! bumps on any write (view caches key on it). Slice accessors are whole tables in any order; the
+//! indexed helpers have linear default impls so a thin source works, and `MemSource` overrides them
+//! with hash indexes. Row shapes mirror `apps/mobile/src/engine/types.ts` (camelCase JSON).
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use std::collections::HashMap;
+
+pub type Json = Value;
+pub type JsonMap = Map<String, Value>;
+
+macro_rules! row {
+    ($(#[$m:meta])* pub struct $n:ident { $($(#[$fm:meta])* pub $f:ident : $t:ty),* $(,)? }) => {
+        $(#[$m])*
+        #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+        #[serde(rename_all = "camelCase", default)]
+        pub struct $n { $($(#[$fm])* pub $f: $t),* }
+    };
+}
+
+row! { pub struct Exercise {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub owner_id: Option<String>, pub created_by: Option<String>, pub name: String, pub tags: Option<Vec<String>>,
+    pub is_custom: bool, pub machine_id: Option<String>, pub joint_actions: Option<Vec<String>>,
+    pub muscle_targets: Option<Vec<Json>>, pub image_url: Option<String>, pub exercise_type: String,
+    pub equipment: Option<String>, pub instructions: Option<Vec<String>>, pub image_urls: Option<Vec<String>>,
+    pub mechanic: Option<String>, pub movement_pattern: Option<String>, pub laterality: Option<String>,
+    pub default_reps_min: Option<f64>, pub default_reps_max: Option<f64>, pub default_rest_sec: Option<f64>,
+    pub notes: Option<String>, pub aliases: Option<Vec<String>>, pub media_path: Option<String>, pub media_type: Option<String>,
+    pub is_compound: Option<bool>,
+} }
+row! { pub struct MachineSetting { pub label: String, pub value: Option<f64>, pub photo_path: Option<String> } }
+row! { pub struct Machine {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub name: String, pub brand: Option<String>, pub catalog_key: Option<String>,
+    pub settings: Option<Vec<MachineSetting>>, pub notes: Option<String>, pub photo_path: Option<String>,
+} }
+row! { pub struct Metric {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub owner_id: Option<String>, pub name: String, #[serde(rename = "type")] pub kind: String, pub scope: String,
+    pub unit: Option<String>, pub exercise_ids: Option<Vec<String>>,
+} }
+row! { pub struct TrackedCondition {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub metric_id: String, pub tracked: bool, pub position: Option<i64>,
+} }
+row! { pub struct ExerciseFavorite { pub id: String, pub updated_at: i64, pub deleted_at: Option<i64>, pub exercise_id: String, pub favorite: bool } }
+row! { pub struct ExercisePref {
+    pub id: String, pub updated_at: i64, pub deleted_at: Option<i64>, pub exercise_id: String,
+    pub weight_unit: Option<String>, pub generator_excluded: bool,
+} }
+row! { pub struct Session {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub title: Option<String>, pub started_at: i64, pub ended_at: Option<i64>,
+    pub condition_values: Option<JsonMap>, pub notes: Option<String>, pub routine_id: Option<String>,
+    pub paused_ms: i64, pub share_slug: Option<String>,
+} }
+row! { pub struct SessionExercise {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub session_id: String, pub exercise_id: String, pub order_index: i64, pub superset_group: Option<i64>,
+    pub rest_sec: Option<f64>, pub note: Option<String>, pub routine_exercise_id: Option<String>,
+    pub planned_reps_min: Option<f64>, pub planned_reps_max: Option<f64>, pub planned_rir_min: Option<f64>,
+    pub planned_rir_max: Option<f64>, pub planned_sets: Option<f64>, pub planned_load_kg: Option<f64>,
+    pub planned_first_set_max: Option<bool>, pub planned_is_deload: Option<bool>,
+    pub prescription_rule_id: Option<String>, pub snapshot_source: Option<String>,
+} }
+row! { pub struct SetLog {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub session_exercise_id: String, pub set_no: i64, pub set_type: String,
+    pub weight_kg: Option<f64>, pub reps: Option<f64>, pub duration_sec: Option<f64>, pub distance_m: Option<f64>,
+    pub rir: Option<f64>, pub rir_min: Option<f64>, pub rir_max: Option<f64>, pub rpe: Option<f64>,
+    pub note: Option<String>, pub rest_sec: Option<f64>, pub metric_values: Option<JsonMap>,
+    pub completed: bool, pub side: Option<String>, pub planned_rir_min: Option<f64>, pub planned_rir_max: Option<f64>,
+} }
+row! { pub struct RoutineFolder { pub id: String, pub updated_at: i64, pub deleted_at: Option<i64>, pub name: String, pub position: i64 } }
+row! { pub struct Routine {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub name: String, pub folder_id: Option<String>, pub position: i64, pub description: Option<String>,
+} }
+row! { pub struct RoutineExercise {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub routine_id: String, pub exercise_id: String, pub order_index: i64, pub superset_group: Option<i64>,
+    pub rest_sec: Option<f64>, pub note: Option<String>, pub rep_class: Option<String>,
+} }
+row! { pub struct RoutineSet {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub routine_exercise_id: String, pub set_no: i64, pub set_type: String,
+    pub target_weight_kg: Option<f64>, pub target_reps: Option<f64>, pub target_reps_max: Option<f64>,
+    pub target_duration_sec: Option<f64>, pub target_distance_m: Option<f64>,
+    pub target_rir_min: Option<f64>, pub target_rir_max: Option<f64>, pub laterality: Option<String>,
+} }
+row! { pub struct Program {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub source: String, pub library_key: Option<String>, pub config: Option<JsonMap>,
+    pub folder_id: Option<String>, pub active: bool,
+} }
+row! { pub struct Measurement {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub measured_on: String, pub photo_path: Option<String>,
+    pub bodyweight_kg: Option<f64>, pub bodyfat_pct: Option<f64>, pub neck_cm: Option<f64>, pub shoulders_cm: Option<f64>,
+    pub chest_cm: Option<f64>, pub waist_cm: Option<f64>, pub abdomen_cm: Option<f64>, pub hips_cm: Option<f64>,
+    pub bicep_l_cm: Option<f64>, pub bicep_r_cm: Option<f64>, pub forearm_l_cm: Option<f64>, pub forearm_r_cm: Option<f64>,
+    pub thigh_l_cm: Option<f64>, pub thigh_r_cm: Option<f64>, pub calf_l_cm: Option<f64>, pub calf_r_cm: Option<f64>,
+} }
+row! { pub struct UserPrefs {
+    pub id: String, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub include_warmups_in_stats: Option<bool>, pub default_rest_sec: Option<f64>, pub previous_values_scope: Option<String>,
+    pub body_diagram: Option<String>, pub plate_config: Option<Json>, pub display_name: Option<String>, pub bio: Option<String>,
+    pub goal: Option<String>, pub training_status: Option<String>, pub exercise_grouping: Option<String>,
+    pub coach_enabled: Option<bool>, pub coach_rules_off: Option<Vec<String>>, pub show_evidence_labels: Option<bool>,
+    pub hard_set_rir_max: Option<f64>, pub weight_unit: Option<String>, pub distance_unit: Option<String>,
+    pub measurement_unit: Option<String>,
+} }
+row! { pub struct CoachEvent {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub suggestion_id: String, pub rule_id: String, pub exercise_id: Option<String>, pub session_id: Option<String>,
+    pub state: String, pub scope: Option<String>, pub payload: Option<JsonMap>,
+} }
+row! { pub struct SessionMedia {
+    pub id: String, pub created_at: i64, pub updated_at: i64, pub deleted_at: Option<i64>,
+    pub session_id: String, pub path: String, pub position: i64, pub media_type: String,
+} }
+
+/// Per-call environment (the engine passes `boot` values plus its clock).
+#[derive(Debug, Clone)]
+pub struct ViewEnv {
+    pub now: i64,
+    pub tz: frog_domain::tz::Tz,
+    /// 0 = Sunday ... 6 = Saturday.
+    pub first_weekday: i64,
+}
+
+pub trait ViewSource {
+    /// Bumps on any write; derived caches key on it.
+    fn version(&self) -> u64;
+
+    fn user_prefs(&self) -> Option<&UserPrefs>;
+    fn sessions(&self) -> &[Session];
+    fn session_exercises(&self) -> &[SessionExercise];
+    fn set_logs(&self) -> &[SetLog];
+    fn exercises(&self) -> &[Exercise];
+    fn machines(&self) -> &[Machine];
+    fn metrics(&self) -> &[Metric];
+    fn tracked_conditions(&self) -> &[TrackedCondition];
+    fn favorites(&self) -> &[ExerciseFavorite];
+    fn exercise_prefs(&self) -> &[ExercisePref];
+    fn routine_folders(&self) -> &[RoutineFolder];
+    fn routines(&self) -> &[Routine];
+    fn routine_exercises(&self) -> &[RoutineExercise];
+    fn routine_sets(&self) -> &[RoutineSet];
+    fn programs(&self) -> &[Program];
+    fn measurements(&self) -> &[Measurement];
+    fn coach_events(&self) -> &[CoachEvent];
+    fn session_media(&self) -> &[SessionMedia];
+
+    // ── indexed helpers (override for speed) ───────────────────────────────
+    fn session(&self, id: &str) -> Option<&Session> {
+        self.sessions().iter().find(|s| s.id == id)
+    }
+    fn exercise(&self, id: &str) -> Option<&Exercise> {
+        self.exercises().iter().find(|e| e.id == id)
+    }
+    fn block(&self, id: &str) -> Option<&SessionExercise> {
+        self.session_exercises().iter().find(|b| b.id == id)
+    }
+    /// Blocks of a session, ordered by `orderIndex`.
+    fn blocks_of_session(&self, session_id: &str) -> Vec<&SessionExercise> {
+        let mut v: Vec<&SessionExercise> = self.session_exercises().iter().filter(|b| b.session_id == session_id).collect();
+        v.sort_by_key(|b| b.order_index);
+        v
+    }
+    /// Every block of an exercise (any order, any session).
+    fn blocks_of_exercise(&self, exercise_id: &str) -> Vec<&SessionExercise> {
+        self.session_exercises().iter().filter(|b| b.exercise_id == exercise_id).collect()
+    }
+    /// Sets of a block, ordered by (`setNo`, side left before right, `createdAt`).
+    fn sets_of_block(&self, block_id: &str) -> Vec<&SetLog> {
+        let mut v: Vec<&SetLog> = self.set_logs().iter().filter(|s| s.session_exercise_id == block_id).collect();
+        v.sort_by(|a, b| a.set_no.cmp(&b.set_no).then_with(|| side_rank(&a.side).cmp(&side_rank(&b.side))).then(a.created_at.cmp(&b.created_at)));
+        v
+    }
+    fn routine_exercises_of(&self, routine_id: &str) -> Vec<&RoutineExercise> {
+        let mut v: Vec<&RoutineExercise> = self.routine_exercises().iter().filter(|r| r.routine_id == routine_id).collect();
+        v.sort_by_key(|r| r.order_index);
+        v
+    }
+    fn routine_sets_of(&self, routine_exercise_id: &str) -> Vec<&RoutineSet> {
+        let mut v: Vec<&RoutineSet> = self.routine_sets().iter().filter(|r| r.routine_exercise_id == routine_exercise_id).collect();
+        v.sort_by_key(|r| r.set_no);
+        v
+    }
+}
+
+pub fn side_rank(s: &Option<String>) -> u8 {
+    match s.as_deref() {
+        Some("left") => 0,
+        Some("right") => 1,
+        _ => 0,
+    }
+}
+
+/// Fixture/in-memory source: owns all rows and builds hash indexes on `reindex()`.
+#[derive(Default)]
+pub struct MemSource {
+    pub version: u64,
+    pub prefs: Option<UserPrefs>,
+    pub sessions: Vec<Session>,
+    pub session_exercises: Vec<SessionExercise>,
+    pub set_logs: Vec<SetLog>,
+    pub exercises: Vec<Exercise>,
+    pub machines: Vec<Machine>,
+    pub metrics: Vec<Metric>,
+    pub tracked_conditions: Vec<TrackedCondition>,
+    pub favorites: Vec<ExerciseFavorite>,
+    pub exercise_prefs: Vec<ExercisePref>,
+    pub routine_folders: Vec<RoutineFolder>,
+    pub routines: Vec<Routine>,
+    pub routine_exercises: Vec<RoutineExercise>,
+    pub routine_sets: Vec<RoutineSet>,
+    pub programs: Vec<Program>,
+    pub measurements: Vec<Measurement>,
+    pub coach_events: Vec<CoachEvent>,
+    pub session_media: Vec<SessionMedia>,
+    // indexes (positions into the vecs)
+    ix_session: HashMap<String, usize>,
+    ix_exercise: HashMap<String, usize>,
+    ix_block: HashMap<String, usize>,
+    ix_blocks_of_session: HashMap<String, Vec<usize>>,
+    ix_blocks_of_exercise: HashMap<String, Vec<usize>>,
+    ix_sets_of_block: HashMap<String, Vec<usize>>,
+    ix_rex_of_routine: HashMap<String, Vec<usize>>,
+    ix_rset_of_rex: HashMap<String, Vec<usize>>,
+}
+
+impl MemSource {
+    /// Load from a JSON object of camelCase tables: `{sessions:[..], sessionExercises:[..], setLogs:[..], ...}`.
+    /// Soft-deleted rows are dropped (the trait contract is live rows only).
+    pub fn from_json(v: &Value) -> Result<MemSource, serde_json::Error> {
+        fn t<T: for<'a> Deserialize<'a>>(v: &Value, k: &str) -> Result<Vec<T>, serde_json::Error> {
+            match v.get(k) {
+                Some(Value::Array(a)) => a.iter().map(|x| serde_json::from_value(x.clone())).collect(),
+                _ => Ok(vec![]),
+            }
+        }
+        let mut m = MemSource {
+            prefs: match v.get("userPrefs") {
+                Some(Value::Array(a)) => a.first().map(|x| serde_json::from_value(x.clone())).transpose()?,
+                Some(o @ Value::Object(_)) => Some(serde_json::from_value(o.clone())?),
+                _ => None,
+            },
+            sessions: t(v, "sessions")?,
+            session_exercises: t(v, "sessionExercises")?,
+            set_logs: t(v, "setLogs")?,
+            exercises: t(v, "exercises")?,
+            machines: t(v, "machines")?,
+            metrics: t(v, "metrics")?,
+            tracked_conditions: t(v, "trackedConditions")?,
+            favorites: t(v, "exerciseFavorites")?,
+            exercise_prefs: t(v, "exercisePrefs")?,
+            routine_folders: t(v, "routineFolders")?,
+            routines: t(v, "routines")?,
+            routine_exercises: t(v, "routineExercises")?,
+            routine_sets: t(v, "routineSets")?,
+            programs: t(v, "programs")?,
+            measurements: t(v, "measurements")?,
+            coach_events: t(v, "coachEvents")?,
+            session_media: t(v, "sessionMedia")?,
+            ..Default::default()
+        };
+        m.sessions.retain(|r| r.deleted_at.is_none());
+        m.session_exercises.retain(|r| r.deleted_at.is_none());
+        m.set_logs.retain(|r| r.deleted_at.is_none());
+        m.exercises.retain(|r| r.deleted_at.is_none());
+        m.routines.retain(|r| r.deleted_at.is_none());
+        m.routine_exercises.retain(|r| r.deleted_at.is_none());
+        m.routine_sets.retain(|r| r.deleted_at.is_none());
+        m.measurements.retain(|r| r.deleted_at.is_none());
+        m.reindex();
+        Ok(m)
+    }
+
+    /// Rebuild indexes; call after mutating the public vecs (and bump `version`).
+    pub fn reindex(&mut self) {
+        self.version += 1;
+        self.ix_session = self.sessions.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
+        self.ix_exercise = self.exercises.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
+        self.ix_block = self.session_exercises.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
+        self.ix_blocks_of_session.clear();
+        self.ix_blocks_of_exercise.clear();
+        for (i, b) in self.session_exercises.iter().enumerate() {
+            self.ix_blocks_of_session.entry(b.session_id.clone()).or_default().push(i);
+            self.ix_blocks_of_exercise.entry(b.exercise_id.clone()).or_default().push(i);
+        }
+        self.ix_sets_of_block.clear();
+        for (i, s) in self.set_logs.iter().enumerate() {
+            self.ix_sets_of_block.entry(s.session_exercise_id.clone()).or_default().push(i);
+        }
+        self.ix_rex_of_routine.clear();
+        for (i, r) in self.routine_exercises.iter().enumerate() {
+            self.ix_rex_of_routine.entry(r.routine_id.clone()).or_default().push(i);
+        }
+        self.ix_rset_of_rex.clear();
+        for (i, r) in self.routine_sets.iter().enumerate() {
+            self.ix_rset_of_rex.entry(r.routine_exercise_id.clone()).or_default().push(i);
+        }
+    }
+}
+
+impl ViewSource for MemSource {
+    fn version(&self) -> u64 {
+        self.version
+    }
+    fn user_prefs(&self) -> Option<&UserPrefs> {
+        self.prefs.as_ref()
+    }
+    fn sessions(&self) -> &[Session] {
+        &self.sessions
+    }
+    fn session_exercises(&self) -> &[SessionExercise] {
+        &self.session_exercises
+    }
+    fn set_logs(&self) -> &[SetLog] {
+        &self.set_logs
+    }
+    fn exercises(&self) -> &[Exercise] {
+        &self.exercises
+    }
+    fn machines(&self) -> &[Machine] {
+        &self.machines
+    }
+    fn metrics(&self) -> &[Metric] {
+        &self.metrics
+    }
+    fn tracked_conditions(&self) -> &[TrackedCondition] {
+        &self.tracked_conditions
+    }
+    fn favorites(&self) -> &[ExerciseFavorite] {
+        &self.favorites
+    }
+    fn exercise_prefs(&self) -> &[ExercisePref] {
+        &self.exercise_prefs
+    }
+    fn routine_folders(&self) -> &[RoutineFolder] {
+        &self.routine_folders
+    }
+    fn routines(&self) -> &[Routine] {
+        &self.routines
+    }
+    fn routine_exercises(&self) -> &[RoutineExercise] {
+        &self.routine_exercises
+    }
+    fn routine_sets(&self) -> &[RoutineSet] {
+        &self.routine_sets
+    }
+    fn programs(&self) -> &[Program] {
+        &self.programs
+    }
+    fn measurements(&self) -> &[Measurement] {
+        &self.measurements
+    }
+    fn coach_events(&self) -> &[CoachEvent] {
+        &self.coach_events
+    }
+    fn session_media(&self) -> &[SessionMedia] {
+        &self.session_media
+    }
+    fn session(&self, id: &str) -> Option<&Session> {
+        self.ix_session.get(id).and_then(|&i| self.sessions.get(i))
+    }
+    fn exercise(&self, id: &str) -> Option<&Exercise> {
+        self.ix_exercise.get(id).and_then(|&i| self.exercises.get(i))
+    }
+    fn block(&self, id: &str) -> Option<&SessionExercise> {
+        self.ix_block.get(id).and_then(|&i| self.session_exercises.get(i))
+    }
+    fn blocks_of_session(&self, session_id: &str) -> Vec<&SessionExercise> {
+        let mut v: Vec<&SessionExercise> = self.ix_blocks_of_session.get(session_id).map(|ix| ix.iter().filter_map(|&i| self.session_exercises.get(i)).collect()).unwrap_or_default();
+        v.sort_by_key(|b| b.order_index);
+        v
+    }
+    fn blocks_of_exercise(&self, exercise_id: &str) -> Vec<&SessionExercise> {
+        self.ix_blocks_of_exercise.get(exercise_id).map(|ix| ix.iter().filter_map(|&i| self.session_exercises.get(i)).collect()).unwrap_or_default()
+    }
+    fn sets_of_block(&self, block_id: &str) -> Vec<&SetLog> {
+        let mut v: Vec<&SetLog> = self.ix_sets_of_block.get(block_id).map(|ix| ix.iter().filter_map(|&i| self.set_logs.get(i)).collect()).unwrap_or_default();
+        v.sort_by(|a, b| a.set_no.cmp(&b.set_no).then_with(|| side_rank(&a.side).cmp(&side_rank(&b.side))).then(a.created_at.cmp(&b.created_at)));
+        v
+    }
+    fn routine_exercises_of(&self, routine_id: &str) -> Vec<&RoutineExercise> {
+        let mut v: Vec<&RoutineExercise> = self.ix_rex_of_routine.get(routine_id).map(|ix| ix.iter().filter_map(|&i| self.routine_exercises.get(i)).collect()).unwrap_or_default();
+        v.sort_by_key(|r| r.order_index);
+        v
+    }
+    fn routine_sets_of(&self, routine_exercise_id: &str) -> Vec<&RoutineSet> {
+        let mut v: Vec<&RoutineSet> = self.ix_rset_of_rex.get(routine_exercise_id).map(|ix| ix.iter().filter_map(|&i| self.routine_sets.get(i)).collect()).unwrap_or_default();
+        v.sort_by_key(|r| r.set_no);
+        v
+    }
+}
