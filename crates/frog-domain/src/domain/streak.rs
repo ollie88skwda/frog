@@ -9,7 +9,7 @@ const DAY: i64 = 86_400_000;
 const WEEK_MS: i64 = 7 * DAY;
 
 /// (year, month 1-12, day 1-31) from days since 1970-01-01 (civil-from-days).
-fn civil(days: i64) -> (i64, i64, i64) {
+pub(crate) fn civil(days: i64) -> (i64, i64, i64) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
