@@ -67,8 +67,10 @@ export function PrivacyScreen() {
       <section>
         <h2>Who handles it</h2>
         <p>
-          Convex stores your training data. Clerk handles sign-in (email,
-          Google, or Sign in with Apple). Each acts as a processor for{" "}
+          Convex stores your training data. Clerk handles sign-in: the iPhone
+          app uses email and password only (with an emailed code to verify
+          your email or a new device), and the website may also offer Google or
+          Apple. Each acts as a processor for{" "}
           {APP_NAME} and sees data only to provide that service.
         </p>
       </section>
@@ -113,8 +115,11 @@ export function SupportScreen() {
       <section>
         <h2>Sign-in trouble</h2>
         <p>
-          Use the same method you signed up with (email code, Google, or Apple).
-          Email sign-in sends a 6-digit code, check spam if it does not arrive.
+          Use the same method you signed up with. The iPhone app signs in with
+          email and password; the website may also offer Google or Apple. A
+          6-digit code is emailed to verify your email or a new device, check
+          spam if it does not arrive. Forgot your password? Use the "Forgot
+          password?" link on the sign-in form.
         </p>
       </section>
       <section>
