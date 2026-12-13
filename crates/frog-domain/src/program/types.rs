@@ -329,8 +329,9 @@ pub type ProgramPatch = Vec<SlotOverride>;
 pub struct SavedBlock {
     pub started_at: Option<f64>,
     pub every_weeks: f64,
+    /// TS keeps any object here verbatim (parse does not validate it), so it stays raw JSON.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fixed: Option<FixedBlock>,
+    pub fixed: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

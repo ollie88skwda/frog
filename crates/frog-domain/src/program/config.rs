@@ -1,7 +1,6 @@
 //! Port of program/config.ts. Runtime guard for `programs.config`.
-//! Divergences (documented): `answers` / `block.fixed` are validated as in TS but then deserialized
-//! into typed structs, so unknown extra keys inside them are dropped and a malformed `block.fixed`
-//! object (kept verbatim by TS) is dropped instead.
+//! Divergence (documented): `answers` is validated as in TS then rebuilt as a typed struct, so unknown
+//! extra keys inside it are dropped (TS returns the object verbatim); `block.fixed` is kept verbatim.
 use super::rules::PROGRAM_RULES as R;
 use super::types::*;
 use crate::jsmath;
@@ -136,8 +135,8 @@ pub fn parse_saved_program_config(v: &Value) -> Option<SavedProgramConfig> {
         }
         _ => 6.0,
     };
-    let fixed: Option<FixedBlock> = match b.get("fixed") {
-        Some(f) if is_obj(f) => serde_json::from_value(f.clone()).ok(),
+    let fixed: Option<Value> = match b.get("fixed") {
+        Some(f) if is_obj(f) => Some(f.clone()),
         _ => None,
     };
     let overrides = match v.get("overrides") {
@@ -170,7 +169,7 @@ pub fn build_saved_config(template: &ProgramTemplate, answers: &BuilderAnswers, 
             started_at: opts.started_at,
             every_weeks: opts.every_weeks.unwrap_or(template.block.deload().every_weeks),
             fixed: match &template.block {
-                BlockPlan::Fixed { fixed, .. } => Some(fixed.clone()),
+                BlockPlan::Fixed { fixed, .. } => serde_json::to_value(fixed).ok(),
                 _ => None,
             },
         },
