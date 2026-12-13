@@ -1,1 +1,13 @@
-// owned by the coach worker: add `pub mod x;` only once x.rs compiles
+pub mod bodyweight;
+pub mod constants;
+pub mod ctx;
+pub mod dormant;
+pub mod e1rm;
+pub mod evaluate;
+pub mod grid;
+pub mod history;
+pub mod nudges;
+pub mod resolve;
+pub mod time;
+pub mod types;
+pub mod rules;

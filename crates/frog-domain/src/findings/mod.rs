@@ -1,1 +1,6 @@
-// owned by the findings worker: add `pub mod x;` only once x.rs compiles
+pub mod conditions;
+pub mod recommendations;
+pub mod series;
+pub mod stats;
+pub mod teaser;
+pub mod types;

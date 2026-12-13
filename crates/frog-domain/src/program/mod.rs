@@ -1,1 +1,11 @@
-// owned by the program worker: add `pub mod x;` only once x.rs compiles
+pub mod config;
+pub mod deload;
+pub mod recommend;
+pub mod resolve;
+pub mod rules;
+pub mod schedule;
+pub mod types;
+pub mod validate;
+pub mod view;
+pub mod volume;
+pub mod templates;
