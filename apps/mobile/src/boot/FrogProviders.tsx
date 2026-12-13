@@ -16,10 +16,15 @@ export function FrogProviders({ children }: { children: ReactNode }) {
   return (
     <EngineProvider>
       <AuthStateProvider>
-        <ClerkProvider publishableKey={pk} tokenCache={tokenCache}>
-          <ClerkSync />
-          {children}
-        </ClerkProvider>
+        {pk ? (
+          <ClerkProvider publishableKey={pk} tokenCache={tokenCache}>
+            <ClerkSync />
+            {children}
+          </ClerkProvider>
+        ) : (
+          // No key (kit/dev/e2e fake builds): ClerkProvider throws on an empty key, so render without auth.
+          <>{children}</>
+        )}
       </AuthStateProvider>
     </EngineProvider>
   );
