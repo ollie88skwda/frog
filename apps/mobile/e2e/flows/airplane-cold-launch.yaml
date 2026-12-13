@@ -1,0 +1,12 @@
+# check: C-P2  behavior: killed + airplane mode + Clerk unreachable -> Today and Resume render from local data and logging works
+# requires: boot-ready,screen-today,today-resume,session-log,session-logged-1,sync-pill
+appId: com.olivernguyen.frog
+---
+- launchApp: {arguments: {FROG_E2E: '1', FROG_FIXTURE: 'active-session'}, clearState: true}
+- stopApp
+- launchApp: {arguments: {FROG_OFFLINE: '1'}, clearState: false}
+- assertVisible: {id: boot-ready}
+- assertVisible: {id: today-resume}
+- tapOn: {id: today-resume}
+- tapOn: {id: session-log}
+- assertVisible: {id: session-logged-1}

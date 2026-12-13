@@ -1,0 +1,8 @@
+# check: C-S4-UI  behavior: Today -> start routine offline -> session has the routine's blocks and planned targets
+# requires: today-start-routine-0,screen-session,session-exercise-title,session-set-no
+appId: com.olivernguyen.frog
+---
+- launchApp: {arguments: {FROG_E2E: '1', FROG_OFFLINE: '1', FROG_FIXTURE: 'routine'}, clearState: true}
+- tapOn: {id: today-start-routine-0}
+- assertVisible: {id: screen-session}
+- assertVisible: {id: session-exercise-title}

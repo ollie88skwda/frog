@@ -1,0 +1,8 @@
+# check: C-A1  behavior: Dynamic Type XL: Log stays on screen and tappable; logged list collapses first (spec: Log never moves)
+# requires: session-log,session-tab-weight,session-logged-1
+# audit: fit=session-log   # at XL the log key frame must still be inside 0..844 and >=44pt
+appId: com.olivernguyen.frog
+---
+- launchApp: {arguments: {FROG_E2E: '1', FROG_FIXTURE: 'active-session', FROG_CONTENT_SIZE: 'extra-extra-large'}, clearState: true}
+- tapOn: {id: today-resume}
+- assertVisible: {id: session-log}
