@@ -5,6 +5,7 @@ import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { removeOwnedFile } from "./files";
 import { fail, out, owned, requireUser, type UidTable } from "./lib";
+import { touch } from "./syncLog";
 import { insertRow, softDelete, updateRows } from "./rows";
 
 type Row = Record<string, unknown>;
@@ -232,6 +233,7 @@ export const applySleep = mutation({
         conditionValues: { ...cv, [metricId]: hours },
         updatedAt: now,
       });
+      await touch(ctx, me, "sessions", s.id);
       filled++;
     }
     return filled;

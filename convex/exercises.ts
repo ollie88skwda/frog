@@ -7,6 +7,7 @@ import { mutation, query } from "./_generated/server";
 import { removeOwnedFile } from "./files";
 import { byUid, fail, out, owned, readable, requireUser } from "./lib";
 import { updateRows } from "./rows";
+import { touch } from "./syncLog";
 import { withDefaults } from "./tables";
 
 const PUBLISH_RATE_PER_HOUR = 1000;
@@ -111,6 +112,7 @@ export const publish = mutation({
     row.mediaPath = null;
     row.mediaType = null;
     await ctx.db.insert("exercises", row as never);
+    await touch(ctx, null, "exercises", id);
     return id;
   },
 });
@@ -136,6 +138,7 @@ export const deleteMachine = mutation({
       .collect();
     for (const e of linked) {
       await ctx.db.patch(e._id, { machineId: null, updatedAt: now });
+      await touch(ctx, me, "exercises", e.id);
     }
   },
 });
