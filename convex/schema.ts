@@ -466,4 +466,16 @@ export default defineSchema({
     .index("by_storage", ["storageId"])
     .index("by_owner", ["ownerId"])
     .index("by_import_key", ["importKey"]),
+
+  // Offline sync (frog-rebuild/sync-contract.md). One log row per (owner,
+  // table, row id) holding the wall-clock ms of its last write. No shared
+  // counter: a hot counter row made parallel writes fail with OCC conflicts.
+  sync_log: defineTable({
+    ownerId: v.string(), // Clerk sub, or "__global__" for ownerId-null rows
+    ts: v.number(),
+    table: v.string(),
+    rowId: v.string(),
+  })
+    .index("by_owner_ts", ["ownerId", "ts"])
+    .index("by_row", ["ownerId", "table", "rowId"]),
 });
