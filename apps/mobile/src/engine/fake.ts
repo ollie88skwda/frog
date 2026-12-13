@@ -1,0 +1,548 @@
+/**
+ * Fixture-backed fake engine with the same `Engine` interface as the Rust bridge (WP5 swaps it in).
+ * In-memory, deterministic, mutable (logging a set really changes the next reads and fires onChange).
+ * Realistic data: 1 user, 3 routines, 14 sessions over ~7 weeks (push/pull/legs), measurements, one
+ * open session. Not a spec for numeric parity; domain math lives in frog-domain.
+ */
+import type {
+  ArgsOf, BootArgs, BootInfo, ChangeEvent, ConditionDef, Engine, EngineError, EngineErrorCode, Exercise,
+  ExerciseLite, GhostSet, HistoryRow, Id, LoggedSet, Machine, Measurement, Metric, MethodName, Ms, Prefill,
+  PrHit, ResultOf, Routine, RoutineExercise, RoutineSet, Session, SessionBlockView, SessionExercise, SetLog,
+  SyncStatus, TodayView, UserPrefs, Units, SessionView, HistoryDetailView, ProgressView, SeriesPoint,
+  PostSaveSummary, SetType, CalendarMonth, ExerciseDetailView, RoutineDetail, Json,
+} from "./types";
+import { ASYNC_METHODS } from "./types";
+
+const DAY = 86_400_000;
+const NOW_FIXED = Date.UTC(2026, 11, 13, 10, 0, 0); // 2026-12-13 10:00Z
+const USER = "user_fake_demo";
+let idn = 0;
+const nid = (p = "id") => `${p}-0000-4000-8000-${String(++idn).padStart(12, "0")}`;
+const e1rm = (w: number, r: number) => w * (1 + r / 30);
+
+function fail(code: EngineErrorCode, op: string, message: string, kind: EngineError["kind"] = "invalid"): never {
+  const e: EngineError = { code, op, message, kind, retrySafe: kind !== "unknown", next: "Check the arguments against types.ts." };
+  throw e;
+}
+
+type Db = {
+  exercises: Exercise[]; machines: Machine[]; metrics: Metric[]; sessions: Session[]; blocks: SessionExercise[];
+  sets: SetLog[]; routines: Routine[]; rExercises: RoutineExercise[]; rSets: RoutineSet[]; measurements: Measurement[];
+  prefs: UserPrefs; favorites: Set<Id>; units: Map<Id, "kg" | "lb" | null>;
+  tracked: Map<Id, boolean>;
+};
+
+const base = (t: Ms) => ({ createdAt: t, updatedAt: t, deletedAt: null as Ms | null });
+
+function ex(name: string, muscles: [string, "primary" | "secondary"][], type = "weight_reps", equipment = "barbell", mechanic = "compound", laterality = "bilateral"): Exercise {
+  const id = nid("ex");
+  return {
+    id, ...base(0), ownerId: null, createdBy: null, name, tags: null, isCustom: false, machineId: null, jointActions: null,
+    muscleTargets: muscles.map(([muscle, role]) => ({ muscle, role })), imageUrl: null, exerciseType: type, equipment,
+    instructions: ["Set up.", "Brace.", "Lift under control."], imageUrls: null, mechanic, movementPattern: null,
+    laterality, defaultRepsMin: 5, defaultRepsMax: 8, defaultRestSec: null, notes: null, aliases: null, mediaPath: null, mediaType: null,
+  };
+}
+
+function seed(): Db {
+  const bench = ex("Barbell Bench Press", [["chest", "primary"], ["triceps", "secondary"], ["front_delts", "secondary"]]);
+  const ohp = ex("Overhead Press", [["front_delts", "primary"], ["triceps", "secondary"]]);
+  const row = ex("Barbell Row", [["lats", "primary"], ["biceps", "secondary"], ["rear_delts", "secondary"]]);
+  const pull = ex("Pull-up", [["lats", "primary"], ["biceps", "secondary"]], "bodyweight_reps", "bodyweight");
+  const squat = ex("Back Squat", [["quads", "primary"], ["glutes", "secondary"]]);
+  const rdl = ex("Romanian Deadlift", [["hamstrings", "primary"], ["glutes", "secondary"]]);
+  const curl = ex("Dumbbell Curl", [["biceps", "primary"]], "weight_reps", "dumbbell", "isolation", "unilateral");
+  const exercises = [bench, ohp, row, pull, squat, rdl, curl];
+  const pushR: Routine = { id: nid("rt"), ...base(0), name: "Push", folderId: null, position: 0, description: null };
+  const pullR: Routine = { id: nid("rt"), ...base(0), name: "Pull", folderId: null, position: 1, description: null };
+  const legsR: Routine = { id: nid("rt"), ...base(0), name: "Legs", folderId: null, position: 2, description: null };
+  const rEx: RoutineExercise[] = [];
+  const rSets: RoutineSet[] = [];
+  const plan = (r: Routine, items: [Exercise, number, number, number][]) =>
+    items.forEach(([e, n, wKg, reps], i) => {
+      const re: RoutineExercise = { id: nid("re"), ...base(0), routineId: r.id, exerciseId: e.id, orderIndex: i, supersetGroup: null, restSec: null, note: null, repClass: null };
+      rEx.push(re);
+      for (let s = 1; s <= n; s++)
+        rSets.push({ id: nid("rs"), ...base(0), routineExerciseId: re.id, setNo: s, setType: "normal", targetWeightKg: wKg, targetReps: reps, targetRepsMax: reps + 2, targetDurationSec: null, targetDistanceM: null, targetRirMin: 1, targetRirMax: 2, laterality: null });
+    });
+  plan(pushR, [[bench, 4, 80, 6], [ohp, 3, 45, 8]]);
+  plan(pullR, [[row, 4, 70, 8], [pull, 3, 0, 8], [curl, 3, 14, 10]]);
+  plan(legsR, [[squat, 4, 100, 5], [rdl, 3, 90, 8]]);
+  const metrics: Metric[] = [
+    { id: nid("mt"), ...base(0), ownerId: null, name: "Sleep", type: "number", scope: "session", unit: "h", exerciseIds: null },
+    { id: nid("mt"), ...base(0), ownerId: null, name: "Stress", type: "scale", scope: "session", unit: null, exerciseIds: null },
+  ];
+  const db: Db = {
+    exercises, machines: [], metrics, sessions: [], blocks: [], sets: [], routines: [pushR, pullR, legsR], rExercises: rEx, rSets,
+    measurements: [], favorites: new Set([bench.id]), units: new Map(), tracked: new Map(metrics.map((m) => [m.id, true])),
+    prefs: {
+      id: nid("up"), ...base(0), includeWarmupsInStats: false, defaultRestSec: null, previousValuesScope: "any", bodyDiagram: "neutral",
+      plateConfig: null, displayName: "Demo", bio: null, goal: "build", trainingStatus: "intermediate", exerciseGrouping: "region",
+      coachEnabled: true, coachRulesOff: null, showEvidenceLabels: true, hardSetRirMax: 3, weightUnit: "kg", distanceUnit: "km", measurementUnit: "cm",
+    },
+  };
+  // history: 14 sessions, newest ~1 day ago, rotating push/pull/legs, slow progression
+  const cycle = [pushR, pullR, legsR];
+  for (let i = 0; i < 14; i++) {
+    const r = cycle[i % 3]!;
+    const start = NOW_FIXED - (14 - i) * 3 * DAY * 0.5 - DAY * 1.2;
+    const s: Session = {
+      id: nid("se"), ...base(start), title: r.name, startedAt: start, endedAt: start + 62 * 60_000, conditionValues: { [metrics[0]!.id]: 7 + (i % 3) * 0.5 },
+      notes: null, routineId: r.id, pausedMs: 0, shareSlug: null,
+    };
+    db.sessions.push(s);
+    for (const re of rEx.filter((x) => x.routineId === r.id)) {
+      const b: SessionExercise = {
+        id: nid("sx"), ...base(start), sessionId: s.id, exerciseId: re.exerciseId, orderIndex: re.orderIndex, supersetGroup: null, restSec: null, note: null,
+        routineExerciseId: re.id, plannedRepsMin: 6, plannedRepsMax: 8, plannedRirMin: 1, plannedRirMax: 2, plannedSets: rSets.filter((x) => x.routineExerciseId === re.id).length,
+        plannedLoadKg: null, plannedFirstSetMax: false, plannedIsDeload: false, prescriptionRuleId: "C2c-progress", snapshotSource: "start",
+      };
+      db.blocks.push(b);
+      const tmpl = rSets.filter((x) => x.routineExerciseId === re.id);
+      tmpl.forEach((t, k) => {
+        const w = (t.targetWeightKg ?? 0) + Math.floor(i / 3) * 2.5;
+        db.sets.push(mkSet(b.id, k + 1, w, (t.targetReps ?? 8) - (k > 1 ? 1 : 0), start + (k + 1) * 150_000));
+      });
+    }
+  }
+  // measurements weekly
+  for (let w = 0; w < 8; w++) {
+    const d = new Date(NOW_FIXED - (7 - w) * 7 * DAY);
+    const day = d.toISOString().slice(0, 10);
+    db.measurements.push({ id: nid("ms"), ...base(d.getTime()), measuredOn: day, photoPath: null, bodyweightKg: 82.4 - w * 0.15, bodyfatPct: null, neckCm: null, shouldersCm: null, chestCm: null, waistCm: 84 - w * 0.1, abdomenCm: null, hipsCm: null, bicepLCm: null, bicepRCm: null, forearmLCm: null, forearmRCm: null, thighLCm: null, thighRCm: null, calfLCm: null, calfRCm: null });
+  }
+  // open session: Push, 1 set logged on first block
+  const t0 = NOW_FIXED - 14 * 60_000;
+  const open: Session = { id: nid("se"), ...base(t0), title: "Push", startedAt: t0, endedAt: null, conditionValues: null, notes: null, routineId: pushR.id, pausedMs: 0, shareSlug: null };
+  db.sessions.push(open);
+  for (const re of rEx.filter((x) => x.routineId === pushR.id)) {
+    const b: SessionExercise = {
+      id: nid("sx"), ...base(t0), sessionId: open.id, exerciseId: re.exerciseId, orderIndex: re.orderIndex, supersetGroup: null, restSec: null, note: null, routineExerciseId: re.id,
+      plannedRepsMin: 6, plannedRepsMax: 8, plannedRirMin: 1, plannedRirMax: 2, plannedSets: rSets.filter((x) => x.routineExerciseId === re.id).length,
+      plannedLoadKg: 85, plannedFirstSetMax: false, plannedIsDeload: false, prescriptionRuleId: "C2c-progress", snapshotSource: "start",
+    };
+    db.blocks.push(b);
+    if (re.orderIndex === 0) db.sets.push(mkSet(b.id, 1, 85, 6, t0 + 120_000));
+  }
+  return db;
+}
+
+function mkSet(blockId: Id, setNo: number, w: number, reps: number, t: Ms, extra: Partial<SetLog> = {}): SetLog {
+  return {
+    id: nid("st"), ...base(t), sessionExerciseId: blockId, setNo, setType: "normal", weightKg: w, reps, durationSec: null, distanceM: null,
+    rir: 2, rirMin: 2, rirMax: 2, rpe: null, note: null, restSec: setNo > 1 ? 150 : null, metricValues: null, completed: true, side: null,
+    plannedRirMin: 1, plannedRirMax: 2, ...extra,
+  };
+}
+
+export type FakeOptions = { /** start signed-in with local data (default true). false = first-launch state. */ signedIn?: boolean; now?: () => Ms };
+
+export function createFakeEngine(opts: FakeOptions = {}): Engine {
+  const clock = opts.now ?? (() => NOW_FIXED);
+  let db: Db = seed();
+  let userId: string | null = opts.signedIn === false ? null : USER;
+  let seq = 0;
+  let booted = false;
+  let pending = 0;
+  const subs = new Set<(e: ChangeEvent) => void>();
+  const syncSubs = new Set<(s: SyncStatus) => void>();
+  const emit = (tables: string[], source: ChangeEvent["source"] = "local") => {
+    const e = { seq: ++seq, tables, source };
+    subs.forEach((f) => f(e));
+  };
+  const write = (tables: string[], n = 1) => { pending += n; emit(tables); };
+  const status = (state: SyncStatus["state"] = "idle"): SyncStatus => ({
+    state: userId ? state : "signed_out", pendingOps: pending, deadOps: 0, lastPushAt: clock() - 60_000, lastPullAt: clock() - 60_000,
+    snapshot: { done: true, progress: 1, label: "" }, lastError: null,
+  });
+
+  const units = (): Units => ({ weight: db.prefs.weightUnit ?? "kg", distance: db.prefs.distanceUnit ?? "km", measurement: db.prefs.measurementUnit ?? "cm" });
+  const exOf = (id: Id) => db.exercises.find((e) => e.id === id)!;
+  const lite = (e: Exercise): ExerciseLite => ({
+    id: e.id, name: e.name, exerciseType: e.exerciseType, laterality: e.laterality === "unilateral" ? "unilateral" : "bilateral",
+    muscleTargets: e.muscleTargets ?? [], machineId: e.machineId, isCustom: e.isCustom, favorite: db.favorites.has(e.id), weightUnit: db.units.get(e.id) ?? null, mediaPath: e.mediaPath,
+  });
+  const logged = (s: SetLog): LoggedSet => ({
+    id: s.id, setNo: s.setNo, setType: s.setType, weightKg: s.weightKg, reps: s.reps, durationSec: s.durationSec, distanceM: s.distanceM, rir: s.rir, rirMin: s.rirMin,
+    rirMax: s.rirMax, rpe: s.rpe, note: s.note, restSec: s.restSec, side: s.side, plannedRirMin: s.plannedRirMin, plannedRirMax: s.plannedRirMax, metricValues: s.metricValues, createdAt: s.createdAt,
+  });
+  const live = <T extends { deletedAt: Ms | null }>(a: T[]) => a.filter((x) => x.deletedAt == null);
+  const setsOf = (blockId: Id) => live(db.sets).filter((s) => s.sessionExerciseId === blockId).sort((a, b) => a.setNo - b.setNo);
+
+  const ghost = (exerciseId: Id, excludeBlock?: Id): GhostSet[] => {
+    const prior = live(db.blocks)
+      .filter((b) => b.exerciseId === exerciseId && b.id !== excludeBlock)
+      .map((b) => ({ b, s: db.sessions.find((x) => x.id === b.sessionId)! }))
+      .filter((x) => x.s.endedAt != null)
+      .sort((a, b) => b.s.startedAt - a.s.startedAt)[0];
+    return prior ? setsOf(prior.b.id).map((s) => ({ weightKg: s.weightKg, reps: s.reps, rir: s.rir })) : [];
+  };
+
+  const prefillFor = (b: SessionExercise, sets: SetLog[], g: GhostSet[]): Prefill => {
+    const last = sets[sets.length - 1];
+    const n = sets.length;
+    const g0 = g[Math.min(n, g.length - 1)];
+    const of = b.plannedSets;
+    return {
+      setNo: n + 1, setType: "normal", side: null,
+      weightKg: last?.weightKg ?? b.plannedLoadKg ?? g0?.weightKg ?? null, reps: last?.reps ?? b.plannedRepsMin ?? g0?.reps ?? null,
+      rir: null, durationSec: null, distanceM: null, source: last ? "last-set" : b.plannedLoadKg != null ? "plan" : g0 ? "ghost" : "none", done: n, of,
+    };
+  };
+
+  const blockView = (b: SessionExercise): SessionBlockView => {
+    const e = exOf(b.exerciseId);
+    const sets = setsOf(b.id);
+    const g = ghost(b.exerciseId, b.id);
+    const re = b.routineExerciseId ? db.rExercises.find((x) => x.id === b.routineExerciseId) : null;
+    const tmpl = re ? db.rSets.filter((s) => s.routineExerciseId === re.id) : [];
+    const best = live(db.sets).filter((s) => db.blocks.find((x) => x.id === s.sessionExerciseId)?.exerciseId === e.id && s.sessionExerciseId !== b.id && s.weightKg != null && s.reps != null);
+    const bestE = best.reduce((m, s) => Math.max(m, e1rm(s.weightKg!, s.reps!)), 0);
+    return {
+      id: b.id, orderIndex: b.orderIndex, supersetGroup: b.supersetGroup, restSec: b.restSec, note: b.note, routineExerciseId: b.routineExerciseId,
+      exercise: lite(e), machine: null,
+      snapshot: {
+        plannedRepsMin: b.plannedRepsMin ?? null, plannedRepsMax: b.plannedRepsMax ?? null, plannedRirMin: b.plannedRirMin ?? null, plannedRirMax: b.plannedRirMax ?? null,
+        plannedSets: b.plannedSets ?? null, plannedLoadKg: b.plannedLoadKg ?? null, plannedFirstSetMax: b.plannedFirstSetMax ?? null, plannedIsDeload: b.plannedIsDeload ?? null,
+        prescriptionRuleId: b.prescriptionRuleId ?? null, snapshotSource: (b.snapshotSource as "start" | "backfill" | null) ?? null,
+      },
+      planned: tmpl.map((t) => ({ setNo: t.setNo, setType: t.setType, weightKg: b.plannedLoadKg ?? t.targetWeightKg, repsMin: t.targetReps, repsMax: t.targetRepsMax, rirMin: t.targetRirMin, rirMax: t.targetRirMax, durationSec: null, distanceM: null, laterality: t.laterality })),
+      sets: sets.map(logged), ghost: g, lastNote: null, prefill: prefillFor(b, sets, g),
+      pr: { bestE1rmKg: bestE || null, bestWeightKg: best.reduce((m, s) => Math.max(m, s.weightKg!), 0) || null, bestRepsAtWeight: [] },
+      prescription: b.plannedLoadKg != null ? `${b.plannedSets}×${b.plannedRepsMin}-${b.plannedRepsMax} @ ${b.plannedLoadKg} kg` : null, nudge: null,
+    };
+  };
+
+  const conditions = (): ConditionDef[] =>
+    db.metrics.filter((m) => m.scope === "session").map((m) => ({ metricId: m.id, name: m.name, type: m.type, unit: m.unit, tracked: db.tracked.get(m.id) ?? true }));
+
+  const sessionView = (id: Id): SessionView | null => {
+    const s = db.sessions.find((x) => x.id === id && x.deletedAt == null);
+    if (!s) return null;
+    const blocks = live(db.blocks).filter((b) => b.sessionId === id).sort((a, b) => a.orderIndex - b.orderIndex).map(blockView);
+    const resume = Math.max(0, blocks.findIndex((b) => b.prefill.of == null || b.prefill.done < (b.prefill.of ?? 0)));
+    const r = s.routineId ? db.routines.find((x) => x.id === s.routineId) : null;
+    return {
+      session: s, routine: r ? { id: r.id, name: r.name } : null, blocks, units: units(), plateConfig: db.prefs.plateConfig, conditions: conditions(),
+      setMetrics: [], media: [], resumeBlockIndex: resume, workMs: Math.max(0, (s.endedAt ?? clock()) - s.startedAt - s.pausedMs), liveRecords: true,
+    };
+  };
+
+  const summary = (id: Id): PostSaveSummary | null => {
+    const s = db.sessions.find((x) => x.id === id);
+    if (!s) return null;
+    const sets = live(db.sets).filter((x) => live(db.blocks).some((b) => b.id === x.sessionExerciseId && b.sessionId === id));
+    return { sessionId: id, durationMs: (s.endedAt ?? clock()) - s.startedAt - s.pausedMs, setCount: sets.length, volumeKg: sets.reduce((a, x) => a + (x.weightKg ?? 0) * (x.reps ?? 0), 0), prs: [], vsPlan: null, routineUpdated: false };
+  };
+
+  const historyRow = (s: Session): HistoryRow => {
+    const bl = live(db.blocks).filter((b) => b.sessionId === s.id);
+    const sets = bl.flatMap((b) => setsOf(b.id));
+    return {
+      id: s.id, title: s.title, startedAt: s.startedAt, endedAt: s.endedAt, durationMs: (s.endedAt ?? clock()) - s.startedAt - s.pausedMs,
+      exerciseNames: bl.map((b) => exOf(b.exerciseId).name), setCount: sets.length, volumeKg: sets.reduce((a, x) => a + (x.weightKg ?? 0) * (x.reps ?? 0), 0), prCount: 0, mediaCount: 0,
+    };
+  };
+  const finished = () => live(db.sessions).filter((s) => s.endedAt != null).sort((a, b) => b.startedAt - a.startedAt);
+
+  const bwSeries = (): SeriesPoint[] => db.measurements.filter((m) => m.bodyweightKg != null).map((m) => ({ t: Date.parse(m.measuredOn), v: m.bodyweightKg! }));
+
+  const weekMuscles = () => {
+    const since = clock() - 7 * DAY;
+    const acc = new Map<string, number>();
+    for (const s of live(db.sessions).filter((x) => x.startedAt >= since)) {
+      for (const b of live(db.blocks).filter((x) => x.sessionId === s.id)) {
+        const n = setsOf(b.id).filter((x) => x.setType !== "warmup").length;
+        for (const m of exOf(b.exerciseId).muscleTargets ?? []) acc.set(m.muscle, (acc.get(m.muscle) ?? 0) + n * (m.role === "primary" ? 1 : 0.5));
+      }
+    }
+    return [...acc].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([muscle, sets]) => ({ muscle, label: muscle.replace(/_/g, " "), sets }));
+  };
+
+  const today = (): TodayView => {
+    const act = live(db.sessions).find((s) => s.endedAt == null) ?? null;
+    const last = finished()[0] ?? null;
+    const lastRoutine = last?.routineId ?? null;
+    const idx = db.routines.findIndex((r) => r.id === lastRoutine);
+    const next = db.routines[(idx + 1) % db.routines.length]!;
+    const rows = db.rExercises.filter((r) => r.routineId === next.id).map((re) => {
+      const sets = db.rSets.filter((s) => s.routineExerciseId === re.id);
+      return { exerciseId: re.exerciseId, exerciseName: exOf(re.exerciseId).name, sets: sets.length, reps: `${sets[0]?.targetReps}-${sets[0]?.targetRepsMax}`, rir: "1-2", loadKg: sets[0]?.targetWeightKg ?? null, ruleId: "C2c-progress", isDeload: false };
+    });
+    return {
+      date: new Date(clock()).toISOString().slice(0, 10), now: clock(), units: units(),
+      activeSession: act ? { id: act.id, title: act.title, startedAt: act.startedAt, routineId: act.routineId, setCount: live(db.blocks).filter((b) => b.sessionId === act.id).reduce((n, b) => n + setsOf(b.id).length, 0), blockCount: live(db.blocks).filter((b) => b.sessionId === act.id).length } : null,
+      suggestion: { routineId: next.id, routineName: next.name, reason: "Next in your rotation", rows, estMinutes: 55, restartGapDays: null },
+      routines: db.routines.map((r) => ({ id: r.id, name: r.name, folderId: r.folderId, lastPerformedAt: finished().find((s) => s.routineId === r.id)?.startedAt ?? null, exerciseCount: db.rExercises.filter((x) => x.routineId === r.id).length })),
+      readiness: conditions(), coachCards: [{ id: "c1", ruleId: "C2c-progress", title: "Add 2.5 kg to Bench", body: "You hit the top of the range for 2 sessions.", exerciseId: db.exercises[0]!.id, evidence: "Progressive overload" }],
+      weekMuscles: weekMuscles(), lastSession: last ? { id: last.id, title: last.title, startedAt: last.startedAt } : null, streakWeeks: 7, sessionCount: finished().length,
+    };
+  };
+
+  const progress = (segment: "overview" | "strength" | "lab", range: "4w" | "12w" | "6m" | "1y" | "all"): ProgressView => {
+    if (segment === "overview") {
+      const weekly: SeriesPoint[] = [];
+      for (let w = 7; w >= 0; w--) {
+        const a = clock() - (w + 1) * 7 * DAY, z = clock() - w * 7 * DAY;
+        const vol = finished().filter((s) => s.startedAt >= a && s.startedAt < z).reduce((n, s) => n + historyRow(s).volumeKg, 0);
+        weekly.push({ t: z, v: vol });
+      }
+      return {
+        segment, range,
+        tiles: [
+          { id: "sessions", label: "Sessions", value: String(finished().length), delta: 2, deltaLabel: "vs prior 4w", series: weekly.map((p, i) => ({ t: p.t, v: 2 + (i % 2) })) },
+          { id: "volume", label: "Volume", value: `${Math.round(weekly[weekly.length - 1]!.v / 1000)} t`, delta: 5, deltaLabel: "vs last week", series: weekly },
+        ],
+        muscleSets: weekMuscles().map((m) => ({ ...m, target: [10, 20] as [number, number], band: (m.sets < 10 ? "low" : m.sets > 20 ? "high" : "ok") as "low" | "ok" | "high" })),
+        weeklyVolume: weekly, bodyweight: bwSeries(),
+      };
+    }
+    if (segment === "strength") {
+      return {
+        segment, range,
+        lifts: db.exercises.slice(0, 5).map((e) => {
+          const pts = live(db.blocks).filter((b) => b.exerciseId === e.id).map((b) => ({ s: db.sessions.find((x) => x.id === b.sessionId)!, sets: setsOf(b.id) })).filter((x) => x.s.endedAt != null && x.sets.length)
+            .sort((a, b) => a.s.startedAt - b.s.startedAt).map((x) => ({ t: x.s.startedAt, v: Math.max(...x.sets.map((s) => e1rm(s.weightKg ?? 0, s.reps ?? 0))) }));
+          return { exerciseId: e.id, name: e.name, bestE1rmKg: pts.length ? Math.max(...pts.map((p) => p.v)) : null, deltaKg: pts.length > 1 ? pts[pts.length - 1]!.v - pts[0]!.v : null, stalled: false, series: pts };
+        }),
+      };
+    }
+    return { segment, range, findings: [{ id: "f1", kind: "condition", title: "You lift more after 8h+ sleep", body: "Top sets are 3% heavier after 8 hours of sleep.", confidence: "medium", evidenceLabel: "Observational", exerciseId: null, metricId: db.metrics[0]!.id, sampleSize: 12, detail: {} }], teaser: null };
+  };
+
+  // ───────────── handlers ─────────────
+  type H = (a: any) => unknown;
+  const noop: H = () => undefined;
+  const touchRow = <T extends { updatedAt: Ms }>(r: T): T => { r.updatedAt = clock(); return r; };
+  const H: Partial<Record<MethodName, H>> = {
+    "meta.version": () => ({ engine: "fake-0.1", schema: 1, seed: "fake" }),
+    "auth.check": ({ sub }) => ({ mismatch: userId != null && userId !== sub, storedUserId: userId, unpushedOps: pending }),
+    "auth.signIn": ({ sub }) => { const wiped = userId != null && userId !== sub; if (wiped) db = seed(); userId = sub; emit(["*"], wiped ? "wipe" : "sync"); return { userId: sub, wiped }; },
+    "auth.signOut": () => { const dropped = pending; userId = null; pending = 0; emit(["*"], "wipe"); return { wiped: true, droppedOps: dropped }; },
+    "sync.status": () => status(),
+    "sync.deadOps": () => [],
+    "sync.retryDead": () => ({ requeued: 0 }),
+    "sync.discardDead": () => ({ discarded: 0 }),
+
+    "today.get": today,
+    "session.get": ({ sessionId }) => sessionView(sessionId),
+    "session.active": () => live(db.sessions).find((s) => s.endedAt == null) ?? null,
+    "session.spotlight": ({ sessionExerciseId }) => {
+      const b = db.blocks.find((x) => x.id === sessionExerciseId);
+      if (!b) return null;
+      const v = blockView(b);
+      return { block: v, recent: finished().slice(0, 4).map((s) => ({ sessionId: s.id, startedAt: s.startedAt, topSet: { weightKg: 80, reps: 6 }, setCount: 4 })), e1rmTrend: [], records: [{ label: "Best e1RM", value: `${Math.round(v.pr.bestE1rmKg ?? 0)} kg`, at: clock() - 9 * DAY }] };
+    },
+    "session.summary": ({ sessionId }) => summary(sessionId),
+    "history.page": ({ cursor, limit = 20 }) => {
+      const all = finished();
+      const from = cursor ? Number(cursor) : 0;
+      const rows = all.slice(from, from + limit).map(historyRow);
+      return { rows, nextCursor: from + limit < all.length ? String(from + limit) : null, total: all.length };
+    },
+    "history.detail": ({ sessionId }): HistoryDetailView | null => {
+      const s = db.sessions.find((x) => x.id === sessionId);
+      if (!s) return null;
+      const r = s.routineId ? db.routines.find((x) => x.id === s.routineId) : null;
+      const row = historyRow(s);
+      return {
+        session: s, routine: r ? { id: r.id, name: r.name } : null,
+        blocks: live(db.blocks).filter((b) => b.sessionId === sessionId).sort((a, b) => a.orderIndex - b.orderIndex).map((b) => ({ id: b.id, exercise: lite(exOf(b.exerciseId)), supersetGroup: b.supersetGroup, note: b.note, sets: setsOf(b.id).map(logged), prs: [] as PrHit[], bestE1rmKg: Math.max(0, ...setsOf(b.id).map((x) => e1rm(x.weightKg ?? 0, x.reps ?? 0))) || null })),
+        totals: { durationMs: row.durationMs, setCount: row.setCount, volumeKg: row.volumeKg, prCount: 0 },
+        conditions: Object.entries(s.conditionValues ?? {}).map(([k, v]) => ({ metricId: k, name: db.metrics.find((m) => m.id === k)?.name ?? "?", unit: db.metrics.find((m) => m.id === k)?.unit ?? null, value: v as Json })),
+        media: [], vsPlan: null, units: units(),
+      };
+    },
+    "history.calendar": ({ month }): CalendarMonth => ({
+      month,
+      days: finished().filter((s) => new Date(s.startedAt).toISOString().startsWith(month)).map((s) => ({ date: new Date(s.startedAt).toISOString().slice(0, 10), sessionIds: [s.id], setCount: historyRow(s).setCount, label: s.title })),
+    }),
+    "progress.get": ({ segment, range }) => progress(segment, range),
+    "findings.get": () => ({ findings: (progress("lab", "all") as Extract<ProgressView, { segment: "lab" }>).findings, recommendations: [], minSessions: 10, sessionCount: finished().length }),
+    "records.get": () => ({ records: [], recent: [], total: 0 }),
+    "report.monthly": ({ month }) => ({ month, sessions: 12, sets: 140, volumeKg: 52000, prCount: 3, topExercises: [], muscleSets: [], narrative: ["12 sessions, 3 PRs."] }),
+    "report.year": ({ year }) => ({ year, sessions: 120, sets: 1500, volumeKg: 600000, hoursTrained: 110, prCount: 24, bestMonth: "2026-10", topExercises: [], streakWeeks: 7 }),
+    "trainer.get": () => ({ program: null, folder: null, schedule: [], next: null, overload: [], alternatives: [] }),
+    "share.card": ({ kind }) => ({ kind, title: "Push", lines: [], stats: [] }),
+
+    "session.start": ({ title, startedAt }) => {
+      if (live(db.sessions).some((s) => s.endedAt == null)) fail("UNIQUE_CONFLICT", "session.start", "A session is already open.");
+      const t = startedAt ?? clock();
+      const s: Session = { id: nid("se"), ...base(t), title: title ?? null, startedAt: t, endedAt: null, conditionValues: null, notes: null, routineId: null, pausedMs: 0, shareSlug: null };
+      db.sessions.push(s); write(["sessions"]); return s;
+    },
+    "session.startFromRoutine": ({ routineId }) => {
+      const r = db.routines.find((x) => x.id === routineId);
+      if (!r) fail("NOT_FOUND", "session.startFromRoutine", `routine ${routineId}`);
+      const t = clock();
+      const s: Session = { id: nid("se"), ...base(t), title: r.name, startedAt: t, endedAt: null, conditionValues: null, notes: null, routineId, pausedMs: 0, shareSlug: null };
+      db.sessions.push(s);
+      for (const re of db.rExercises.filter((x) => x.routineId === routineId)) {
+        const ts = db.rSets.filter((x) => x.routineExerciseId === re.id);
+        db.blocks.push({ id: nid("sx"), ...base(t), sessionId: s.id, exerciseId: re.exerciseId, orderIndex: re.orderIndex, supersetGroup: re.supersetGroup, restSec: re.restSec, note: re.note, routineExerciseId: re.id, plannedRepsMin: ts[0]?.targetReps ?? null, plannedRepsMax: ts[0]?.targetRepsMax ?? null, plannedRirMin: 1, plannedRirMax: 2, plannedSets: ts.length, plannedLoadKg: ts[0]?.targetWeightKg ?? null, plannedFirstSetMax: false, plannedIsDeload: false, prescriptionRuleId: null, snapshotSource: "start" });
+      }
+      write(["sessions", "session_exercises"], 1 + db.rExercises.length); return s;
+    },
+    "session.update": ({ sessionId, patch }) => { const s = db.sessions.find((x) => x.id === sessionId); if (!s) fail("NOT_FOUND", "session.update", sessionId); Object.assign(s, patch); touchRow(s); write(["sessions"]); },
+    "session.end": ({ sessionId, endedAt }) => { const s = db.sessions.find((x) => x.id === sessionId); if (!s) fail("NOT_FOUND", "session.end", sessionId); s.endedAt = endedAt ?? clock(); touchRow(s); write(["sessions"]); },
+    "session.finish": ({ sessionId, input }) => {
+      const s = db.sessions.find((x) => x.id === sessionId);
+      if (!s) fail("NOT_FOUND", "session.finish", sessionId);
+      if (input?.title !== undefined) s.title = input.title;
+      if (input?.notes !== undefined) s.notes = input.notes;
+      s.endedAt = input?.endedAt ?? clock(); touchRow(s); write(["sessions"]);
+      return summary(sessionId);
+    },
+    "session.delete": ({ sessionId }) => { const s = db.sessions.find((x) => x.id === sessionId); if (s) { s.deletedAt = clock(); write(["sessions", "session_exercises", "set_logs"]); } },
+    "session.addExercise": ({ sessionId, exerciseId, id }) => {
+      const n = live(db.blocks).filter((b) => b.sessionId === sessionId).length;
+      const b: SessionExercise = { id: id ?? nid("sx"), ...base(clock()), sessionId, exerciseId, orderIndex: n, supersetGroup: null, restSec: null, note: null, routineExerciseId: null, plannedRepsMin: null, plannedRepsMax: null, plannedRirMin: null, plannedRirMax: null, plannedSets: null, plannedLoadKg: null, plannedFirstSetMax: null, plannedIsDeload: null, prescriptionRuleId: null, snapshotSource: null };
+      db.blocks.push(b); write(["session_exercises"]); return b.id;
+    },
+    "session.updateBlock": ({ sessionExerciseId, patch }) => { const b = db.blocks.find((x) => x.id === sessionExerciseId); if (!b) fail("NOT_FOUND", "session.updateBlock", sessionExerciseId); Object.assign(b, patch); touchRow(b); write(["session_exercises"]); },
+    "session.getBlock": ({ sessionExerciseId }) => { const b = db.blocks.find((x) => x.id === sessionExerciseId && x.deletedAt == null); return b ? { exerciseId: b.exerciseId } : null; },
+    "session.deleteBlock": ({ sessionExerciseId }) => { const b = db.blocks.find((x) => x.id === sessionExerciseId); if (b) { b.deletedAt = clock(); db.sets.filter((s) => s.sessionExerciseId === b.id).forEach((s) => (s.deletedAt = clock())); write(["session_exercises", "set_logs"]); } },
+    "set.log": ({ sessionExerciseId, set, id, setNo }) => {
+      const b = db.blocks.find((x) => x.id === sessionExerciseId && x.deletedAt == null);
+      if (!b) fail("PARENT_MISSING", "set.log", `block ${sessionExerciseId}`);
+      let row = db.sets.find((s) => s.id === id);
+      if (!row) {
+        row = mkSet(b.id, setNo, set.weightKg ?? 0, set.reps ?? 0, clock(), { id, weightKg: set.weightKg, reps: set.reps, rir: set.rir ?? null, rirMin: set.rirMin ?? set.rir ?? null, rirMax: set.rirMax ?? set.rir ?? null, setType: (set.setType ?? "normal") as SetType, side: set.side ?? null, restSec: set.restSec ?? null, durationSec: set.durationSec ?? null, distanceM: set.distanceM ?? null, note: set.note ?? null, rpe: set.rpe ?? null });
+        db.sets.push(row);
+      }
+      write(["set_logs"]);
+      const view = blockView(b);
+      const prior = view.pr.bestE1rmKg ?? 0;
+      const hit = row.weightKg != null && row.reps != null && e1rm(row.weightKg, row.reps) > prior && prior > 0;
+      const pr: PrHit[] = hit ? [{ kind: "e1rm", label: "e1RM PR", valueKg: e1rm(row.weightKg!, row.reps!), previous: prior }] : [];
+      const done = view.sets.length;
+      const total = b.plannedSets;
+      return { set: logged(row), block: view, pr, next: total != null && done >= total ? { kind: "block", blockIndex: b.orderIndex + 1 } : { kind: "same", blockIndex: b.orderIndex } };
+    },
+    "set.update": ({ setId, patch }) => { const s = db.sets.find((x) => x.id === setId); if (!s) fail("NOT_FOUND", "set.update", setId); Object.assign(s, patch); touchRow(s); write(["set_logs"]); },
+    "set.delete": ({ setId }) => { const s = db.sets.find((x) => x.id === setId); if (s) { s.deletedAt = clock(); write(["set_logs"]); } },
+    "import.sessions": ({ sessions }) => ({ sessionsImported: sessions.length, sessionsSkipped: 0, exercisesCreated: 0, setsImported: 0 }),
+    "condition.applySleep": () => 0,
+
+    "exercise.list": ({ filter }) => {
+      const q = filter?.query?.toLowerCase();
+      return live(db.exercises).filter((e) => (!q || e.name.toLowerCase().includes(q)) && (!filter?.customOnly || e.isCustom) && (!filter?.favoritesOnly || db.favorites.has(e.id)))
+        .map((e) => ({ ...lite(e), equipment: e.equipment, mechanic: e.mechanic, tier: null, lastPerformedAt: finished().find((s) => live(db.blocks).some((b) => b.sessionId === s.id && b.exerciseId === e.id))?.startedAt ?? null, recentRank: null })).slice(0, filter?.limit ?? 500);
+    },
+    "exercise.get": ({ id }) => db.exercises.find((e) => e.id === id) ?? null,
+    "exercise.detail": ({ id }): ExerciseDetailView | null => {
+      const e = db.exercises.find((x) => x.id === id);
+      if (!e) return null;
+      const blocks = live(db.blocks).filter((b) => b.exerciseId === id);
+      const history = blocks.map((b) => ({ s: db.sessions.find((x) => x.id === b.sessionId)!, sets: setsOf(b.id).map(logged) })).filter((x) => x.s.endedAt != null).sort((a, b) => b.s.startedAt - a.s.startedAt).map((x) => ({ sessionId: x.s.id, startedAt: x.s.startedAt, sets: x.sets }));
+      return { exercise: e, lite: lite(e), machine: null, prefs: { weightUnit: db.units.get(id) ?? null, generatorExcluded: false, favorite: db.favorites.has(id) }, hasLoggedSets: history.length > 0, history, e1rmSeries: history.map((h) => ({ t: h.startedAt, kg: Math.max(...h.sets.map((s) => e1rm(s.weightKg ?? 0, s.reps ?? 0))) })).reverse(), volumeSeries: [], records: [], similar: [] };
+    },
+    "exercise.create": ({ input }) => { const e = { ...ex(input.name, []), ...input, id: input.id ?? nid("ex"), isCustom: true, ownerId: userId, ...base(clock()) } as Exercise; db.exercises.push(e); write(["exercises"]); return e; },
+    "exercise.update": ({ id, patch }) => { const e = db.exercises.find((x) => x.id === id); if (!e) fail("NOT_FOUND", "exercise.update", id); if (!e.isCustom) fail("READONLY_ROW", "exercise.update", "Seed exercise is read-only; use exercise.fork."); Object.assign(e, patch); touchRow(e); write(["exercises"]); },
+    "exercise.fork": ({ id, patch }) => { const e = exOf(id); const c: Exercise = { ...e, ...patch, id: nid("ex"), isCustom: true, ownerId: userId, ...base(clock()) }; db.exercises.push(c); write(["exercises"]); return c; },
+    "exercise.delete": ({ id }) => { const e = db.exercises.find((x) => x.id === id); if (e) { e.deletedAt = clock(); write(["exercises"]); } },
+    "exercise.recentIds": () => [...new Set(live(db.blocks).sort((a, b) => b.createdAt - a.createdAt).map((b) => b.exerciseId))],
+    "exercise.ghost": ({ exerciseId, excludeSessionExerciseId }) => ghost(exerciseId, excludeSessionExerciseId),
+    "exercise.lastNote": () => null,
+    "exercise.favorites": () => [...db.favorites].map((exerciseId) => ({ id: `fav-${exerciseId}`, ...base(0), exerciseId, favorite: true })),
+    "exercise.setFavorite": ({ exerciseId, favorite }) => { favorite ? db.favorites.add(exerciseId) : db.favorites.delete(exerciseId); write(["exercise_favorites"]); },
+    "exercise.prefs": () => [],
+    "exercise.setUnit": ({ exerciseId, unit }) => { db.units.set(exerciseId, unit); write(["exercise_prefs"]); },
+    "exercise.setExcluded": () => { write(["exercise_prefs"]); },
+    "machine.list": () => live(db.machines),
+    "machine.catalogSearch": ({ query }) => [{ id: "cat-1", brand: "Hammer Strength", model: `${query || "Chest Press"}`, category: "chest" }],
+    "machine.catalogCategories": () => ["chest", "back", "legs", "shoulders", "arms"],
+    "machine.create": ({ input }) => { const m: Machine = { id: input.id ?? nid("mc"), ...base(clock()), name: input.name, brand: input.brand ?? null, catalogKey: input.catalogKey ?? null, settings: input.settings ?? null, notes: input.notes ?? null, photoPath: null }; db.machines.push(m); write(["machines"]); return m; },
+    "machine.update": ({ id, patch }) => { const m = db.machines.find((x) => x.id === id); if (m) { Object.assign(m, patch); touchRow(m); write(["machines"]); } },
+    "machine.delete": ({ id }) => { const m = db.machines.find((x) => x.id === id); if (m) { m.deletedAt = clock(); write(["machines", "exercises"]); } },
+    "metric.list": () => live(db.metrics),
+    "metric.create": ({ input }) => { const m: Metric = { id: nid("mt"), ...base(clock()), ownerId: userId, name: input.name, type: input.type, scope: input.scope, unit: input.unit ?? null, exerciseIds: null }; db.metrics.push(m); write(["metrics"]); return m; },
+    "metric.setExercises": ({ metricId, exerciseIds }) => { const m = db.metrics.find((x) => x.id === metricId); if (m) { m.exerciseIds = exerciseIds; write(["metrics"]); } },
+    "metric.delete": ({ id }) => { const m = db.metrics.find((x) => x.id === id); if (m) { m.deletedAt = clock(); write(["metrics"]); } },
+    "condition.list": () => [...db.tracked].map(([metricId, tracked], i) => ({ id: `tc-${metricId}`, ...base(0), metricId, tracked, position: i })),
+    "condition.setTracked": ({ metricId, tracked }) => { db.tracked.set(metricId, tracked); write(["tracked_conditions"]); },
+
+    "coach.record": ({ input, id }) => { write(["coach_events"]); return { id: id ?? nid("ce"), ...base(clock()), suggestionId: input.suggestionId, ruleId: input.ruleId, exerciseId: input.exerciseId ?? null, sessionId: input.sessionId ?? null, state: input.state, scope: input.scope ?? null, payload: input.payload ?? null }; },
+    "coach.events": () => [],
+    "prefs.get": () => db.prefs,
+    "prefs.update": ({ patch }) => { Object.assign(db.prefs, patch); touchRow(db.prefs); write(["user_prefs"]); },
+
+    "routine.folders": () => [],
+    "routine.createFolder": ({ name }) => { write(["routine_folders"]); return { id: nid("rf"), ...base(clock()), name, position: 0 }; },
+    "routine.renameFolder": () => { write(["routine_folders"]); },
+    "routine.reorderFolders": () => { write(["routine_folders"]); },
+    "routine.deleteFolder": () => { write(["routine_folders", "routines"]); },
+    "routine.list": () => live(db.routines).map((r) => { const res = db.rExercises.filter((x) => x.routineId === r.id); return { routine: r, exerciseCount: res.length, setCount: db.rSets.filter((s) => res.some((x) => x.id === s.routineExerciseId)).length, exerciseNames: res.map((x) => exOf(x.exerciseId).name), lastPerformedAt: finished().find((s) => s.routineId === r.id)?.startedAt ?? null }; }),
+    "routine.detail": ({ routineId }): RoutineDetail | null => {
+      const r = db.routines.find((x) => x.id === routineId);
+      return r ? { routine: r, exercises: db.rExercises.filter((x) => x.routineId === routineId).sort((a, b) => a.orderIndex - b.orderIndex).map((re) => ({ ...re, exerciseName: exOf(re.exerciseId).name, sets: db.rSets.filter((s) => s.routineExerciseId === re.id) })) } : null;
+    },
+    "routine.create": ({ input }) => {
+      const r: Routine = { id: nid("rt"), ...base(clock()), name: input.name, folderId: input.folderId ?? null, position: db.routines.length, description: input.description ?? null };
+      db.routines.push(r);
+      for (const e of input.exercises) {
+        const re: RoutineExercise = { id: nid("re"), ...base(clock()), routineId: r.id, exerciseId: e.exerciseId, orderIndex: e.orderIndex, supersetGroup: e.supersetGroup ?? null, restSec: e.restSec ?? null, note: e.note ?? null, repClass: null };
+        db.rExercises.push(re);
+        for (const s of e.sets) db.rSets.push({ id: nid("rs"), ...base(clock()), routineExerciseId: re.id, setNo: s.setNo, setType: s.setType ?? "normal", targetWeightKg: s.targetWeightKg ?? null, targetReps: s.targetReps ?? null, targetRepsMax: s.targetRepsMax ?? null, targetDurationSec: s.targetDurationSec ?? null, targetDistanceM: s.targetDistanceM ?? null, targetRirMin: s.targetRirMin ?? null, targetRirMax: s.targetRirMax ?? null, laterality: s.laterality ?? null });
+      }
+      write(["routines", "routine_exercises", "routine_sets"]); return r;
+    },
+    "routine.update": noop, "routine.move": noop, "routine.reorder": noop,
+    "routine.duplicate": ({ routineId, name }) => { const r = db.routines.find((x) => x.id === routineId)!; const c = { ...r, id: nid("rt"), name: name ?? `${r.name} (copy)` }; db.routines.push(c); write(["routines"]); return c; },
+    "routine.delete": ({ routineId }) => { const r = db.routines.find((x) => x.id === routineId); if (r) { r.deletedAt = clock(); write(["routines"]); } },
+    "routine.updateValues": () => { write(["routine_sets"]); },
+    "program.list": () => [], "program.active": () => null,
+    "program.create": ({ source, folderId, config, libraryKey }) => { write(["programs"]); return { id: nid("pg"), ...base(clock()), source, libraryKey: libraryKey ?? null, config: config ?? null, folderId, active: true }; },
+    "program.setActive": noop, "program.updateConfig": noop, "program.delete": noop,
+
+    "measure.list": () => live(db.measurements),
+    "measure.upsert": ({ measuredOn, patch }) => {
+      let m = db.measurements.find((x) => x.measuredOn === measuredOn && x.deletedAt == null);
+      if (!m) { m = { ...db.measurements[0]!, id: nid("ms"), ...base(clock()), measuredOn, photoPath: null, bodyweightKg: null, waistCm: null }; db.measurements.push(m); }
+      Object.assign(m, patch); touchRow(m); write(["measurements"]); return m;
+    },
+    "measure.delete": ({ id }) => { const m = db.measurements.find((x) => x.id === id); if (m) { m.deletedAt = clock(); write(["measurements"]); } },
+    "measure.latestBodyweight": () => bwSeries().slice(-1)[0]?.v ?? null,
+
+    "media.url": () => null, "media.sessionList": () => [], "media.recent": () => [], "media.deleteSession": noop, "media.clear": noop,
+    "export.all": () => ({ schemaVersion: 1, exportedAt: clock(), exercises: db.exercises, machines: db.machines, metrics: db.metrics, sessions: db.sessions, sessionExercises: db.blocks, setLogs: db.sets }),
+    "token.list": () => [],
+
+    "media.put": () => ({ path: null, queued: false }),
+    "media.putSessionPhoto": ({ sessionId, position }) => ({ id: nid("md"), ...base(clock()), sessionId, path: "fake", position, mediaType: "photo" as const }),
+    "token.create": ({ name }) => ({ token: "frog_fake_token", row: { id: nid("tk"), createdAt: clock(), lastUsedAt: null, revokedAt: null, name } }),
+    "token.revoke": noop,
+    "exercise.publish": ({ id }) => exOf(id),
+    "account.delete": () => { userId = null; db = seed(); emit(["*"], "wipe"); return { deleted: true }; },
+  };
+
+  const asyncSet = new Set<string>(ASYNC_METHODS);
+  const dispatch = (method: string, args: unknown): unknown => {
+    if (!booted) fail("NOT_BOOTED", method, "boot() was not called.");
+    const h = H[method as MethodName];
+    if (!h) fail("UNKNOWN_METHOD", method, `No such engine method: ${method}`);
+    return h(args ?? {});
+  };
+
+  return {
+    boot(_args: BootArgs): BootInfo {
+      booted = true;
+      return { userId, hasLocalData: userId != null, snapshotDone: userId != null, schemaVersion: 1, seedVersion: "fake", pendingOps: pending, warmupMs: 1 };
+    },
+    call(method, args) {
+      if (asyncSet.has(method)) fail("INVALID_ARGS", method, "Use callAsync for this method.");
+      return dispatch(method, args) as never;
+    },
+    async callAsync(method, args) {
+      if (!asyncSet.has(method)) fail("INVALID_ARGS", method, "Use call for this method.");
+      return dispatch(method, args) as never;
+    },
+    async syncRun(_jwt) { pending = 0; const s = status("idle"); syncSubs.forEach((f) => f(s)); return s; },
+    subscribe(cb) { subs.add(cb); return () => subs.delete(cb); },
+    subscribeSync(cb) { syncSubs.add(cb); return () => syncSubs.delete(cb); },
+  };
+}
+
+// type-level proof the helper generics line up
+export type _FakeArgs = ArgsOf<"set.log">;
+export type _FakeRes = ResultOf<"today.get">;
