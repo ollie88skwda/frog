@@ -44,5 +44,5 @@ example
 
 # Rust build output (crates/frog-core -> scripts/build-rust.sh)
 modules/frog-core/ios/FrogCoreRust.xcframework/
-ios/
+/ios/
 .env.local
