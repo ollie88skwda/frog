@@ -43,12 +43,12 @@ Not collected: location, contacts, browsing history, purchases, diagnostics, usa
 | Guideline | Where |
 |---|---|
 | 5.1.1(v) account deletion | Settings > Delete account (type DELETE). `convex/account.ts` erases data, then deletes the Clerk user via `CLERK_SECRET_KEY`. |
-| 4.8 Sign in with Apple | Offered next to Google. Web: Clerk Apple connection. Native: system-browser OAuth; native Apple sheet behind `VITE_APPLE_CLIENT_ID`. |
+| 4.8 Sign in with Apple | **Pending: submission on hold.** Prod Clerk has no Apple connection, so the native Apple button is hidden on prod (shown only when the Clerk instance enables Apple; `nativeSocialProviders` in `lib/native-oauth.ts`). Before App Store submission, add the prod Clerk Apple connection or the native Apple sheet (`VITE_APPLE_CLIENT_ID`). Google + email remain the sign-in options. |
 | 5.1.1 privacy policy | `/privacy`, `/support` in app and at the public URLs; linked from Settings and the sign-in screen. |
 | 4.2 minimum functionality | Native haptics, local rest reminder, iOS share sheet for exports, system-browser sign-in. |
 
 ## Review notes (paste into App Review Information)
-> Frog is a training log. Sign in with the demo account below (email + code, no password), or with Sign in with Apple / Google. After sign-in: Today tab > Start workout, log a set with the number pad (haptic tap), Progress and Plan tabs show history and routines. Settings (You > Settings) has Export (share sheet), Privacy and support, and Delete account (type DELETE). Deleting an account erases all data and the sign-in record. Rest reminder (Settings > Workouts) asks for notification permission only when turned on.
+> Frog is a training log. Sign in with the demo account below (email + code, no password), or with Google. After sign-in: Today tab > Start workout, log a set with the number pad (haptic tap), Progress and Plan tabs show history and routines. Settings (You > Settings) has Export (share sheet), Privacy and support, and Delete account (type DELETE). Deleting an account erases all data and the sign-in record. Rest reminder (Settings > Workouts) asks for notification permission only when turned on.
 
 **Demo account plan (Oliver to create on PRODUCTION Clerk at submission):**
 1. Create user `frog-review@<a domain Oliver controls>` in the production Clerk dashboard (or sign up in the app).
