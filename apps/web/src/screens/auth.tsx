@@ -72,7 +72,7 @@ function enabledSocialStrategies(
   return env?.userSettings?.authenticatableSocialStrategies ?? null;
 }
 
-/** Native app: Apple + Google through the system browser (Clerk's own
+/** Native app (store build included): Apple + Google through the system browser (Clerk's own
  * social buttons are hidden there, they cannot return to the WebView). When
  * the native Apple sheet flag is on, Apple uses that instead. Only providers
  * the instance enables are shown (prod has no Apple connection). */
@@ -197,7 +197,11 @@ const appearance = {
       background: "var(--color-action-secondary-bg)",
       boxShadow: "none",
     },
-    formButtonPrimary: { boxShadow: "none" },
+    // Clerk paints a sheen gradient on the primary button's ::after. In the
+    // iOS WebView it rendered offset up-left and taller than the button, a
+    // grey block half behind Continue (boss's phone, build 8). We don't use
+    // the sheen, so drop it.
+    formButtonPrimary: { boxShadow: "none", "&::after": { display: "none" } },
   },
 };
 
@@ -206,7 +210,7 @@ function ClerkAuthScreen() {
   const { t } = useVoice();
   const pageRef = useRef<HTMLDivElement>(null);
   useKeyboardClearance(pageRef);
-  // Store build: sign-up is embedded and email only; Clerk's own footer link
+  // Store build: sign-up is embedded in-app; Clerk's own footer link
   // would open the hosted Account Portal in Safari (Apple/Google buttons).
   const [mode, setMode] = useState<"in" | "up">("in");
   if (signedIn) return <Navigate to="/" replace />;

@@ -45,7 +45,7 @@ Not collected: location, contacts, browsing history, purchases, diagnostics, usa
 | Guideline | Where |
 |---|---|
 | 5.1.1(v) account deletion | Settings > Delete account (type DELETE). `convex/account.ts` erases data, then deletes the Clerk user via `CLERK_SECRET_KEY`. |
-| 4.8 Sign in with Apple | Not needed: the store build (`VITE_APP_VARIANT=store` in `apps/web/.env.ios`) hides Apple and Google and offers email sign-in only (email + password where the Clerk instance enables it). Web keeps Google (+ Apple). |
+| 4.8 Sign in with Apple | **Open, blocks submission (2026-12-13).** The store build shows "Continue with Google" again (Oliver: Google must work in his TestFlight app; App Store submission is on hold). Offering Google means Sign in with Apple (or an equivalent privacy-preserving option) is required before submitting: prod Clerk needs an Apple connection or the native Apple sheet (`VITE_APPLE_CLIENT_ID`) wired against prod. The Apple button shows automatically once either exists; until then it is hidden. Email sign-in stays. Web keeps Google (+ Apple where enabled). |
 | 1.2 UGC | Store build hides other users' shared exercises (`useExercises` filters rows with `ownerId null` and a `createdBy` that is not the signed-in user). No report/block tooling needed because nothing from other users is shown. Web unchanged. |
 | Privacy manifest | `apps/web/ios/App/App/PrivacyInfo.xcprivacy`: no tracking, collected types match the label above, required-reason APIs UserDefaults CA92.1 + file timestamp C617.1 (Capacitor Filesystem). |
 | 5.1.1 privacy policy | `/privacy`, `/support` in app and at the public URLs; linked from Settings and the sign-in screen. |
