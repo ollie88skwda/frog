@@ -3,6 +3,8 @@
 //! with an outbox the sync engine drains to Convex.
 uniffi::setup_scaffolding!();
 
+pub mod engine;
+pub mod ffi;
 pub mod ffi_domain;
 pub mod store;
 pub mod sync;
