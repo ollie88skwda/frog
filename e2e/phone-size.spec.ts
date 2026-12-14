@@ -10,6 +10,7 @@
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { loadOrCreateTestAuth } from "../scripts/convex-test-auth";
 import { EMAIL, PASSWORD, signInAs } from "./helpers";
 
 test.skip(!EMAIL || !PASSWORD, "run via `bun scripts/run-e2e.ts`");
@@ -195,11 +196,17 @@ for (const vp of [375, 440]) {
       document.documentElement.classList.add("native");
       localStorage.setItem("mode", "night");
     });
-    await signInAs(page, PASSWORD, EMAIL);
+    // Own identity, so the 12 weeks of demo history below never land on the
+    // shared suite user (specs that run after this one assert on its data).
+    // The `e2e-` sub is swept by scripts/e2e-cleanup.ts.
+    const keyPath = process.env.E2E_TEST_KEY;
+    if (!keyPath) throw new Error("E2E_TEST_KEY unset — run via `bun run e2e`");
+    const owner = `e2e-p${vp}${Date.now().toString(36)}`;
+    const token = await (await loadOrCreateTestAuth(keyPath)).mint(owner);
+    await signInAs(page, token, `${owner}@frog.test`);
     await page.goto("/");
-    if (vp === 375) {
+    {
       // Demo history for the throwaway identity (admin script, local only).
-      const owner = EMAIL.replace("@frog.test", "");
       const r = spawnSync(
         "bun",
         ["scripts/seed-dev-account.ts", "--owner", owner, "--weeks", "12"],

@@ -293,10 +293,12 @@ export function ExerciseRibbon({
         </div>
         <JointActionRatings exercise={exercise} className="mt-2" />
         {machine && (
-          <div className="mt-2 flex items-center gap-1 truncate text-2xs text-faint">
+          <div className="mt-2 flex min-w-0 items-center gap-1 text-2xs text-faint">
             <Barbell className="size-3 shrink-0" />
-            {machine.brand ? `${machine.brand} · ` : ""}
-            {machine.name}
+            <span className="line-clamp-2 min-w-0">
+              {machine.brand ? `${machine.brand} · ` : ""}
+              {machine.name}
+            </span>
           </div>
         )}
       </div>
