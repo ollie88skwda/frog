@@ -364,7 +364,7 @@ export function HomeHero() {
                       : "bg-surface-2 hover:bg-surface-hover",
                   )}
                 >
-                  <span className="block truncate text-xs font-medium">
+                  <span className="line-clamp-2 block text-xs font-medium">
                     {r.name}
                   </span>
                   <span className="num block text-2xs text-faint">

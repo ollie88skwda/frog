@@ -1,4 +1,4 @@
-import { SignIn, useClerk } from "@clerk/react";
+import { SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
 import { APP_NAME } from "@frog/core";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router";
@@ -7,7 +7,8 @@ import { useSignedIn } from "@/lib/auth";
 import { e2eBridge } from "@/lib/e2e-bridge";
 import { isNative } from "@/lib/native";
 import { nativeAppleAvailable, signInWithApple } from "@/lib/native-apple";
-import { nativeOAuth } from "@/lib/native-oauth";
+import { nativeOAuth, nativeSocialProviders } from "@/lib/native-oauth";
+import { STORE_BUILD } from "@/lib/variant";
 import { useVoice } from "@/lib/voice";
 
 // Clerk's prebuilt sign-in UI (Google + email — methods are configured in the
@@ -56,14 +57,36 @@ function useKeyboardClearance(ref: RefObject<HTMLDivElement | null>) {
   }, [ref]);
 }
 
-/** Native app: Apple + Google through the system browser (Clerk's own
+/** Social providers the Clerk instance enables (null until loaded). Clerk
+ * has no public accessor for the instance settings outside its own UI. */
+function enabledSocialStrategies(
+  clerk: ReturnType<typeof useClerk>,
+): string[] | null {
+  const env = (
+    clerk as unknown as {
+      __internal_environment?: {
+        userSettings?: { authenticatableSocialStrategies?: string[] };
+      } | null;
+    }
+  ).__internal_environment;
+  return env?.userSettings?.authenticatableSocialStrategies ?? null;
+}
+
+/** Native app (store build included): Apple + Google through the system browser (Clerk's own
  * social buttons are hidden there, they cannot return to the WebView). When
- * the native Apple sheet flag is on, Apple uses that instead. */
+ * the native Apple sheet flag is on, Apple uses that instead. Only providers
+ * the instance enables are shown (prod has no Apple connection). */
 function NativeSocialButtons() {
   const clerk = useClerk();
+  useAuth(); // re-render once Clerk (and its instance settings) loads
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!isNative()) return null;
+  const show = nativeSocialProviders(
+    enabledSocialStrategies(clerk),
+    nativeAppleAvailable(),
+  );
+  if (!show.apple && !show.google) return null;
   const cls =
     "flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-secondary text-on-secondary text-sm font-semibold disabled:opacity-60";
   async function go(
@@ -77,30 +100,34 @@ function NativeSocialButtons() {
   }
   return (
     <div className="flex w-full flex-col gap-2">
-      <button
-        type="button"
-        disabled={busy}
-        data-testid="apple-native-btn"
-        className={cls}
-        onClick={() =>
-          go(() =>
-            nativeAppleAvailable()
-              ? signInWithApple(clerk)
-              : nativeOAuth(clerk, "oauth_apple"),
-          )
-        }
-      >
-        Continue with Apple
-      </button>
-      <button
-        type="button"
-        disabled={busy}
-        data-testid="google-native-btn"
-        className={cls}
-        onClick={() => go(() => nativeOAuth(clerk, "oauth_google"))}
-      >
-        Continue with Google
-      </button>
+      {show.apple && (
+        <button
+          type="button"
+          disabled={busy}
+          data-testid="apple-native-btn"
+          className={cls}
+          onClick={() =>
+            go(() =>
+              nativeAppleAvailable()
+                ? signInWithApple(clerk)
+                : nativeOAuth(clerk, "oauth_apple"),
+            )
+          }
+        >
+          Continue with Apple
+        </button>
+      )}
+      {show.google && (
+        <button
+          type="button"
+          disabled={busy}
+          data-testid="google-native-btn"
+          className={cls}
+          onClick={() => go(() => nativeOAuth(clerk, "oauth_google"))}
+        >
+          Continue with Google
+        </button>
+      )}
       {error && (
         <p
           className="text-center text-xs text-neg"
@@ -115,11 +142,77 @@ function NativeSocialButtons() {
   );
 }
 
+const appearance = {
+  // Same tokens as the app: Clerk reads CSS vars at render, so the
+  // Because day/night roles follow data-mode automatically.
+  variables: {
+    colorPrimary: "var(--color-action-primary-bg)",
+    colorPrimaryForeground: "var(--color-action-primary-text)",
+    colorBackground: "var(--color-bg-raised)",
+    colorForeground: "var(--color-text-primary)",
+    colorMutedForeground: "var(--color-text-secondary)",
+    colorInput: "var(--color-bg-sunken)",
+    colorInputForeground: "var(--color-text-primary)",
+    colorNeutral: "var(--color-text-primary)",
+    colorDanger: "var(--color-danger-text)",
+    colorSuccess: "var(--color-success-text)",
+    colorRing: "var(--color-border-focus)",
+    colorBorder: "var(--color-border-field)",
+    colorShadow: "transparent",
+    fontFamily: "var(--font-body)",
+    fontWeight: {
+      normal: 410,
+      medium: 600,
+      semibold: 600,
+      bold: 700,
+    },
+    borderRadius: "var(--r-sm)",
+  },
+  // Clerk's card renders its own "Sign in to <Clerk app name>"
+  // heading, which duplicates ours and shows the Clerk-side app
+  // name rather than APP_NAME. Ours is the source of truth.
+  // No lines: the card and social buttons separate by tone + shadow.
+  elements: {
+    header: { display: "none" },
+    // Native: social sign-in is our system-browser buttons above.
+    ...(isNative() || STORE_BUILD
+      ? {
+          socialButtons: { display: "none" },
+          dividerRow: { display: "none" },
+        }
+      : {}),
+    cardBox: {
+      boxShadow: "var(--shadow-2)",
+      borderRadius: "var(--r-md)",
+      border: "0",
+    },
+    card: { boxShadow: "none", border: "0" },
+    footer: STORE_BUILD
+      ? { display: "none" }
+      : { background: "transparent", border: "0" },
+    footerAction: { border: "0" },
+    dividerLine: { display: "none" },
+    socialButtonsBlockButton: {
+      border: "0",
+      background: "var(--color-action-secondary-bg)",
+      boxShadow: "none",
+    },
+    // Clerk paints a sheen gradient on the primary button's ::after. In the
+    // iOS WebView it rendered offset up-left and taller than the button, a
+    // grey block half behind Continue (boss's phone, build 8). We don't use
+    // the sheen, so drop it.
+    formButtonPrimary: { boxShadow: "none", "&::after": { display: "none" } },
+  },
+};
+
 function ClerkAuthScreen() {
   const signedIn = useSignedIn();
   const { t } = useVoice();
   const pageRef = useRef<HTMLDivElement>(null);
   useKeyboardClearance(pageRef);
+  // Store build: sign-up is embedded in-app; Clerk's own footer link
+  // would open the hosted Account Portal in Safari (Apple/Google buttons).
+  const [mode, setMode] = useState<"in" | "up">("in");
   if (signedIn) return <Navigate to="/" replace />;
 
   return (
@@ -135,7 +228,9 @@ function ClerkAuthScreen() {
           <FrogMark className="size-8" />
           <div className="flex flex-col items-center gap-1">
             <h1 className="text-lg font-semibold tracking-tight">
-              Sign in to {APP_NAME}
+              {STORE_BUILD && mode === "up"
+                ? "Create your account"
+                : `Sign in to ${APP_NAME}`}
             </h1>
             <p className="text-center text-sm text-soft">
               {t(
@@ -146,66 +241,37 @@ function ClerkAuthScreen() {
           </div>
         </div>
         <NativeSocialButtons />
-        <SignIn
-          routing="hash"
-          fallbackRedirectUrl="/"
-          appearance={{
-            // Same tokens as the app: Clerk reads CSS vars at render, so the
-            // Because day/night roles follow data-mode automatically.
-            variables: {
-              colorPrimary: "var(--color-action-primary-bg)",
-              colorPrimaryForeground: "var(--color-action-primary-text)",
-              colorBackground: "var(--color-bg-raised)",
-              colorForeground: "var(--color-text-primary)",
-              colorMutedForeground: "var(--color-text-secondary)",
-              colorInput: "var(--color-bg-sunken)",
-              colorInputForeground: "var(--color-text-primary)",
-              colorNeutral: "var(--color-text-primary)",
-              colorDanger: "var(--color-danger-text)",
-              colorSuccess: "var(--color-success-text)",
-              colorRing: "var(--color-border-focus)",
-              colorBorder: "var(--color-border-field)",
-              colorShadow: "transparent",
-              fontFamily: "var(--font-body)",
-              fontWeight: {
-                normal: 410,
-                medium: 600,
-                semibold: 600,
-                bold: 700,
-              },
-              borderRadius: "var(--r-sm)",
-            },
-            // Clerk's card renders its own "Sign in to <Clerk app name>"
-            // heading, which duplicates ours and shows the Clerk-side app
-            // name rather than APP_NAME. Ours is the source of truth.
-            // No lines: the card and social buttons separate by tone + shadow.
-            elements: {
-              header: { display: "none" },
-              // Native: social sign-in is our system-browser buttons above.
-              ...(isNative()
-                ? {
-                    socialButtons: { display: "none" },
-                    dividerRow: { display: "none" },
-                  }
-                : {}),
-              cardBox: {
-                boxShadow: "var(--shadow-2)",
-                borderRadius: "var(--r-md)",
-                border: "0",
-              },
-              card: { boxShadow: "none", border: "0" },
-              footer: { background: "transparent", border: "0" },
-              footerAction: { border: "0" },
-              dividerLine: { display: "none" },
-              socialButtonsBlockButton: {
-                border: "0",
-                background: "var(--color-action-secondary-bg)",
-                boxShadow: "none",
-              },
-              formButtonPrimary: { boxShadow: "none" },
-            },
-          }}
-        />
+        {STORE_BUILD && mode === "up" ? (
+          <SignUp
+            routing="hash"
+            fallbackRedirectUrl="/"
+            signInUrl="#/"
+            appearance={appearance}
+          />
+        ) : (
+          <SignIn
+            routing="hash"
+            // Native (non-store): keep sign-up inside the app. Without this,
+            // "Sign up" leaves for Clerk's hosted page in Safari, which can't
+            // hand the session back. The store build has its own toggle.
+            withSignUp={isNative() && !STORE_BUILD}
+            fallbackRedirectUrl="/"
+            signUpUrl="#/"
+            appearance={appearance}
+          />
+        )}
+        {STORE_BUILD && (
+          <button
+            type="button"
+            data-testid="auth-mode-toggle"
+            className="-mt-3 flex h-11 items-center text-sm text-soft underline"
+            onClick={() => setMode(mode === "in" ? "up" : "in")}
+          >
+            {mode === "in"
+              ? "New here? Create an account"
+              : "Have an account? Sign in"}
+          </button>
+        )}
         <p className="text-center text-2xs text-faint">
           By continuing you agree to our{" "}
           <Link to="/privacy" className="underline" data-testid="auth-privacy">

@@ -124,10 +124,11 @@ function MachineRow({
       <button
         type="button"
         onClick={onToggle}
-        className="flex h-11 w-full items-center gap-2 px-2 text-left text-sm md:h-8 transition-colors duration-150 ease-(--ease-out-quad) hover:bg-surface-hover"
+        className="flex min-h-11 w-full items-center gap-2 px-2 py-1 text-left text-sm md:h-8 md:py-0 transition-colors duration-150 ease-(--ease-out-quad) hover:bg-surface-hover"
       >
         <Chevron className="size-4 shrink-0 text-faint" />
-        <span className="truncate">
+        {/* Phone: long brand + model names wrap to two lines, not cut off. */}
+        <span className="line-clamp-2 min-w-0 md:truncate">
           {machine.brand && (
             <span className="text-soft">{machine.brand} · </span>
           )}

@@ -38,7 +38,7 @@ export function MuscleMeter({
     (onClick ? " transition-colors duration-150 hover:bg-surface-hover" : "");
   const body = (
     <>
-      <span className="w-[5.5rem] shrink-0 truncate text-sm font-semibold text-ink">
+      <span className="w-[7.5rem] shrink-0 text-sm leading-tight break-words font-semibold text-ink">
         {label}
       </span>
       <span className="min-w-0 flex-1">

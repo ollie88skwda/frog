@@ -1,3 +1,4 @@
+import { useAuth as useClerkAuth } from "@clerk/react";
 import {
   type CoachEvent,
   type Exercise,
@@ -24,12 +25,14 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { e2eBridge } from "./e2e-bridge";
 import {
   markExercisesPending,
   resolveExercisePending,
   usePendingExercises,
 } from "./pending-exercises";
 import { useRepo } from "./repo";
+import { STORE_BUILD } from "./variant";
 
 // Seeded rows live in the cache before their INSERT is dispatched, so any
 // refetch that lands mid-run (window refocus, a sibling exercise mutation's
@@ -47,12 +50,30 @@ function withPendingExercises(
   return [...rows, ...missing].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// Clerk user id, read only in the store build (the hook order is fixed per
+// build, so the conditional is safe).
+function useStoreUserId(): string | null {
+  if (!STORE_BUILD || e2eBridge) return null;
+  // biome-ignore lint/correctness/useHookAtTopLevel: constant per build
+  return useClerkAuth().userId ?? null;
+}
+
 export function useExercises() {
   const repo = useRepo();
   const pending = usePendingExercises();
+  const me = useStoreUserId();
   const select = useCallback(
-    (rows: Exercise[]) => withPendingExercises(rows, pending),
-    [pending],
+    (rows: Exercise[]) =>
+      withPendingExercises(
+        STORE_BUILD
+          ? // Store build: hide other users' shared exercises (UGC, 1.2).
+            rows.filter(
+              (e) => !(e.ownerId === null && e.createdBy && e.createdBy !== me),
+            )
+          : rows,
+        pending,
+      ),
+    [pending, me],
   );
   return useQuery({
     queryKey: ["exercises"],
