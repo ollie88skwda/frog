@@ -260,3 +260,18 @@ fn rust_c_m1() {
     let _ = FixedToken("".into());
     let _ = std::fs::remove_dir_all(d);
 }
+
+/// Cold boot (fresh dir: migrations + seed import + warm-up) and warm boot (existing DB), engine facade only.
+#[test]
+#[ignore]
+fn rust_boot_ms() {
+    let d = dir();
+    let t = std::time::Instant::now();
+    let e = Engine::open(&d).unwrap();
+    let cold = t.elapsed().as_secs_f64() * 1000.0;
+    drop(e);
+    let t = std::time::Instant::now();
+    let _e = Engine::open(&d).unwrap();
+    println!("BOOT_MS cold(first-ever) {cold:.1} warm {:.1}", t.elapsed().as_secs_f64() * 1000.0);
+    let _ = std::fs::remove_dir_all(d);
+}
