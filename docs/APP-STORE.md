@@ -43,7 +43,7 @@ Not collected: location, contacts, browsing history, purchases, diagnostics, usa
 | Guideline | Where |
 |---|---|
 | 5.1.1(v) account deletion | Settings > Delete account (type DELETE). `convex/account.ts` erases data, then deletes the Clerk user via `CLERK_SECRET_KEY`. |
-| 4.8 Sign in with Apple | Offered next to Google. Web: Clerk Apple connection. Native: system-browser OAuth; native Apple sheet behind `VITE_APPLE_CLIENT_ID`. |
+| 4.8 Sign in with Apple | Offered next to Google. Web: Clerk Apple connection. Native: system-browser OAuth, shown only when the Clerk instance enables the Apple connection (`nativeSocialProviders` in `lib/native-oauth.ts`); native Apple sheet behind `VITE_APPLE_CLIENT_ID`. |
 | 5.1.1 privacy policy | `/privacy`, `/support` in app and at the public URLs; linked from Settings and the sign-in screen. |
 | 4.2 minimum functionality | Native haptics, local rest reminder, iOS share sheet for exports, system-browser sign-in. |
 
