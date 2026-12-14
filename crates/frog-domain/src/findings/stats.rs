@@ -65,8 +65,27 @@ pub fn permutation_p(a: &[f64], b: &[f64], iters: usize, seed: u32) -> f64 {
     (hits as f64 + 1.0) / (iters as f64 + 1.0)
 }
 
+thread_local! {
+    static PERM_MEMO: std::cell::RefCell<std::collections::HashMap<(Vec<u64>, Vec<u64>), f64>> = Default::default();
+}
+
+/// Default-parameter permutation p, memoised on the exact bit patterns of both groups (the function is pure and
+/// deterministic: fixed seed). A re-run of the condition findings after a write only recomputes the (metric, exercise)
+/// pairs whose residuals actually changed, instead of 2000 shuffles for every pair.
 pub fn permutation_p_default(a: &[f64], b: &[f64]) -> f64 {
-    permutation_p(a, b, DEFAULT_PERMUTATION_ITERS, DEFAULT_PERMUTATION_SEED)
+    let key = (a.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), b.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+    if let Some(p) = PERM_MEMO.with(|m| m.borrow().get(&key).copied()) {
+        return p;
+    }
+    let p = permutation_p(a, b, DEFAULT_PERMUTATION_ITERS, DEFAULT_PERMUTATION_SEED);
+    PERM_MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        if m.len() >= 8192 {
+            m.clear();
+        }
+        m.insert(key, p);
+    });
+    p
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

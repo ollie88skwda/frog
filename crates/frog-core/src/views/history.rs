@@ -4,7 +4,7 @@
 //! Parity oracles (TS): `derive.ts summarizeSessions` (hardSets/rirAvg/headline), `computeRecords` events
 //! (prCount, per-block PRs), `sessionVolumeKg`, `sessionSetCount`, `localDateKey`.
 use super::common::*;
-use super::incr::{Header, HistCore, Synced};
+use super::incr::{coach_stamp, plan_key, CoachMemo, Header, HistCore, Synced};
 use super::source::*;
 use super::types::*;
 use frog_domain::domain::e1rm::{e1rm_of_set, round_e1rm_display, session_e1rm, RirInput};
@@ -56,12 +56,15 @@ pub struct Idx {
 #[derive(Default)]
 struct State {
     core: HistCore,
+    memo: CoachMemo,
     own: HashMap<String, Own>,
     media: HashMap<String, i64>,
     ev_by_ex: HashMap<String, Vec<frog_domain::records::types::PrEvent>>,
     idx: Option<Arc<Idx>>,
     /// Times the index was rebuilt from scratch (tests assert deltas do not).
     full_builds: u64,
+    /// `own`/`ev_by_ex` describe `core.history` (set by a full build).
+    ready: bool,
 }
 
 #[derive(Default)]
@@ -83,30 +86,50 @@ impl HistoryIndex {
             Err(p) => p.into_inner(),
         }
     }
+    /// Coach evaluation for `today` (plan = the routine on offer). Sessions are patched by delta and per-exercise
+    /// results are reused for exercises no write has touched since the last call.
+    pub fn coach(&self, src: &dyn ViewSource, env: &ViewEnv, plan_routine: Option<&str>) -> frog_domain::coach::types::CoachResult {
+        let mut g = self.lock();
+        let st = &mut *g;
+        refresh(st, src);
+        let t0 = std::time::Instant::now();
+        let sessions = st.core.take_coach(src, 1, super::today::coach_session);
+        let input = super::today::coach_input_with(src, env, plan_routine, sessions);
+        let plan = |id: &str| plan_key(&input, id);
+        let r = {
+            let mut view = st.memo.begin(&st.core, coach_stamp(&input), &plan);
+            frog_domain::coach::evaluate::evaluate_coach_with(&input, &mut view)
+        };
+        st.core.put_coach(1, input.sessions);
+        r
+    }
     /// Returns the index for `src.version()`: updated by delta when the source can say what changed, else rebuilt.
     pub fn get(&self, src: &dyn ViewSource) -> Arc<Idx> {
         let mut g = self.lock();
-        if let Some(i) = g.idx.as_ref() {
-            if i.version == src.version() {
-                return i.clone();
-            }
-        }
-        let st = &mut *g;
-        let i = Arc::new(match st.core.sync(src) {
-            Synced::Same => match st.idx.clone() {
-                Some(i) => return i,
-                None => unreachable_full(st, src),
-            },
-            Synced::Delta(ids) if st.idx.is_some() => delta(st, src, &ids),
-            _ => unreachable_full(st, src),
-        });
-        st.idx = Some(i.clone());
-        i
+        refresh(&mut g, src)
     }
 }
 
-fn unreachable_full(st: &mut State, src: &dyn ViewSource) -> Idx {
+/// Bring core + derived index to `src.version()` (delta when possible) and return the index.
+fn refresh(st: &mut State, src: &dyn ViewSource) -> Arc<Idx> {
+    if let Some(i) = st.idx.as_ref() {
+        if i.version == src.version() {
+            return i.clone();
+        }
+    }
+    // drop our own snapshot so the history `Arc` is unique and the delta edits it in place (no 22k-set clone)
+    st.idx = None;
+    let i = Arc::new(match st.core.sync(src) {
+        Synced::Delta(ids) if st.ready => delta(st, src, &ids),
+        _ => full(st, src),
+    });
+    st.idx = Some(i.clone());
+    i
+}
+
+fn full(st: &mut State, src: &dyn ViewSource) -> Idx {
     st.full_builds += 1;
+    st.ready = true;
     st.own.clear();
     let ids: Vec<String> = st.core.history.iter().map(|s| s.session_id.clone()).collect();
     st.media.clear();

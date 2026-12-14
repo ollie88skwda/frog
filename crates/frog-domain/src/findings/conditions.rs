@@ -36,11 +36,6 @@ fn median(xs: &[f64]) -> f64 {
     }
 }
 
-fn exercise_e1rm(session: &FindingsSessionInput, exercise_id: &str) -> Option<f64> {
-    let sets: Vec<_> = session.sets.iter().filter(|x| x.exercise_id == exercise_id && !x.is_warmup()).map(set_e1rm).collect();
-    session_e1rm(&sets)
-}
-
 /// TS `typeof raw === "number"` + `Number.isFinite`.
 fn numeric_condition(s: &FindingsSessionInput, metric_id: &str) -> Option<f64> {
     let v = s.condition_values.as_ref()?.get(metric_id)?;
@@ -107,7 +102,26 @@ fn sign(x: f64) -> f64 {
     }
 }
 
+/// Per-session best e1RM for every exercise, one pass over the sets (the metric loop below asks for each pair many times).
+fn e1rm_table(sessions: &[FindingsSessionInput]) -> std::collections::HashMap<(&str, &str), Option<f64>> {
+    let mut out = std::collections::HashMap::new();
+    for s in sessions {
+        let mut per: Vec<(&str, Vec<crate::domain::e1rm::SetE1rm>)> = Vec::new();
+        for x in s.sets.iter().filter(|x| !x.is_warmup()) {
+            match per.iter_mut().find(|(id, _)| *id == x.exercise_id) {
+                Some(e) => e.1.push(set_e1rm(x)),
+                None => per.push((x.exercise_id.as_str(), vec![set_e1rm(x)])),
+            }
+        }
+        for (id, sets) in per {
+            out.insert((s.session_id.as_str(), id), session_e1rm(&sets));
+        }
+    }
+    out
+}
+
 pub fn condition_findings(sessions: &[FindingsSessionInput], condition_metrics: &[ConditionMetricDef]) -> Vec<ConditionFinding> {
+    let table = e1rm_table(sessions);
     let mut candidates: Vec<Candidate> = Vec::new();
     for metric in condition_metrics {
         let with_value: Vec<(&FindingsSessionInput, f64)> = sessions.iter().filter_map(|s| numeric_condition(s, &metric.id).map(|v| (s, v))).collect();
@@ -115,7 +129,7 @@ pub fn condition_findings(sessions: &[FindingsSessionInput], condition_metrics: 
             continue;
         }
         let med = median(&with_value.iter().map(|v| v.1).collect::<Vec<_>>());
-        let high_set: Vec<&str> = with_value.iter().filter(|v| v.1 > med).map(|v| v.0.session_id.as_str()).collect();
+        let high_set: std::collections::HashSet<&str> = with_value.iter().filter(|v| v.1 > med).map(|v| v.0.session_id.as_str()).collect();
         // insertion-ordered Map<exerciseId, name>; later names overwrite, position stays
         let mut exercises: Vec<(&str, &str)> = Vec::new();
         for (s, _) in &with_value {
@@ -132,7 +146,7 @@ pub fn condition_findings(sessions: &[FindingsSessionInput], condition_metrics: 
         for (exercise_id, exercise_name) in exercises {
             let mut pts: Vec<(&str, f64, f64)> = with_value
                 .iter()
-                .filter_map(|(s, _)| exercise_e1rm(s, exercise_id).map(|y| (s.session_id.as_str(), s.started_at / 86_400_000.0, y)))
+                .filter_map(|(s, _)| table.get(&(s.session_id.as_str(), exercise_id)).copied().flatten().map(|y| (s.session_id.as_str(), s.started_at / 86_400_000.0, y)))
                 .collect();
             pts.sort_by(|a, b| cmp_sub(a.1, b.1));
             if pts.len() < MIN_BUCKET_N * 2 {

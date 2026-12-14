@@ -16,7 +16,6 @@ use frog_domain::domain::stall::{comparable_sessions, lift_status, ComparableSes
 use frog_domain::domain::streak::compute_streak;
 use frog_domain::domain::units::{to_display_weight, unit_label};
 use frog_domain::findings::conditions::{condition_countdowns, condition_findings, ConditionMetricDef};
-use frog_domain::findings::recommendations::recommendations_for_exercise;
 use frog_domain::findings::teaser::{progression_findings, MIN_TREND_SESSIONS};
 use frog_domain::findings::types::{FindingsSessionInput, FindingsSet};
 use frog_domain::jsmath;
@@ -29,7 +28,7 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
-use super::incr::HistCore;
+use super::incr::{coach_stamp, plan_key, CoachMemo, HistCore};
 
 // ───────────────────────────── cache ─────────────────────────────
 
@@ -110,10 +109,26 @@ impl Hist {
 pub struct Cache {
     slot: RefCell<Option<Rc<Hist>>>,
     core: RefCell<HistCore>,
+    memo: RefCell<CoachMemo>,
 }
 impl Cache {
     pub fn new() -> Cache {
         Cache::default()
+    }
+    /// Coach evaluation for the progress "coach" segment: sessions patched by delta, per-exercise results reused for
+    /// exercises no write touched (see `incr::CoachMemo`). Call after `hist` for the same version.
+    pub fn coach(&self, src: &dyn ViewSource, env: &ViewEnv) -> frog_domain::coach::types::CoachResult {
+        let mut core = self.core.borrow_mut();
+        let sessions = core.take_coach(src, 2, coach_session);
+        let input = coach_input_with(src, env, sessions);
+        let plan = |id: &str| plan_key(&input, id);
+        let r = {
+            let mut memo = self.memo.borrow_mut();
+            let mut view = memo.begin(&core, coach_stamp(&input), &plan);
+            frog_domain::coach::evaluate::evaluate_coach_with(&input, &mut view)
+        };
+        core.put_coach(2, input.sessions);
+        r
     }
     pub fn hist(&self, src: &dyn ViewSource) -> Rc<Hist> {
         let mut g = self.slot.borrow_mut();
@@ -576,7 +591,7 @@ pub fn get_with(cache: &Cache, src: &dyn ViewSource, env: &ViewEnv, segment: &st
             })
         }
         "coach" => {
-            let extra = h.coach_out.get_or_init(|| serde_json::to_value(frog_domain::coach::evaluate::evaluate_coach(&coach_input(src, env))).unwrap_or(Value::Null)).clone();
+            let extra = h.coach_out.get_or_init(|| serde_json::to_value(cache.coach(src, env)).unwrap_or(Value::Null)).clone();
             Ok(ProgressView::Coach { range: range_s, extra })
         }
         other => Err(ViewError { code: "INVALID_ARGS", op: "progress.get", message: format!("unknown segment {other:?}; expected overview|strength|lab|volume|effort|body|coach") }),
@@ -669,43 +684,51 @@ fn overview(src: &dyn ViewSource, env: &ViewEnv, h: &Hist, range: &str) -> Progr
 
 // ───────────────────────────── coach input ─────────────────────────────
 
-pub fn coach_input(src: &dyn ViewSource, env: &ViewEnv) -> frog_domain::coach::types::CoachInput {
+/// One session's coach input (the per-session part of [`coach_input`]; also what the cache patches by delta).
+pub fn coach_session(src: &dyn ViewSource, s: &Session) -> frog_domain::coach::types::CoachSession {
     use frog_domain::coach::types::*;
     let num = |s: &Session, id: &str| s.condition_values.as_ref().and_then(|m| m.get(id)).and_then(|v| v.as_f64());
-    let mut sessions: Vec<CoachSession> = vec![];
-    for s in src.sessions() {
-        let exercises = src
-            .blocks_of_session(&s.id)
-            .into_iter()
-            .map(|b| {
-                let planned = match (b.planned_reps_min, b.planned_rir_min.or(b.planned_rir_max)) {
-                    (Some(rmin), Some(rirmin)) => Some(PlannedTarget {
-                        reps_min: rmin, reps_max: b.planned_reps_max.unwrap_or(rmin), rir_min: rirmin, rir_max: b.planned_rir_max.unwrap_or(rirmin),
-                        sets: b.planned_sets.unwrap_or(0.0), load_kg: b.planned_load_kg, per_set_rir: None, is_deload: b.planned_is_deload, first_set_max: b.planned_first_set_max,
-                        prescription_rule_id: b.prescription_rule_id.clone(),
-                    }),
-                    _ => None,
-                };
-                let sets = src
-                    .sets_of_block(&b.id)
-                    .into_iter()
-                    .map(|x| CoachSet {
-                        set_no: x.set_no as f64,
-                        side: match x.side.as_deref() { Some("left") => Some(Side::Left), Some("right") => Some(Side::Right), _ => None },
-                        set_type: x.set_type.clone(), weight_kg: x.weight_kg, reps: x.reps,
-                        rir_min: x.rir_min.or(x.rir), rir_max: x.rir_max.or(x.rir), completed: x.completed,
-                    })
-                    .collect();
-                SessionExercise { exercise_id: b.exercise_id.clone(), planned, sets }
-            })
-            .collect();
-        sessions.push(CoachSession {
-            id: s.id.clone(), started_at: s.started_at as f64, ended_at: s.ended_at.map(|e| e as f64),
-            sleep_h: num(s, "00000000-0000-4000-8000-0000000000a1"), stress: num(s, "00000000-0000-4000-8000-0000000000a5"),
-            carbs_g: num(s, "00000000-0000-4000-8000-0000000000a3"), caffeine_mg: num(s, "00000000-0000-4000-8000-0000000000a4"), exercises,
-        });
+    let exercises = src
+        .blocks_of_session(&s.id)
+        .into_iter()
+        .map(|b| {
+            let planned = match (b.planned_reps_min, b.planned_rir_min.or(b.planned_rir_max)) {
+                (Some(rmin), Some(rirmin)) => Some(PlannedTarget {
+                    reps_min: rmin, reps_max: b.planned_reps_max.unwrap_or(rmin), rir_min: rirmin, rir_max: b.planned_rir_max.unwrap_or(rirmin),
+                    sets: b.planned_sets.unwrap_or(0.0), load_kg: b.planned_load_kg, per_set_rir: None, is_deload: b.planned_is_deload, first_set_max: b.planned_first_set_max,
+                    prescription_rule_id: b.prescription_rule_id.clone(),
+                }),
+                _ => None,
+            };
+            let sets = src
+                .sets_of_block(&b.id)
+                .into_iter()
+                .map(|x| CoachSet {
+                    set_no: x.set_no as f64,
+                    side: match x.side.as_deref() { Some("left") => Some(Side::Left), Some("right") => Some(Side::Right), _ => None },
+                    set_type: x.set_type.clone(), weight_kg: x.weight_kg, reps: x.reps,
+                    rir_min: x.rir_min.or(x.rir), rir_max: x.rir_max.or(x.rir), completed: x.completed,
+                })
+                .collect();
+            SessionExercise { exercise_id: b.exercise_id.clone(), planned, sets }
+        })
+        .collect();
+    CoachSession {
+        id: s.id.clone(), started_at: s.started_at as f64, ended_at: s.ended_at.map(|e| e as f64),
+        sleep_h: num(s, "00000000-0000-4000-8000-0000000000a1"), stress: num(s, "00000000-0000-4000-8000-0000000000a5"),
+        carbs_g: num(s, "00000000-0000-4000-8000-0000000000a3"), caffeine_mg: num(s, "00000000-0000-4000-8000-0000000000a4"), exercises,
     }
-    sessions.sort_by(|a, b| a.started_at.partial_cmp(&b.started_at).unwrap_or(std::cmp::Ordering::Equal));
+}
+
+pub fn coach_input(src: &dyn ViewSource, env: &ViewEnv) -> frog_domain::coach::types::CoachInput {
+    let mut sessions: Vec<_> = src.sessions().iter().map(|s| coach_session(src, s)).collect();
+    sessions.sort_by(|a, b| a.started_at.partial_cmp(&b.started_at).unwrap_or(std::cmp::Ordering::Equal).then_with(|| a.id.cmp(&b.id)));
+    coach_input_with(src, env, sessions)
+}
+
+/// `coach_input` over already-built sessions (chronological).
+pub fn coach_input_with(src: &dyn ViewSource, env: &ViewEnv, sessions: Vec<frog_domain::coach::types::CoachSession>) -> frog_domain::coach::types::CoachInput {
+    use frog_domain::coach::types::*;
     let exercises = src
         .exercises()
         .iter()
@@ -761,7 +784,8 @@ fn findings_list(src: &dyn ViewSource, _env: &ViewEnv, h: &Hist) -> (Vec<Finding
     let covered: Vec<&str> = conds.iter().map(|c| c.condition_id.as_str()).collect();
     let mut out: Vec<Finding> = vec![];
     let mut recs: Vec<Recommendation> = vec![];
-    for t in &pf.trends {
+    let all_recs = frog_domain::findings::recommendations::recommendations_for_trends(fs, &pf.trends);
+    for (ti, t) in pf.trends.iter().enumerate() {
         let id = format!("trend:{}", t.exercise_id);
         out.push(Finding {
             id: id.clone(), kind: "trend".into(), title: format!("{} e1RM", t.exercise_name),
@@ -769,7 +793,7 @@ fn findings_list(src: &dyn ViewSource, _env: &ViewEnv, h: &Hist) -> (Vec<Finding
             confidence: conf_str(&t.confidence), evidence_label: None, exercise_id: Some(t.exercise_id.clone()), metric_id: None, sample_size: t.n,
             detail: to_map(serde_json::to_value(t).unwrap_or(Value::Null)),
         });
-        for (i, r) in recommendations_for_exercise(&t.exercise_id, fs, t).iter().enumerate() {
+        for (i, r) in all_recs[ti].iter().enumerate() {
             let rv = serde_json::to_value(r).unwrap_or(Value::Null);
             let kind = rv.get("kind").and_then(|k| k.as_str()).unwrap_or("").to_string();
             let text = match kind.as_str() {

@@ -10,7 +10,6 @@ use super::common::*;
 use super::history::{HistoryIndex, Idx};
 use super::source::*;
 use super::types::*;
-use frog_domain::coach::evaluate::evaluate_coach;
 use frog_domain::coach::types as ct;
 use frog_domain::domain::anatomy::muscle_label;
 use frog_domain::domain::plan::{last_performed_by_routine, suggest_routine_id, PlanHistoryEntry, PlanRoutine};
@@ -65,34 +64,41 @@ fn planned_of(b: &SessionExercise) -> Option<ct::PlannedTarget> {
 
 /// Builds the coach input the way the app glue must: all sessions (finished + active), library exercises, plan slots
 /// of the routine on offer, prefs (dismissed events, rules off, enabled, tz id), bodyweight entries.
+/// One session's coach input for `today` (blocks, planned targets, sets, readiness values).
+pub fn coach_session(src: &dyn ViewSource, s: &Session) -> ct::CoachSession {
+    ct::CoachSession {
+        id: s.id.clone(), started_at: s.started_at as f64, ended_at: s.ended_at.map(|e| e as f64),
+        sleep_h: num(&s.condition_values, SLEEP), stress: num(&s.condition_values, STRESS),
+        carbs_g: num(&s.condition_values, CARBS), caffeine_mg: num(&s.condition_values, CAFFEINE),
+        exercises: src
+            .blocks_of_session(&s.id)
+            .into_iter()
+            .map(|b| ct::SessionExercise {
+                exercise_id: b.exercise_id.clone(),
+                planned: planned_of(b),
+                sets: src
+                    .sets_of_block(&b.id)
+                    .into_iter()
+                    .map(|x| ct::CoachSet {
+                        set_no: x.set_no as f64,
+                        side: match x.side.as_deref() { Some("left") => Some(ct::Side::Left), Some("right") => Some(ct::Side::Right), _ => None },
+                        set_type: x.set_type.clone(), weight_kg: x.weight_kg, reps: x.reps,
+                        rir_min: x.rir_min.or(x.rir), rir_max: x.rir_max.or(x.rir), completed: x.completed,
+                    })
+                    .collect(),
+            })
+            .collect(),
+    }
+}
+
 pub fn coach_input(src: &dyn ViewSource, env: &ViewEnv, plan_routine: Option<&str>) -> ct::CoachInput {
-    let sessions = src
-        .sessions()
-        .iter()
-        .map(|s| ct::CoachSession {
-            id: s.id.clone(), started_at: s.started_at as f64, ended_at: s.ended_at.map(|e| e as f64),
-            sleep_h: num(&s.condition_values, SLEEP), stress: num(&s.condition_values, STRESS),
-            carbs_g: num(&s.condition_values, CARBS), caffeine_mg: num(&s.condition_values, CAFFEINE),
-            exercises: src
-                .blocks_of_session(&s.id)
-                .into_iter()
-                .map(|b| ct::SessionExercise {
-                    exercise_id: b.exercise_id.clone(),
-                    planned: planned_of(b),
-                    sets: src
-                        .sets_of_block(&b.id)
-                        .into_iter()
-                        .map(|x| ct::CoachSet {
-                            set_no: x.set_no as f64,
-                            side: match x.side.as_deref() { Some("left") => Some(ct::Side::Left), Some("right") => Some(ct::Side::Right), _ => None },
-                            set_type: x.set_type.clone(), weight_kg: x.weight_kg, reps: x.reps,
-                            rir_min: x.rir_min.or(x.rir), rir_max: x.rir_max.or(x.rir), completed: x.completed,
-                        })
-                        .collect(),
-                })
-                .collect(),
-        })
-        .collect();
+    let mut sessions: Vec<ct::CoachSession> = src.sessions().iter().map(|s| coach_session(src, s)).collect();
+    sessions.sort_by(|a, b| a.started_at.partial_cmp(&b.started_at).unwrap_or(std::cmp::Ordering::Equal).then_with(|| a.id.cmp(&b.id)));
+    coach_input_with(src, env, plan_routine, sessions)
+}
+
+/// `coach_input` over already-built sessions (chronological).
+pub fn coach_input_with(src: &dyn ViewSource, env: &ViewEnv, plan_routine: Option<&str>, sessions: Vec<ct::CoachSession>) -> ct::CoachInput {
     let exercises = src
         .exercises()
         .iter()
@@ -199,7 +205,7 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
         match g.as_ref() {
             Some((k, r)) if *k == key => r.clone(),
             _ => {
-                let r = Arc::new(evaluate_coach(&coach_input(src, env, suggested.as_deref())));
+                let r = Arc::new(hist.coach(src, env, suggested.as_deref()));
                 *g = Some((key, r.clone()));
                 r
             }
