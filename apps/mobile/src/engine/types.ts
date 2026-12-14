@@ -595,10 +595,14 @@ export type ProgressView =
       muscleSets: { muscle: string; label: string; sets: number; target: [number, number] | null; band: "low" | "ok" | "high" }[];
       weeklyVolume: SeriesPoint[];
       bodyweight: SeriesPoint[];
+      /** WP9 optional: share of working sets with RIR logged (Effort segment). */
+      rirCoverage?: { coverage: number | null; n: number };
     }
   | {
       segment: "strength"; range: ProgressRange;
-      lifts: { exerciseId: Id; name: string; bestE1rmKg: number | null; deltaKg: number | null; stalled: boolean; series: SeriesPoint[] }[];
+      lifts: { exerciseId: Id; name: string; bestE1rmKg: number | null; deltaKg: number | null; stalled: boolean; series: SeriesPoint[];
+        /** WP9 optional: last set's RIR per recent session, oldest to newest (null = not logged). */
+        lastRirs?: (number | null)[] }[];
     }
   | { segment: "lab"; range: ProgressRange; findings: Finding[]; teaser: string | null };
 
@@ -612,8 +616,12 @@ export type FindingsView = { findings: Finding[]; recommendations: { id: string;
 export type RecordRow = { exerciseId: Id; exerciseName: string; kind: "e1rm" | "weight" | "reps" | "volume"; valueKg: number | null; reps: number | null; at: Ms; sessionId: Id };
 export type RecordsView = { records: RecordRow[]; recent: RecordRow[]; total: number };
 
-export type MonthlyReport = { month: string; sessions: number; sets: number; volumeKg: number; prCount: number; topExercises: { exerciseId: Id; name: string; sets: number }[]; muscleSets: { muscle: string; sets: number }[]; narrative: string[] };
-export type YearReview = { year: number; sessions: number; sets: number; volumeKg: number; hoursTrained: number; prCount: number; bestMonth: string | null; topExercises: { exerciseId: Id; name: string; sets: number }[]; streakWeeks: number };
+export type MonthlyReport = { month: string; sessions: number; sets: number; volumeKg: number; prCount: number; topExercises: { exerciseId: Id; name: string; sets: number }[]; muscleSets: { muscle: string; sets: number }[]; narrative: string[];
+  /** WP9 optional: local dates trained this month, and prior month's muscle sets for the split comparison. */
+  trainingDays?: LocalDate[]; prevMuscleSets?: { muscle: string; sets: number }[] };
+export type YearReview = { year: number; sessions: number; sets: number; volumeKg: number; hoursTrained: number; prCount: number; bestMonth: string | null; topExercises: { exerciseId: Id; name: string; sets: number }[]; streakWeeks: number;
+  /** WP9 optional: sets per coarse region (Top muscle regions slide). */
+  regionSets?: { muscle: string; sets: number }[] };
 
 export type TrainerView = {
   program: Program | null;
