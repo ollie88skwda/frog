@@ -16,7 +16,8 @@
       },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSSupportsLiveActivities": true
+        "NSSupportsLiveActivities": true,
+        "FrogConvexURL": "https://bright-corgi-983.convex.cloud"
       },
       "privacyManifests": {
         "NSPrivacyAccessedAPITypes": [

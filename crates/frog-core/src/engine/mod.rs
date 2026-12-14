@@ -1,6 +1,8 @@
 //! Engine facade (WP15): one process-wide engine = store + sync engine + listener + transport + server URL.
 //! The uniffi surface in `crate::ffi` is a thin shell over this module; everything here is plain Rust so tests
 //! can drive it with a `memory`/ureq transport without the Swift side.
+pub mod views;
+mod online;
 use crate::store::db::OpenOpts;
 use crate::store::{EngineError, Store};
 use crate::sync::engine::{EngineConfig, FixedToken, SyncEngine};
@@ -13,7 +15,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 /// Placeholder base URL baked into the sync engine; `ServerUrlTransport` swaps it for the live server URL so
 /// `engineSetServerUrl` may arrive before or after boot (and the sync engine keeps its backoff state).
-const BASE: &str = "http://frog-server.invalid";
+pub(crate) const BASE: &str = "http://frog-server.invalid";
 
 pub type EventSink = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
@@ -30,7 +32,7 @@ pub fn wiring() -> &'static Wiring {
     W.get_or_init(Wiring::default)
 }
 
-struct ServerUrlTransport;
+pub(crate) struct ServerUrlTransport;
 impl HttpTransport for ServerUrlTransport {
     fn post(&self, url: &str, bearer: &str, body: &str, timeout_ms: u64) -> Result<HttpResponse, TransportError> {
         let w = wiring();
@@ -57,7 +59,9 @@ fn emit(event: &str, payload: &Value) {
 /// THE single registration point for read view models (WP4). The integrator adds
 /// `crate::views::register(store)` here; it must call `store.register("today.get", handler)` etc.
 /// Until then those methods answer UNKNOWN_METHOD.
-pub fn register_views(_store: &Arc<Store>) {}
+pub fn register_views(store: &Arc<Store>) {
+    views::register(store);
+}
 
 fn sync_err_to_engine(e: crate::sync::SyncError) -> EngineError {
     let mut x = EngineError::new(&e.code, e.message);
@@ -194,14 +198,20 @@ pub fn call_widget(method: &str, args_json: &str) -> String {
         None => envelope_err(EngineError::new("NOT_BOOTED", "engine not booted"), method),
     }
 }
-/// Online-only methods (media.put, token.*, exercise.publish, account.delete) are not implemented in the engine yet.
-pub fn call_async(method: &str, _args_json: &str) -> String {
-    if get().is_none() {
+/// Online-only methods (media.put, token.*, exercise.publish, account.delete): see `online.rs`. Blocking; Swift runs it
+/// off the JS thread.
+pub fn call_async(method: &str, args_json: &str) -> String {
+    let Some(e) = get() else {
         return envelope_err(EngineError::new("NOT_BOOTED", "engine not booted"), method);
+    };
+    let r = serde_json::from_str::<Value>(if args_json.is_empty() { "{}" } else { args_json }).map_err(EngineError::from).and_then(|a| online::call(&e.store, method, &a));
+    match r {
+        Ok(v) => envelope_ok(v),
+        Err(x) => envelope_err(x, method),
     }
-    envelope_err(EngineError::new("UNKNOWN_METHOD", "online-only method is not implemented in this engine build").with_next("tracked for the media/token/publish work package"), method)
 }
 pub fn sync_run(jwt: &str) -> String {
+    online::remember_jwt(jwt);
     match get() {
         Some(e) => envelope_ok(e.sync_run(jwt)),
         None => envelope_err(EngineError::new("NOT_BOOTED", "engine not booted"), "sync.run"),
