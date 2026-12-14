@@ -55,10 +55,19 @@ pub fn update_values(tx: &Tx, routine_id: &str, performed: &[PerformedBlock]) ->
         exs.push(RoutineExerciseRows { id: re["id"].as_str().unwrap_or_default().into(), sets });
     }
     let patches = plan_update_values(&exs, performed);
+    let mut changed = 0;
     for p in &patches {
+        // routineUpdated must mean "a target actually changed": skip patches that rewrite identical values.
+        if let Some(cur) = tx.get("routine_sets", &p.id)? {
+            let same = |k: &str, v: Option<f64>| cur.get(k).and_then(Value::as_f64) == v;
+            if same("targetWeightKg", p.target_weight_kg) && same("targetReps", p.target_reps) && same("targetDurationSec", p.target_duration_sec) && same("targetDistanceM", p.target_distance_m) {
+                continue;
+            }
+        }
+        changed += 1;
         tx.patch("routine_sets", &p.id, row(&[("targetWeightKg", json!(p.target_weight_kg)), ("targetReps", json!(p.target_reps)), ("targetDurationSec", json!(p.target_duration_sec)), ("targetDistanceM", json!(p.target_distance_m))]))?;
     }
-    Ok(patches.len())
+    Ok(changed)
 }
 
 /// performed values of a finished session grouped per routineExerciseId (web `handleFinish`: dense setNo per group).

@@ -13,6 +13,7 @@ pub mod read;
 pub mod meta;
 pub mod seed;
 pub mod apply;
+pub mod view_source;
 mod ops_session;
 mod ops_library;
 mod ops_routine;
