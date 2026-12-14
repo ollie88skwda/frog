@@ -3,6 +3,7 @@
 # Usage: bash modules/frog-core/scripts/build-bridge.sh [stub|real]   (default real = crates/frog-core)
 # stub = rust-stub/ (WP5b stand-in until WP1/WP3 export the FFI.md surface from crates/frog-core).
 set -euo pipefail
+export PATH="$HOME/.cargo/bin:$PATH"
 MODE="${1:-real}"
 MOD="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$(cd "$MOD/../../../.." && pwd)"
