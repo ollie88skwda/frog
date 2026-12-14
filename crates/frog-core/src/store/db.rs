@@ -6,6 +6,7 @@ use super::outbox;
 use super::read::{RowQuery, RowSource};
 use super::rowconv::{param, row_from_sql, to_sql, Row};
 use super::schema::{self, Migration, Schema, TableMeta};
+use crate::views::source::Change;
 use rusqlite::{params_from_iter, types::Value as Sql, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -20,6 +21,52 @@ pub struct ChangeEvent {
     pub tables: Vec<String>,
     /// local | sync | widget | wipe
     pub source: &'static str,
+    /// Every row written, `(table, id)`, when the writer could say (insert, patch, soft/cascade delete, server apply,
+    /// sync pull). `None` = unknown (wipe, snapshot, a table without recorded rows): consumers reload whole tables.
+    pub rows: Option<Vec<(String, String)>>,
+    /// One view [`Change`] per written row, with the parents the row had at write time (children first on cascades).
+    pub changes: Vec<Change>,
+}
+
+/// Rows written since the last event, with their view changes.
+#[derive(Default, Debug)]
+pub(crate) struct Rec {
+    pub rows: Vec<(String, String)>,
+    pub changes: Vec<Change>,
+}
+impl Rec {
+    /// Notes `table`/`id`; `before`/`after` are the row's states around the write (parents are read from them).
+    pub(crate) fn note(&mut self, c: &Connection, sch: &Schema, table: &str, id: &str, before: Option<&Row>, after: Option<&Row>) {
+        self.rows.push((table.to_string(), id.to_string()));
+        let mut seen: Vec<Change> = vec![];
+        for r in [before, after].into_iter().flatten() {
+            let ch = match table {
+                "sessions" => Change::Session { session_id: id.to_string() },
+                "session_exercises" => match r.get("sessionId").and_then(Value::as_str) {
+                    Some(sid) if !sid.is_empty() => Change::Block { block_id: id.to_string(), session_id: sid.to_string() },
+                    _ => Change::Other,
+                },
+                "set_logs" => {
+                    let block_id = r.get("sessionExerciseId").and_then(Value::as_str).unwrap_or_default().to_string();
+                    let session = sch
+                        .table("session_exercises")
+                        .ok()
+                        .and_then(|m| get_row(c, m, &block_id).ok().flatten())
+                        .and_then(|b| b.get("sessionId").and_then(Value::as_str).map(String::from))
+                        .filter(|s| !s.is_empty());
+                    match session {
+                        Some(session_id) => Change::Set { block_id, session_id },
+                        None => Change::Other, // parent not visible yet (set pulled before its block): full rebuild
+                    }
+                }
+                _ => Change::Other,
+            };
+            if !seen.contains(&ch) {
+                seen.push(ch);
+            }
+        }
+        self.changes.extend(seen);
+    }
 }
 
 pub type Listener = Arc<dyn Fn(&ChangeEvent) + Send + Sync>;
@@ -39,6 +86,8 @@ pub struct Store {
     pub(crate) dir: PathBuf,
     pub(crate) clock: Clock,
     seq: AtomicU64,
+    /// Rows written by paths that emit later without row info (sync pull's `SyncTx`); drained by the next `emit`.
+    rec: Mutex<Rec>,
     listeners: Mutex<Vec<Listener>>,
     pub(crate) handlers: Mutex<std::collections::HashMap<String, Handler>>,
     pub warmup_ms: u64,
@@ -94,6 +143,7 @@ impl Store {
             dir: dir.to_path_buf(),
             clock: opts.clock,
             seq: AtomicU64::new(0),
+            rec: Mutex::new(Rec::default()),
             listeners: Mutex::new(vec![]),
             handlers: Mutex::new(Default::default()),
             warmup_ms: 0,
@@ -139,11 +189,26 @@ impl Store {
     pub fn on_change(&self, f: Listener) {
         self.listeners.lock().expect("listeners").push(f);
     }
+    /// Notes a written row for the next event (paths that emit separately from the write, e.g. sync pull).
+    pub(crate) fn record_row(&self, c: &Connection, table: &str, id: &str, before: Option<&Row>, after: Option<&Row>) {
+        self.rec.lock().expect("rec").note(c, &self.schema, table, id, before, after);
+    }
     pub(crate) fn emit(&self, tables: Vec<String>, source: &'static str) {
+        self.emit_rows(tables, source, Rec::default());
+    }
+    /// Emits one event; `rec` is merged with rows recorded via `record_row`. A table with no recorded row (or `*`)
+    /// makes the event row-less, so consumers reload that table instead of patching.
+    pub(crate) fn emit_rows(&self, tables: Vec<String>, source: &'static str, mut rec: Rec) {
+        {
+            let mut g = self.rec.lock().expect("rec");
+            rec.rows.append(&mut g.rows);
+            rec.changes.append(&mut g.changes);
+        }
         if tables.is_empty() {
             return;
         }
-        let ev = ChangeEvent { seq: self.seq.fetch_add(1, Ordering::SeqCst) + 1, tables, source };
+        let covered = !tables.iter().any(|t| t == "*") && tables.iter().all(|t| rec.rows.iter().any(|(rt, _)| rt == t));
+        let ev = ChangeEvent { seq: self.seq.fetch_add(1, Ordering::SeqCst) + 1, tables, source, rows: covered.then_some(rec.rows), changes: rec.changes };
         let ls = self.listeners.lock().expect("listeners").clone();
         for l in ls {
             l(&ev);
@@ -157,17 +222,18 @@ impl Store {
     /// Runs `f` in one write transaction on the writer connection (owner stamped, outbox ops written).
     /// Commits and emits one change event on success; rolls back and emits nothing on error.
     pub fn write<T>(&self, source: &'static str, f: impl FnOnce(&Tx) -> R<T>) -> R<T> {
-        let (out, tables) = {
+        let (out, tables, rows) = {
             let mut conn = self.writer.lock().expect("store writer lock");
             let t = conn.transaction()?;
             let user = meta_get(&t, "userId")?;
-            let tx = Tx { t: &t, schema: &self.schema, now: self.now(), user, changed: RefCell::new(BTreeSet::new()) };
+            let tx = Tx { t: &t, schema: &self.schema, now: self.now(), user, changed: RefCell::new(BTreeSet::new()), rows: RefCell::new(Rec::default()) };
             let out = f(&tx)?;
             let tables: Vec<String> = tx.changed.into_inner().into_iter().collect();
+            let rows = tx.rows.into_inner();
             t.commit()?;
-            (out, tables)
+            (out, tables, rows)
         };
-        self.emit(tables, SOURCE.with(|s| s.get()).unwrap_or(source));
+        self.emit_rows(tables, SOURCE.with(|s| s.get()).unwrap_or(source), rows);
         Ok(out)
     }
 
@@ -276,6 +342,7 @@ pub struct Tx<'a> {
     pub now: i64,
     pub user: Option<String>,
     pub(crate) changed: RefCell<BTreeSet<String>>,
+    pub(crate) rows: RefCell<Rec>,
 }
 
 impl RowSource for Tx<'_> {
@@ -299,6 +366,11 @@ impl<'a> Tx<'a> {
     }
     pub fn mark(&self, table: &str) {
         self.changed.borrow_mut().insert(table.to_string());
+    }
+    /// Marks the table changed and notes the written row (for the views' change feed).
+    pub fn mark_row(&self, table: &str, id: &str, before: Option<&Row>, after: Option<&Row>) {
+        self.mark(table);
+        self.rows.borrow_mut().note(self.t, self.schema, table, id, before, after);
     }
     pub fn new_id(&self) -> R<String> {
         new_uuid(self.t)
@@ -392,7 +464,7 @@ impl<'a> Tx<'a> {
         let args: Vec<Sql> = m.cols.iter().map(|c| to_sql(c.kind, row.get(&c.name).unwrap_or(&Value::Null))).collect();
         self.t.prepare_cached(&sql)?.execute(params_from_iter(args))?;
         outbox::enqueue(self.t, &user, self.now, "put", table, &id, &Value::Object(row.clone()))?;
-        self.mark(table);
+        self.mark_row(table, &id, None, Some(&row));
         Ok(row)
     }
 
@@ -422,7 +494,7 @@ impl<'a> Tx<'a> {
         self.t.prepare_cached(&format!("UPDATE \"{table}\" SET {set}, _dirty=1 WHERE id=?"))?.execute(params_from_iter(args))?;
         let body: Row = changed.iter().map(|k| ((*k).clone(), fields[*k].clone())).collect();
         outbox::enqueue(self.t, &user, self.now, "patch", table, id, &Value::Object(body))?;
-        self.mark(table);
+        self.mark_row(table, id, Some(&before), Some(&row));
         Ok(row)
     }
 
@@ -439,7 +511,7 @@ impl<'a> Tx<'a> {
         }
         self.t.prepare_cached(&format!("UPDATE \"{table}\" SET deletedAt=?1, updatedAt=?1, _dirty=1 WHERE id=?2"))?.execute(rusqlite::params![self.now as f64, id])?;
         outbox::enqueue(self.t, &user, self.now, "delete", table, id, &json!({"deletedAt": self.now, "updatedAt": self.now}))?;
-        self.mark(table);
+        self.mark_row(table, id, Some(&row), Some(&row));
         Ok(())
     }
 

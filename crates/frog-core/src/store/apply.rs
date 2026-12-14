@@ -12,6 +12,7 @@ impl Store {
     /// Upserts `rows` of `table` in one transaction. Returns how many rows changed locally. Emits one event (source `sync`).
     pub fn apply_server_rows(&self, table: &str, rows: &[Row]) -> R<usize> {
         let m = self.schema.table(table)?;
+        let mut rec = super::db::Rec::default();
         let n = self.with_writer(|c| {
             let tx = c.transaction()?;
             let mut n = 0;
@@ -44,12 +45,13 @@ impl Store {
                 args.push(rusqlite::types::Value::Integer(dirty as i64));
                 tx.prepare_cached(&sql)?.execute(params_from_iter(args))?;
                 n += 1;
+                rec.note(&tx, &self.schema, table, id, local.as_ref(), Some(&merged));
             }
             tx.commit()?;
             Ok(n)
         })?;
         if n > 0 {
-            self.emit(vec![table.to_string()], "sync");
+            self.emit_rows(vec![table.to_string()], "sync", rec);
         }
         Ok(n)
     }
@@ -57,12 +59,18 @@ impl Store {
     /// `op:"gone"`: the server no longer has/exposes the row; drop it locally (and any queued ops for it).
     pub fn apply_gone(&self, table: &str, id: &str) -> R<()> {
         self.schema.table(table)?;
+        let mut rec = super::db::Rec::default();
         self.with_writer(|c| {
+            let m = self.schema.table(table)?;
+            let before = get_row(c, m, id)?;
+            if let Some(b) = &before {
+                rec.note(c, &self.schema, table, id, Some(b), None);
+            }
             c.execute(&format!("DELETE FROM \"{table}\" WHERE id=?1"), [id])?;
             c.execute("DELETE FROM outbox WHERE tbl=?1 AND rowId=?2", [table, id])?;
             Ok(())
         })?;
-        self.emit(vec![table.to_string()], "sync");
+        self.emit_rows(vec![table.to_string()], "sync", rec);
         Ok(())
     }
 }

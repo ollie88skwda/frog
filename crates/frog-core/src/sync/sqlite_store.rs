@@ -73,6 +73,7 @@ impl SyncTx for SqlTx<'_> {
                 r.insert("ownerId".into(), Value::String(u)); // widget-imported own rows
             }
         }
+        let before = get_row(self.c, m, id).map_err(se_eng)?;
         let dirty = !self.live_ops(table, id)?.is_empty();
         let cols = m.cols.iter().map(|c| format!("\"{}\"", c.name)).collect::<Vec<_>>().join(",");
         let ph = vec!["?"; m.cols.len()].join(",");
@@ -81,11 +82,16 @@ impl SyncTx for SqlTx<'_> {
         let mut args: Vec<rusqlite::types::Value> = m.cols.iter().map(|c| to_sql(c.kind, r.get(&c.name).unwrap_or(&Value::Null))).collect();
         args.push(rusqlite::types::Value::Integer(dirty as i64));
         self.c.prepare_cached(&sql).and_then(|mut s| s.execute(params_from_iter(args))).map_err(se)?;
+        self.store.record_row(self.c, table, id, before.as_ref(), Some(&r));
         Ok(())
     }
     fn delete_row(&mut self, table: &str, id: &str) -> StoreResult<()> {
-        self.store.schema().table(table).map_err(se_eng)?;
+        let m = self.store.schema().table(table).map_err(se_eng)?;
+        let before = get_row(self.c, m, id).map_err(se_eng)?;
         self.c.execute(&format!("DELETE FROM \"{table}\" WHERE id=?1"), [id]).map_err(se)?;
+        if let Some(b) = &before {
+            self.store.record_row(self.c, table, id, Some(b), None);
+        }
         Ok(())
     }
     fn find_rows(&mut self, table: &str, field: &str, value: &Value) -> StoreResult<Vec<Value>> {
