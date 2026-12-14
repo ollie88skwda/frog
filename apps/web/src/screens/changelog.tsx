@@ -31,7 +31,10 @@ function renderInline(text: string): ReactNode[] {
     }
     if (part.startsWith("`") && part.endsWith("`")) {
       return (
-        <code key={key} className="rounded-sm bg-surface-2 px-1 text-2xs">
+        <code
+          key={key}
+          className="rounded-sm bg-surface-2 px-1 text-2xs [overflow-wrap:anywhere]"
+        >
           {part.slice(1, -1)}
         </code>
       );
@@ -129,8 +132,12 @@ function EntryCard({
           {entry.section}
         </span>
       </div>
-      {entry.title && <h3 className="text-sm font-medium">{entry.title}</h3>}
-      <p className="whitespace-pre-line text-xs text-ink-2">
+      {entry.title && (
+        <h3 className="text-sm font-medium [overflow-wrap:anywhere]">
+          {entry.title}
+        </h3>
+      )}
+      <p className="whitespace-pre-line text-xs text-ink-2 [overflow-wrap:anywhere]">
         {renderInline(entry.body)}
       </p>
     </div>

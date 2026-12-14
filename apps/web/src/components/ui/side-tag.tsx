@@ -40,7 +40,7 @@ export function SideTag({
       aria-label={aria}
       data-testid={testId}
       className={cn(
-        "num inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-xs bg-surface-2 px-1 align-baseline text-[11px] leading-none font-bold tracking-normal text-soft",
+        "num inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-xs bg-surface-2 px-1 align-baseline text-2xs leading-none font-bold tracking-normal text-soft",
         className,
       )}
     >

@@ -243,7 +243,7 @@ export default function ProfileScreen() {
                       state={s.endedAt != null ? "done" : "partial"}
                       progress={0.5}
                     />
-                    <span className="truncate text-sm">
+                    <span className="line-clamp-2 text-sm">
                       {s.title ?? formatDate(s.startedAt)}
                     </span>
                   </span>

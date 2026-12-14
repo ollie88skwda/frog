@@ -6,7 +6,7 @@ import {
   type Tier,
 } from "@frog/core";
 import { Barbell, Star } from "@phosphor-icons/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 
@@ -158,20 +158,24 @@ export function ExerciseThumb({
   size?: "sm" | "lg";
   className?: string;
 }) {
+  // A dead image URL (third-party host 404) shows the same glyph as "no photo".
+  const [failed, setFailed] = useState<string | null>(null);
+  const shown = imageUrl && failed !== imageUrl ? imageUrl : null;
   return (
     <span
       className={cn(
         "flex shrink-0 items-center justify-center",
-        imageUrl ? "bg-white" : "bg-surface-2",
+        shown ? "bg-white" : "bg-surface-2",
         size === "sm" ? "size-6" : "size-16",
         className,
       )}
     >
-      {imageUrl ? (
+      {shown ? (
         <img
-          src={imageUrl}
+          src={shown}
           alt={name}
           loading="lazy"
+          onError={() => setFailed(shown)}
           className="size-full object-contain"
         />
       ) : (
@@ -280,7 +284,7 @@ export function ExerciseRibbon({
         <div className="flex min-w-0 items-center gap-2">
           <span
             className={cn(
-              "truncate text-sm font-semibold",
+              "line-clamp-2 text-sm font-semibold",
               tierNameClass(tier),
             )}
           >
@@ -289,10 +293,12 @@ export function ExerciseRibbon({
         </div>
         <JointActionRatings exercise={exercise} className="mt-2" />
         {machine && (
-          <div className="mt-2 flex items-center gap-1 truncate text-2xs text-faint">
+          <div className="mt-2 flex min-w-0 items-center gap-1 text-2xs text-faint">
             <Barbell className="size-3 shrink-0" />
-            {machine.brand ? `${machine.brand} · ` : ""}
-            {machine.name}
+            <span className="line-clamp-2 min-w-0">
+              {machine.brand ? `${machine.brand} · ` : ""}
+              {machine.name}
+            </span>
           </div>
         )}
       </div>

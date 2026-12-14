@@ -87,7 +87,7 @@ export default function HistoryScreen() {
                       <span className="truncate text-sm">
                         {s.title ?? formatDate(s.startedAt)}
                       </span>
-                      <span className="num truncate text-xs text-faint">
+                      <span className="num line-clamp-2 text-xs text-faint">
                         {s.title != null && `${formatDate(s.startedAt)}`}
                         {s.title != null && summary?.get(s.id) && " · "}
                         {summary?.get(s.id) &&

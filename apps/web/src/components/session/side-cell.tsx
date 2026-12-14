@@ -30,7 +30,7 @@ export function SideCell({
     >
       <SideTag
         side={side}
-        className="h-5 min-w-5 rounded-xs bg-ink-2 px-1 text-[13px] text-bg"
+        className="h-5 min-w-5 rounded-xs bg-ink-2 px-1 text-[14px] text-bg"
       />
       {children}
     </span>
