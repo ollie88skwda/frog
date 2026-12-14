@@ -133,9 +133,32 @@ pub struct ViewEnv {
     pub first_weekday: i64,
 }
 
+/// One committed write, as reported by [`ViewSource::changes_since`]. Ids are of the row written (insert, update,
+/// soft delete or cascade delete alike). Parent ids are what the row pointed at at write time, so a delete can
+/// still be attributed to its session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Change {
+    /// A `sessions` row.
+    Session { session_id: String },
+    /// A `sessionExercises` row (block) and its owning session.
+    Block { block_id: String, session_id: String },
+    /// A `setLogs` row, its block and the block's session.
+    Set { block_id: String, session_id: String },
+    /// Any other table (exercises, measurements, prefs, media, routines, coach events, ...): views fall back to
+    /// a full rebuild of whatever depends on them.
+    Other,
+}
+
 pub trait ViewSource {
     /// Bumps on any write; derived caches key on it.
     fn version(&self) -> u64;
+
+    /// Writes committed after `version` up to and including `self.version()`, oldest first, so caches can
+    /// update by delta. `None` = unknown (snapshot, import, wipe, sign-out, log truncated, or not supported):
+    /// caches rebuild fully. Default `None` keeps a thin source correct.
+    fn changes_since(&self, _version: u64) -> Option<Vec<Change>> {
+        None
+    }
 
     fn user_prefs(&self) -> Option<&UserPrefs>;
     fn sessions(&self) -> &[Session];
@@ -233,6 +256,10 @@ pub struct MemSource {
     ix_sets_of_block: HashMap<String, Vec<usize>>,
     ix_rex_of_routine: HashMap<String, Vec<usize>>,
     ix_rset_of_rex: HashMap<String, Vec<usize>>,
+    ix_set: HashMap<String, usize>,
+    // change log for `changes_since`: (version after the write, change); versions <= `log_floor` are unknown.
+    log: Vec<(u64, Change)>,
+    log_floor: u64,
 }
 
 impl MemSource {
@@ -285,6 +312,9 @@ impl MemSource {
     /// Rebuild indexes; call after mutating the public vecs (and bump `version`).
     pub fn reindex(&mut self) {
         self.version += 1;
+        self.log.clear();
+        self.log_floor = self.version;
+        self.ix_set = self.set_logs.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
         self.ix_session = self.sessions.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
         self.ix_exercise = self.exercises.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
         self.ix_block = self.session_exercises.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
@@ -309,9 +339,150 @@ impl MemSource {
     }
 }
 
+// ── incremental writes (each bumps `version` once and records a `Change`; indexes stay O(1) per write) ──
+impl MemSource {
+    fn note(&mut self, c: Change) {
+        self.version += 1;
+        self.log.push((self.version, c));
+    }
+    fn ix_remove(map: &mut HashMap<String, Vec<usize>>, key: &str, pos: usize) {
+        if let Some(v) = map.get_mut(key) {
+            v.retain(|&i| i != pos);
+        }
+    }
+    fn ix_repoint(map: &mut HashMap<String, Vec<usize>>, key: &str, from: usize, to: usize) {
+        if let Some(v) = map.get_mut(key) {
+            for i in v.iter_mut() {
+                if *i == from {
+                    *i = to;
+                }
+            }
+        }
+    }
+    fn session_of_block(&self, block_id: &str) -> String {
+        self.ix_block.get(block_id).and_then(|&i| self.session_exercises.get(i)).map(|b| b.session_id.clone()).unwrap_or_default()
+    }
+    /// Insert or replace a set row (by id).
+    pub fn upsert_set(&mut self, r: SetLog) {
+        let (block_id, session_id) = (r.session_exercise_id.clone(), self.session_of_block(&r.session_exercise_id));
+        if let Some(&i) = self.ix_set.get(&r.id) {
+            let old_block = self.set_logs[i].session_exercise_id.clone();
+            if old_block != r.session_exercise_id {
+                Self::ix_remove(&mut self.ix_sets_of_block, &old_block, i);
+                self.ix_sets_of_block.entry(r.session_exercise_id.clone()).or_default().push(i);
+                let old_session = self.session_of_block(&old_block);
+                self.note(Change::Set { block_id: old_block, session_id: old_session });
+            }
+            self.set_logs[i] = r;
+        } else {
+            let i = self.set_logs.len();
+            self.ix_set.insert(r.id.clone(), i);
+            self.ix_sets_of_block.entry(r.session_exercise_id.clone()).or_default().push(i);
+            self.set_logs.push(r);
+        }
+        self.note(Change::Set { block_id, session_id });
+    }
+    /// Remove a set row (a soft delete: the trait only exposes live rows).
+    pub fn delete_set(&mut self, id: &str) {
+        let Some(i) = self.ix_set.remove(id) else { return };
+        let block_id = self.set_logs[i].session_exercise_id.clone();
+        Self::ix_remove(&mut self.ix_sets_of_block, &block_id, i);
+        let last = self.set_logs.len() - 1;
+        if i != last {
+            let moved_block = self.set_logs[last].session_exercise_id.clone();
+            let moved_id = self.set_logs[last].id.clone();
+            Self::ix_repoint(&mut self.ix_sets_of_block, &moved_block, last, i);
+            self.ix_set.insert(moved_id, i);
+        }
+        self.set_logs.swap_remove(i);
+        let session_id = self.session_of_block(&block_id);
+        self.note(Change::Set { block_id, session_id });
+    }
+    /// Insert or replace a session row.
+    pub fn upsert_session(&mut self, r: Session) {
+        let id = r.id.clone();
+        match self.ix_session.get(&id) {
+            Some(&i) => self.sessions[i] = r,
+            None => {
+                self.ix_session.insert(id.clone(), self.sessions.len());
+                self.sessions.push(r);
+            }
+        }
+        self.note(Change::Session { session_id: id });
+    }
+    /// Remove a session and cascade to its blocks and sets (one `Change` per removed row, children first).
+    pub fn delete_session(&mut self, id: &str) {
+        let blocks: Vec<String> = self.ix_blocks_of_session.get(id).map(|v| v.iter().map(|&i| self.session_exercises[i].id.clone()).collect()).unwrap_or_default();
+        for b in &blocks {
+            let sets: Vec<String> = self.ix_sets_of_block.get(b).map(|v| v.iter().map(|&i| self.set_logs[i].id.clone()).collect()).unwrap_or_default();
+            for sid in sets {
+                self.delete_set(&sid);
+            }
+            self.delete_block(b);
+        }
+        let Some(i) = self.ix_session.remove(id) else { return };
+        let last = self.sessions.len() - 1;
+        if i != last {
+            let moved = self.sessions[last].id.clone();
+            self.ix_session.insert(moved, i);
+        }
+        self.sessions.swap_remove(i);
+        self.note(Change::Session { session_id: id.to_string() });
+    }
+    /// Insert or replace a block row.
+    pub fn upsert_block(&mut self, r: SessionExercise) {
+        let (block_id, session_id) = (r.id.clone(), r.session_id.clone());
+        match self.ix_block.get(&block_id).copied() {
+            Some(i) => {
+                let old = self.session_exercises[i].clone();
+                if old.session_id != r.session_id {
+                    Self::ix_remove(&mut self.ix_blocks_of_session, &old.session_id, i);
+                    self.ix_blocks_of_session.entry(r.session_id.clone()).or_default().push(i);
+                    self.note(Change::Block { block_id: block_id.clone(), session_id: old.session_id });
+                }
+                if old.exercise_id != r.exercise_id {
+                    Self::ix_remove(&mut self.ix_blocks_of_exercise, &old.exercise_id, i);
+                    self.ix_blocks_of_exercise.entry(r.exercise_id.clone()).or_default().push(i);
+                }
+                self.session_exercises[i] = r;
+            }
+            None => {
+                let i = self.session_exercises.len();
+                self.ix_block.insert(block_id.clone(), i);
+                self.ix_blocks_of_session.entry(r.session_id.clone()).or_default().push(i);
+                self.ix_blocks_of_exercise.entry(r.exercise_id.clone()).or_default().push(i);
+                self.session_exercises.push(r);
+            }
+        }
+        self.note(Change::Block { block_id, session_id });
+    }
+    /// Remove a block row (callers delete its sets first, as the store's cascade does).
+    pub fn delete_block(&mut self, id: &str) {
+        let Some(i) = self.ix_block.remove(id) else { return };
+        let b = self.session_exercises[i].clone();
+        Self::ix_remove(&mut self.ix_blocks_of_session, &b.session_id, i);
+        Self::ix_remove(&mut self.ix_blocks_of_exercise, &b.exercise_id, i);
+        let last = self.session_exercises.len() - 1;
+        if i != last {
+            let m = self.session_exercises[last].clone();
+            Self::ix_repoint(&mut self.ix_blocks_of_session, &m.session_id, last, i);
+            Self::ix_repoint(&mut self.ix_blocks_of_exercise, &m.exercise_id, last, i);
+            self.ix_block.insert(m.id, i);
+        }
+        self.session_exercises.swap_remove(i);
+        self.note(Change::Block { block_id: id.to_string(), session_id: b.session_id });
+    }
+}
+
 impl ViewSource for MemSource {
     fn version(&self) -> u64 {
         self.version
+    }
+    fn changes_since(&self, version: u64) -> Option<Vec<Change>> {
+        if version < self.log_floor {
+            return None;
+        }
+        Some(self.log.iter().filter(|(v, _)| *v > version).map(|(_, c)| c.clone()).collect())
     }
     fn user_prefs(&self) -> Option<&UserPrefs> {
         self.prefs.as_ref()

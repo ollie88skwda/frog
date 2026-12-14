@@ -262,7 +262,7 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
     wm.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     let week_muscles = wm.into_iter().take(6).map(|(m, n)| WeekMuscle { label: muscle_label(&m), muscle: m, sets: n }).collect();
 
-    let last_session = ix.order.iter().filter_map(|&i| sessions.get(i)).find(|s| s.ended_at.is_some()).map(|s| LastSessionLite { id: s.id.clone(), title: s.title.clone(), started_at: s.started_at });
+    let last_session = ix.history.iter().rev().filter_map(|h| src.session(&h.session_id)).find(|s| s.ended_at.is_some()).map(|s| LastSessionLite { id: s.id.clone(), title: s.title.clone(), started_at: s.started_at });
     let starts: Vec<i64> = sessions.iter().map(|s| s.started_at).collect();
     let streak = compute_streak(&starts, env.first_weekday, env.now, &env.tz);
 

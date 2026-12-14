@@ -4,6 +4,7 @@
 //! Parity oracles (TS): `derive.ts summarizeSessions` (hardSets/rirAvg/headline), `computeRecords` events
 //! (prCount, per-block PRs), `sessionVolumeKg`, `sessionSetCount`, `localDateKey`.
 use super::common::*;
+use super::incr::{Header, HistCore, Synced};
 use super::source::*;
 use super::types::*;
 use frog_domain::domain::e1rm::{e1rm_of_set, round_e1rm_display, session_e1rm, RirInput};
@@ -29,127 +30,225 @@ pub struct SessionDerived {
     pub media_count: i64,
 }
 
+/// Per-session sweep inputs that depend only on the session itself (recomputed for dirty sessions only).
+#[derive(Debug, Clone, Default)]
+struct Own {
+    names: Vec<String>,
+    set_count: i64,
+    volume_kg: f64,
+    hard_sets: f64,
+    rir_avg: Option<f64>,
+    /// (exerciseId, top e1RM for weight_reps blocks with an estimate, working-set count), block order.
+    tops: Vec<(String, f64, i64)>,
+    /// Distinct exercise ids in the session (PR events are per exercise).
+    exercises: Vec<String>,
+}
+
 pub struct Idx {
     pub version: u64,
-    /// recordsData() equivalent, order of `src.sessions()`.
-    pub history: Vec<RecordsSessionInput>,
-    /// Session positions (into `src.sessions()`), newest first (startedAt desc, id desc).
-    pub order: Vec<usize>,
+    /// recordsData() equivalent, chronological (startedAt asc, id asc). Newest-first order is its reverse.
+    pub history: Arc<Vec<RecordsSessionInput>>,
     pub derived: HashMap<String, SessionDerived>,
-    pub events: Vec<frog_domain::records::types::PrEvent>,
+    /// PR events by exercise id (chronological within an exercise).
+    pub events: HashMap<String, Vec<frog_domain::records::types::PrEvent>>,
+}
+
+#[derive(Default)]
+struct State {
+    core: HistCore,
+    own: HashMap<String, Own>,
+    media: HashMap<String, i64>,
+    ev_by_ex: HashMap<String, Vec<frog_domain::records::types::PrEvent>>,
+    idx: Option<Arc<Idx>>,
+    /// Times the index was rebuilt from scratch (tests assert deltas do not).
+    full_builds: u64,
 }
 
 #[derive(Default)]
 pub struct HistoryIndex {
-    slot: Mutex<Option<Arc<Idx>>>,
+    slot: Mutex<State>,
 }
 
 impl HistoryIndex {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Returns the cached index for `src.version()`, rebuilding when stale.
-    pub fn get(&self, src: &dyn ViewSource) -> Arc<Idx> {
-        let mut g = match self.slot.lock() {
+    /// Number of full rebuilds so far (a set/session/block write must not add one when the source reports deltas).
+    pub fn full_builds(&self) -> u64 {
+        self.lock().full_builds
+    }
+    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
+        match self.slot.lock() {
             Ok(g) => g,
             Err(p) => p.into_inner(),
-        };
-        if let Some(i) = g.as_ref() {
+        }
+    }
+    /// Returns the index for `src.version()`: updated by delta when the source can say what changed, else rebuilt.
+    pub fn get(&self, src: &dyn ViewSource) -> Arc<Idx> {
+        let mut g = self.lock();
+        if let Some(i) = g.idx.as_ref() {
             if i.version == src.version() {
                 return i.clone();
             }
         }
-        let i = Arc::new(build(src));
-        *g = Some(i.clone());
+        let st = &mut *g;
+        let i = Arc::new(match st.core.sync(src) {
+            Synced::Same => match st.idx.clone() {
+                Some(i) => return i,
+                None => unreachable_full(st, src),
+            },
+            Synced::Delta(ids) if st.idx.is_some() => delta(st, src, &ids),
+            _ => unreachable_full(st, src),
+        });
+        st.idx = Some(i.clone());
         i
     }
+}
+
+fn unreachable_full(st: &mut State, src: &dyn ViewSource) -> Idx {
+    st.full_builds += 1;
+    st.own.clear();
+    let ids: Vec<String> = st.core.history.iter().map(|s| s.session_id.clone()).collect();
+    st.media.clear();
+    for m in src.session_media() {
+        *st.media.entry(m.session_id.clone()).or_insert(0) += 1;
+    }
+    for id in &ids {
+        if let Some(o) = own_of(src, st, id) {
+            st.own.insert(id.clone(), o);
+        }
+    }
+    st.ev_by_ex.clear();
+    for e in compute_records(&st.core.history, RecordsOptions { include_warmups: include_warmups(src) }).events {
+        st.ev_by_ex.entry(e.exercise_id.clone()).or_default().push(e);
+    }
+    finish(st)
+}
+
+fn delta(st: &mut State, src: &dyn ViewSource, ids: &[String]) -> Idx {
+    let mut dirty: std::collections::BTreeSet<String> = Default::default();
+    for id in ids {
+        if let Some(old) = st.own.get(id) {
+            dirty.extend(old.exercises.iter().cloned());
+        }
+        match own_of(src, st, id) {
+            Some(o) => {
+                st.own.insert(id.clone(), o);
+            }
+            None => {
+                st.own.remove(id);
+            }
+        }
+        if let Some(n) = st.own.get(id) {
+            dirty.extend(n.exercises.iter().cloned());
+        }
+    }
+    // PR records are independent per exercise: replay only the touched exercises' blocks.
+    if !dirty.is_empty() {
+        let sub: Vec<RecordsSessionInput> = st
+            .core
+            .history
+            .iter()
+            .filter_map(|s| {
+                let ex: Vec<_> = s.exercises.iter().filter(|b| dirty.contains(&b.exercise_id)).cloned().collect();
+                if ex.is_empty() { None } else { Some(RecordsSessionInput { exercises: ex, ..s.clone_header() }) }
+            })
+            .collect();
+        for d in &dirty {
+            st.ev_by_ex.remove(d);
+        }
+        for e in compute_records(&sub, RecordsOptions { include_warmups: include_warmups(src) }).events {
+            st.ev_by_ex.entry(e.exercise_id.clone()).or_default().push(e);
+        }
+    }
+    finish(st)
 }
 
 fn parse_type(s: &str) -> Option<ExerciseType> {
     serde_json::from_value(serde_json::Value::String(s.to_string())).ok()
 }
 
-fn build(src: &dyn ViewSource) -> Idx {
-    let version = src.version();
+/// Session-local numbers (names, counts, volume, hard sets, RIR mean, per-block e1RM tops) for one session.
+fn own_of(src: &dyn ViewSource, st: &State, id: &str) -> Option<Own> {
+    let s = src.session(id)?;
+    let rs = st.core.history.iter().find(|x| x.session_id == id)?;
     let include_w = include_warmups(src);
     let rir_max = hard_set_rir_max(src);
     let bw = latest_bodyweight(src);
-    let history = records_history(src);
-    let sessions = src.sessions();
-
-    let mut order: Vec<usize> = (0..sessions.len()).collect();
-    order.sort_by(|&a, &b| sessions[b].started_at.cmp(&sessions[a].started_at).then_with(|| sessions[b].id.cmp(&sessions[a].id)));
-
-    let mut media: HashMap<&str, i64> = HashMap::new();
-    for m in src.session_media() {
-        *media.entry(m.session_id.as_str()).or_insert(0) += 1;
+    let mut d = Own::default();
+    let mut vblocks: Vec<VolumeBlock> = Vec::new();
+    for b in src.blocks_of_session(&s.id) {
+        let ex = src.exercise(&b.exercise_id);
+        d.names.push(ex.map(|e| e.name.clone()).unwrap_or_default());
+        let sets = src.sets_of_block(&b.id);
+        let countable: Vec<CountableSet> = sets.iter().map(|x| CountableSet { set_no: x.set_no as f64, side: x.side.clone(), set_type: Some(x.set_type.clone()), completed: Some(x.completed) }).collect();
+        d.set_count += count_sets(&countable, VolumeOptions { include_warmups: include_w }) as i64;
+        if let Some(t) = ex.and_then(|e| parse_type(&e.exercise_type)) {
+            vblocks.push(VolumeBlock { exercise_type: t, sets: sets.iter().map(|x| VolumeSet { weight_kg: x.weight_kg, reps: x.reps, set_type: Some(x.set_type.clone()), completed: Some(x.completed) }).collect() });
+        }
     }
+    d.volume_kg = session_volume_kg(&vblocks, bw, VolumeOptions { include_warmups: include_w });
 
-    let mut derived: HashMap<String, SessionDerived> = HashMap::with_capacity(sessions.len());
-    // per-session volume/count/names straight from rows (completed flag honoured)
-    for s in sessions {
-        let mut d = SessionDerived { media_count: media.get(s.id.as_str()).copied().unwrap_or(0), ..Default::default() };
-        let mut vblocks: Vec<VolumeBlock> = Vec::new();
-        for b in src.blocks_of_session(&s.id) {
-            let ex = src.exercise(&b.exercise_id);
-            d.names.push(ex.map(|e| e.name.clone()).unwrap_or_default());
-            let sets = src.sets_of_block(&b.id);
-            let countable: Vec<CountableSet> = sets.iter().map(|x| CountableSet { set_no: x.set_no as f64, side: x.side.clone(), set_type: Some(x.set_type.clone()), completed: Some(x.completed) }).collect();
-            d.set_count += count_sets(&countable, VolumeOptions { include_warmups: include_w }) as i64;
-            if let Some(t) = ex.and_then(|e| parse_type(&e.exercise_type)) {
-                vblocks.push(VolumeBlock { exercise_type: t, sets: sets.iter().map(|x| VolumeSet { weight_kg: x.weight_kg, reps: x.reps, set_type: Some(x.set_type.clone()), completed: Some(x.completed) }).collect() });
+    let mut mids: Vec<f64> = Vec::new();
+    for b in &rs.exercises {
+        let hs: Vec<HardSetInput> = b.sets.iter().map(|x| HardSetInput { set_no: Some(x.set_no), side: x.side.clone(), set_type: Some(x.set_type.clone()), completed: None, rir: x.rir, rir_min: x.rir_min, rir_max: x.rir_max, rpe: x.rpe }).collect();
+        d.hard_sets += hard_set_count(&hs, HardSetOptions { rir_max: Some(rir_max) }).hard as f64;
+        let work: Vec<&frog_domain::records::types::RecordsSetInput> = b.sets.iter().filter(|x| x.set_type != "warmup").collect();
+        for x in &work {
+            let e = RirInput { rir: x.rir, rir_min: x.rir_min, rir_max: x.rir_max, rpe: x.rpe };
+            if let Some(m) = frog_domain::domain::e1rm::rir_midpoint(Some(&e)) {
+                mids.push(m);
             }
         }
-        d.volume_kg = session_volume_kg(&vblocks, bw, VolumeOptions { include_warmups: include_w });
-        derived.insert(s.id.clone(), d);
+        if b.exercise_type != "weight_reps" {
+            continue;
+        }
+        let es: Vec<_> = work.iter().map(|x| e1rm_of_set(x.weight_kg, x.reps, &RirInput { rir: x.rir, rir_min: x.rir_min, rir_max: x.rir_max, rpe: x.rpe })).collect();
+        if let Some(top) = session_e1rm(&es) {
+            d.tops.push((b.exercise_id.clone(), top, work.len() as i64));
+        }
     }
+    for b in &rs.exercises {
+        if !d.exercises.contains(&b.exercise_id) {
+            d.exercises.push(b.exercise_id.clone());
+        }
+    }
+    d.rir_avg = if mids.is_empty() { None } else { Some(mids.iter().sum::<f64>() / mids.len() as f64) };
+    Some(d)
+}
 
-    // summarizeSessions: chronological sweep (stable sort by startedAt over input order).
-    let mut chrono: Vec<&RecordsSessionInput> = history.iter().collect();
-    chrono.sort_by_key(|s| s.started_at);
+/// summarizeSessions chronological sweep (headline deltas) + PR events over the cached per-session numbers.
+fn finish(st: &mut State) -> Idx {
+    let history = st.core.history.clone();
+    let mut derived: HashMap<String, SessionDerived> = HashMap::with_capacity(history.len());
     let mut prev: HashMap<&str, f64> = HashMap::new();
-    for s in chrono {
-        let mut hard = 0.0;
-        let mut mids: Vec<f64> = Vec::new();
+    for s in history.iter() {
+        let Some(o) = st.own.get(&s.session_id) else { continue };
         let mut headline: Option<(String, f64, Option<f64>)> = None;
         let mut best_sets: i64 = -1;
-        for b in &s.exercises {
-            let hs: Vec<HardSetInput> = b.sets.iter().map(|x| HardSetInput { set_no: Some(x.set_no), side: x.side.clone(), set_type: Some(x.set_type.clone()), completed: None, rir: x.rir, rir_min: x.rir_min, rir_max: x.rir_max, rpe: x.rpe }).collect();
-            hard += hard_set_count(&hs, HardSetOptions { rir_max: Some(rir_max) }).hard as f64;
-            let work: Vec<&frog_domain::records::types::RecordsSetInput> = b.sets.iter().filter(|x| x.set_type != "warmup").collect();
-            for x in &work {
-                let e = RirInput { rir: x.rir, rir_min: x.rir_min, rir_max: x.rir_max, rpe: x.rpe };
-                if let Some(m) = frog_domain::domain::e1rm::rir_midpoint(Some(&e)) {
-                    mids.push(m);
-                }
-            }
-            if b.exercise_type != "weight_reps" {
-                continue;
-            }
-            let es: Vec<_> = work.iter().map(|x| e1rm_of_set(x.weight_kg, x.reps, &RirInput { rir: x.rir, rir_min: x.rir_min, rir_max: x.rir_max, rpe: x.rpe })).collect();
-            let Some(top) = session_e1rm(&es) else { continue };
-            let before = prev.get(b.exercise_id.as_str()).copied();
-            prev.insert(b.exercise_id.as_str(), top);
-            if (work.len() as i64) > best_sets {
-                best_sets = work.len() as i64;
+        for (ex, top, nwork) in &o.tops {
+            let before = prev.get(ex.as_str()).copied();
+            prev.insert(ex.as_str(), *top);
+            if *nwork > best_sets {
+                best_sets = *nwork;
                 let delta = before.filter(|p| *p != 0.0 && !p.is_nan()).map(|p| ((top - p) / p) * 100.0);
-                headline = Some((b.exercise_id.clone(), round_e1rm_display(top), delta));
+                headline = Some((ex.clone(), round_e1rm_display(*top), delta));
             }
         }
-        if let Some(d) = derived.get_mut(&s.session_id) {
-            d.hard_sets = hard;
-            d.rir_avg = if mids.is_empty() { None } else { Some(mids.iter().sum::<f64>() / mids.len() as f64) };
-            d.headline = headline;
-        }
+        derived.insert(
+            s.session_id.clone(),
+            SessionDerived {
+                names: o.names.clone(), set_count: o.set_count, volume_kg: o.volume_kg, hard_sets: o.hard_sets, rir_avg: o.rir_avg, headline,
+                pr_count: 0, media_count: st.media.get(&s.session_id).copied().unwrap_or(0),
+            },
+        );
     }
-
-    let events = compute_records(&history, RecordsOptions { include_warmups: include_w }).events;
-    for e in &events {
+    for e in st.ev_by_ex.values().flatten() {
         if let Some(d) = derived.get_mut(&e.session_id) {
             d.pr_count += 1;
         }
     }
-    Idx { version, history, order, derived, events }
+    Idx { version: st.core.version, history, derived, events: st.ev_by_ex.clone() }
 }
 
 fn row_of(s: &Session, d: &SessionDerived) -> HistoryRow {
@@ -176,12 +275,11 @@ fn parse_cursor(c: &str) -> Option<(i64, String)> {
 pub fn page(src: &dyn ViewSource, idx: &HistoryIndex, cursor: Option<&str>, limit: Option<usize>) -> VResult<HistoryPage> {
     let ix = idx.get(src);
     let limit = limit.unwrap_or(30).max(1);
-    let sessions = src.sessions();
     let after = cursor.and_then(parse_cursor);
     let mut rows = Vec::with_capacity(limit);
     let mut more = false;
-    for &i in &ix.order {
-        let Some(s) = sessions.get(i) else { continue };
+    for h in ix.history.iter().rev() {
+        let Some(s) = src.session(&h.session_id) else { continue };
         if let Some((t, id)) = &after {
             if !(s.started_at < *t || (s.started_at == *t && s.id.as_str() < id.as_str())) {
                 continue;
@@ -196,7 +294,7 @@ pub fn page(src: &dyn ViewSource, idx: &HistoryIndex, cursor: Option<&str>, limi
         }
     }
     let next_cursor = if more { rows.last().map(|r| format!("{}:{}", r.started_at, r.id)) } else { None };
-    Ok(HistoryPage { rows, next_cursor, total: sessions.len() as i64 })
+    Ok(HistoryPage { rows, next_cursor, total: src.sessions().len() as i64 })
 }
 
 fn pr_hit(t: PrType, value: f64, previous: Option<f64>) -> PrHit {
@@ -228,7 +326,7 @@ pub fn detail(src: &dyn ViewSource, idx: &HistoryIndex, session_id: &str) -> VRe
     for b in src.blocks_of_session(session_id) {
         let Some(ex) = src.exercise(&b.exercise_id) else { continue };
         let sets = src.sets_of_block(&b.id);
-        let prs: Vec<PrHit> = ix.events.iter().filter(|e| e.session_id == session_id && e.exercise_id == b.exercise_id).map(|e| pr_hit(e.pr_type, e.value, e.previous)).collect();
+        let prs: Vec<PrHit> = ix.events.get(&b.exercise_id).into_iter().flatten().filter(|e| e.session_id == session_id).map(|e| pr_hit(e.pr_type, e.value, e.previous)).collect();
         let work: Vec<&&SetLog> = sets.iter().filter(|x| x.set_type != "warmup").collect();
         let countable: Vec<CountableSet> = work.iter().map(|x| CountableSet { set_no: x.set_no as f64, side: x.side.clone(), set_type: Some(x.set_type.clone()), completed: Some(x.completed) }).collect();
         vs_plan.push(VsPlanRow {

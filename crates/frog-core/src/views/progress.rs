@@ -28,13 +28,15 @@ use serde_json::{json, Value};
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
+use super::incr::HistCore;
 
 // ───────────────────────────── cache ─────────────────────────────
 
 pub struct Hist {
     pub version: u64,
     /// Chronological (stable by startedAt).
-    pub history: Vec<RecordsSessionInput>,
+    pub history: Arc<Vec<RecordsSessionInput>>,
     pub muscles: MuscleByExercise,
     pub names: HashMap<String, String>,
     pub include_warmups: bool,
@@ -47,9 +49,7 @@ pub struct Hist {
 }
 
 impl Hist {
-    fn build(src: &dyn ViewSource) -> Hist {
-        let mut history = records_history(src);
-        history.sort_by_key(|s| s.started_at);
+    fn build(src: &dyn ViewSource, history: Arc<Vec<RecordsSessionInput>>) -> Hist {
         Hist {
             version: src.version(),
             history,
@@ -103,20 +103,30 @@ impl Hist {
     }
 }
 
+/// Long-lived memo of the assembled history. The history list itself is updated by delta from
+/// `ViewSource::changes_since` (only the written sessions are re-derived); everything computed from it
+/// (`records`, findings, coach, year) is lazy per `Hist`, i.e. only when a screen asks after a write.
 #[derive(Default)]
-pub struct Cache(RefCell<Option<Rc<Hist>>>);
+pub struct Cache {
+    slot: RefCell<Option<Rc<Hist>>>,
+    core: RefCell<HistCore>,
+}
 impl Cache {
     pub fn new() -> Cache {
         Cache::default()
     }
     pub fn hist(&self, src: &dyn ViewSource) -> Rc<Hist> {
-        let mut g = self.0.borrow_mut();
+        let mut g = self.slot.borrow_mut();
         if let Some(h) = g.as_ref() {
             if h.version == src.version() {
                 return h.clone();
             }
         }
-        let h = Rc::new(Hist::build(src));
+        // drop the stale Hist first so its `Arc` on the history is unique and `sync` edits in place
+        *g = None;
+        let mut core = self.core.borrow_mut();
+        core.sync(src);
+        let h = Rc::new(Hist::build(src, core.history.clone()));
         *g = Some(h.clone());
         h
     }
@@ -265,7 +275,7 @@ fn hard_input(s: &RecordsSetInput) -> HardSetInput {
 
 fn blocks_in(h: &Hist, from: i64, to: i64) -> Vec<HardSetBlock> {
     let mut out = vec![];
-    for s in &h.history {
+    for s in h.history.iter() {
         if s.started_at < from || s.started_at >= to {
             continue;
         }
@@ -348,7 +358,7 @@ pub fn muscle_contributions(h: &Hist, muscle: &str, w: Window, now: i64) -> Vec<
         Window::W4 => (now - 28 * DAY, now + 1),
     };
     let mut by: Vec<Contribution> = vec![];
-    for s in &h.history {
+    for s in h.history.iter() {
         if s.started_at < from || s.started_at >= to {
             continue;
         }
