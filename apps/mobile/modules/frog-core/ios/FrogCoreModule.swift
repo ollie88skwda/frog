@@ -35,7 +35,11 @@ public class FrogCoreModule: Module {
     AsyncFunction("callAsync") { (method: String, argsJson: String) -> String in
       engineCallAsync(method: method, argsJson: argsJson)
     }
-    AsyncFunction("syncRun") { (jwt: String) -> String in engineSyncRun(jwt: jwt) }
+    AsyncFunction("syncRun") { (jwt: String) -> String in
+      let r = engineSyncRun(jwt: jwt)
+      FrogEngineHost.shared.importWidgetQueue()
+      return r
+    }
 
     // M7: the app process writes the widget plan; the extension only reads this JSON.
     Function("writeWidgetPlan") { (json: String) -> String in

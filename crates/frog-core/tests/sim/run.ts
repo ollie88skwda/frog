@@ -218,15 +218,26 @@ try {
     expect(A.liveRows("sessions").length + A.liveRows("session_exercises").length + A.liveRows("set_logs").length === 0, "device still shows deleted rows");
   });
 
-  // --- Rust-side halves: pending until WP1/WP3 land ---
-  pending("S-RUST-OFF", "Rust store: airplane-mode log 3 sets + session, outbox=5, reconnect drains (row 1 Rust half)", "needs WP1 store + WP3 sync engine (RustDevice adapter); today store.rs only has log_set/outbox for set_logs");
-  pending("S-RUST-TOKEN", "Rust: expired token -> exactly one refresh + one retry, outbox untouched (row 8 Rust half)", "needs WP3");
-  pending("C-S3-RUST", "Rust syncRun(jwt): sub != sync_meta.userId -> sends nothing, USER_MISMATCH, outbox intact", "needs WP3");
-  pending("S-RUST-WIPE", "Rust sign-out wipe: DB + outbox + cache empty, next user sees none (row 11)", "needs WP1 auth.signOut");
-  pending("S-RUST-ORDER", "outbox collapse keeps seq (start, add block, rename session -> block FK not PARENT_MISSING) (M4)", "needs WP1 store");
-  pending("C-S4", "offline start-from-routine local snapshot == server startFromRoutine for same routine", "needs WP2 snapshot planner + WP1/WP4 session.startFromRoutine");
-  pending("C-M2", "SQLite schema v1 -> v2 migration keeps data and outbox", "needs WP1 migrations");
-  pending("C-M1", "build 7 -> new build: widget queue (frog.widget.pending) imports once, lb converted to kg", "needs device with build 7 + WP5/WP11");
+  // --- Rust-side halves (WP15): the real engine (SQLite store + sync engine) in tests/sim/rust_checks.rs, same local backend ---
+  const { spawnSync } = await import("node:child_process");
+  const cargo = `${process.env.HOME}/.cargo/bin/cargo`;
+  const rs = spawnSync(cargo, ["test", "-p", "frog-core", "--features", "ureq-transport", "--test", "sim", "rust_", "--", "--test-threads=1"],
+    { cwd: new URL("../../../..", import.meta.url).pathname, encoding: "utf8", maxBuffer: 1 << 26, env: { ...process.env, CONVEX_URL: URL_ } });
+  const out = `${rs.stdout}\n${rs.stderr}`;
+  const RUST: [string, string, string][] = [
+    ["S-RUST-OFF", "rust_s_rust_off", "Rust store: airplane-mode log 3 sets + session, outbox=5, reconnect drains (row 1 Rust half)"],
+    ["S-RUST-TOKEN", "rust_s_rust_token", "Rust: expired token -> exactly one refresh + one retry, outbox untouched (row 8 Rust half)"],
+    ["C-S3-RUST", "rust_c_s3_rust", "Rust syncRun(jwt): sub != sync_meta.userId -> sends nothing, USER_MISMATCH, outbox intact"],
+    ["S-RUST-WIPE", "rust_s_rust_wipe", "Rust sign-out wipe: DB + outbox empty, next user sees none (row 11)"],
+    ["S-RUST-ORDER", "rust_s_rust_order", "outbox collapse keeps seq (start, add block, rename session -> block FK not PARENT_MISSING) (M4)"],
+    ["C-S4", "rust_c_s4", "offline start-from-routine local snapshot == server startFromRoutine for same routine"],
+    ["C-M2", "rust_c_m2", "SQLite schema v1 -> v2 migration keeps data and outbox"],
+    ["C-M1", "rust_c_m1", "widget queue (frog.widget.pending) imports once, lb converted to kg (Rust half; device half = build 7 upgrade)"],
+  ];
+  for (const [id, fn, name] of RUST) {
+    const m = out.match(new RegExp(`test rust_checks::${fn} \\.\\.\\. (ok|FAILED)`));
+    results.push({ id, name, status: m?.[1] === "ok" ? "pass" : "fail", detail: m ? (m[1] === "ok" ? undefined : "see cargo output") : `not run: ${out.slice(-300)}` });
+  }
 } catch (e: any) {
   results.push({ id: "SIM-SETUP", name: "backend reachable", status: "fail", detail: String(e.message).slice(0, 400) });
 } finally {
