@@ -118,3 +118,22 @@ export async function nativeOAuth(
     };
   }
 }
+
+/**
+ * Which native social buttons to show (pure, unit-tested). Only providers the
+ * Clerk instance actually enables are offered: production has Google but no
+ * Apple connection, so a bare `oauth_apple` button there only ever errors.
+ * The native Apple sheet (`oauth_token_apple`) shows Apple regardless. While
+ * Clerk's settings are unknown (not loaded yet), fall back to Google so the
+ * primary option is never missing.
+ */
+export function nativeSocialProviders(
+  enabled: readonly string[] | null,
+  appleSheet: boolean,
+): { apple: boolean; google: boolean } {
+  if (!enabled) return { apple: appleSheet, google: true };
+  return {
+    apple: appleSheet || enabled.includes("oauth_apple"),
+    google: enabled.includes("oauth_google"),
+  };
+}

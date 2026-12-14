@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCallback } from "./native-oauth";
+import { nativeSocialProviders, parseCallback } from "./native-oauth";
 
 describe("parseCallback", () => {
   it("reads the rotating token nonce", () => {
@@ -18,6 +18,27 @@ describe("parseCallback", () => {
     expect(parseCallback("com.olivernguyen.frog://oauth-callback")).toEqual({
       nonce: null,
       error: null,
+    });
+  });
+});
+
+describe("nativeSocialProviders", () => {
+  it("hides Apple when the instance has no Apple connection (prod)", () => {
+    expect(nativeSocialProviders(["oauth_google"], false)).toEqual({
+      apple: false,
+      google: true,
+    });
+  });
+  it("shows Apple via the native sheet or an enabled connection", () => {
+    expect(nativeSocialProviders(["oauth_google"], true).apple).toBe(true);
+    expect(
+      nativeSocialProviders(["oauth_google", "oauth_apple"], false),
+    ).toEqual({ apple: true, google: true });
+  });
+  it("keeps Google while Clerk settings are unknown", () => {
+    expect(nativeSocialProviders(null, false)).toEqual({
+      apple: false,
+      google: true,
     });
   });
 });

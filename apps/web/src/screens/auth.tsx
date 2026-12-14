@@ -1,4 +1,4 @@
-import { SignIn, useClerk } from "@clerk/react";
+import { SignIn, useAuth, useClerk } from "@clerk/react";
 import { APP_NAME } from "@frog/core";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router";
@@ -7,7 +7,7 @@ import { useSignedIn } from "@/lib/auth";
 import { e2eBridge } from "@/lib/e2e-bridge";
 import { isNative } from "@/lib/native";
 import { nativeAppleAvailable, signInWithApple } from "@/lib/native-apple";
-import { nativeOAuth } from "@/lib/native-oauth";
+import { nativeOAuth, nativeSocialProviders } from "@/lib/native-oauth";
 import { useVoice } from "@/lib/voice";
 
 // Clerk's prebuilt sign-in UI (Google + email — methods are configured in the
@@ -56,14 +56,36 @@ function useKeyboardClearance(ref: RefObject<HTMLDivElement | null>) {
   }, [ref]);
 }
 
+/** Social providers the Clerk instance enables (null until loaded). Clerk
+ * has no public accessor for the instance settings outside its own UI. */
+function enabledSocialStrategies(
+  clerk: ReturnType<typeof useClerk>,
+): string[] | null {
+  const env = (
+    clerk as unknown as {
+      __internal_environment?: {
+        userSettings?: { authenticatableSocialStrategies?: string[] };
+      } | null;
+    }
+  ).__internal_environment;
+  return env?.userSettings?.authenticatableSocialStrategies ?? null;
+}
+
 /** Native app: Apple + Google through the system browser (Clerk's own
  * social buttons are hidden there, they cannot return to the WebView). When
- * the native Apple sheet flag is on, Apple uses that instead. */
+ * the native Apple sheet flag is on, Apple uses that instead. Only providers
+ * the instance enables are shown (prod has no Apple connection). */
 function NativeSocialButtons() {
   const clerk = useClerk();
+  useAuth(); // re-render once Clerk (and its instance settings) loads
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!isNative()) return null;
+  const show = nativeSocialProviders(
+    enabledSocialStrategies(clerk),
+    nativeAppleAvailable(),
+  );
+  if (!show.apple && !show.google) return null;
   const cls =
     "flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-secondary text-on-secondary text-sm font-semibold disabled:opacity-60";
   async function go(
@@ -77,30 +99,34 @@ function NativeSocialButtons() {
   }
   return (
     <div className="flex w-full flex-col gap-2">
-      <button
-        type="button"
-        disabled={busy}
-        data-testid="apple-native-btn"
-        className={cls}
-        onClick={() =>
-          go(() =>
-            nativeAppleAvailable()
-              ? signInWithApple(clerk)
-              : nativeOAuth(clerk, "oauth_apple"),
-          )
-        }
-      >
-        Continue with Apple
-      </button>
-      <button
-        type="button"
-        disabled={busy}
-        data-testid="google-native-btn"
-        className={cls}
-        onClick={() => go(() => nativeOAuth(clerk, "oauth_google"))}
-      >
-        Continue with Google
-      </button>
+      {show.apple && (
+        <button
+          type="button"
+          disabled={busy}
+          data-testid="apple-native-btn"
+          className={cls}
+          onClick={() =>
+            go(() =>
+              nativeAppleAvailable()
+                ? signInWithApple(clerk)
+                : nativeOAuth(clerk, "oauth_apple"),
+            )
+          }
+        >
+          Continue with Apple
+        </button>
+      )}
+      {show.google && (
+        <button
+          type="button"
+          disabled={busy}
+          data-testid="google-native-btn"
+          className={cls}
+          onClick={() => go(() => nativeOAuth(clerk, "oauth_google"))}
+        >
+          Continue with Google
+        </button>
+      )}
       {error && (
         <p
           className="text-center text-xs text-neg"
@@ -148,6 +174,10 @@ function ClerkAuthScreen() {
         <NativeSocialButtons />
         <SignIn
           routing="hash"
+          // Native: keep sign-up inside the app. Without this, "Sign up"
+          // leaves for Clerk's hosted page in Safari, which can't hand the
+          // session back to the app.
+          withSignUp={isNative()}
           fallbackRedirectUrl="/"
           appearance={{
             // Same tokens as the app: Clerk reads CSS vars at render, so the
