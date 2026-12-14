@@ -1,0 +1,94 @@
+"use no memo";
+import { useRouter } from "expo-router";
+import { DotsThree, Star } from "phosphor-react-native";
+import { useState } from "react";
+import { View } from "react-native";
+import { useCall, useEngine, type ExerciseDetailView } from "../../engine";
+import { Dialog, EmptyState, IconButton, Segmented, Sheet, Text, useToast } from "../../ui";
+import { fmtWeight, useWeightUnit } from "../plan/format";
+import { Page } from "../plan/Page";
+import { Block, MenuRow, Pill, Switch2, useAttempt } from "../plan/parts";
+import { MachineAttachSheet } from "../machines/MachineAttach";
+import { equipLabel, muscleLabel, typeLabel } from "./taxonomy";
+
+type Tab = "summary" | "history" | "howto";
+
+export function ExerciseDetailScreen({ id }: { id: string }) {
+  const router = useRouter();
+  const call = useCall();
+  const toast = useToast();
+  const attempt = useAttempt();
+  const u = useWeightUnit();
+  const d = useEngine("exercise.detail", { id }).data;
+  const [tab, setTab] = useState<Tab>("summary");
+  const [menu, setMenu] = useState(false);
+  const [del, setDel] = useState(false);
+  const [machine, setMachine] = useState(false);
+  if (!d) return <Page testID="screen-exercise-detail" title="Exercise"><EmptyState title="Exercise not found" body="It may have been archived." /></Page>;
+  const e = d.exercise;
+  const own = e.isCustom && e.ownerId !== null;
+  const dup = () => {
+    setMenu(false);
+    const copy = attempt(() => call("exercise.fork", { id: e.id, patch: { name: `${e.name} (copy)` } }), "Couldn't duplicate.");
+    if (copy) router.replace(`/exercises/${copy.id}`);
+  };
+  return (
+    <Page testID="screen-exercise-detail" title={e.name} right={<>
+      <IconButton testID="exercise-favorite" icon={Star} label={d.prefs.favorite ? "Remove favorite" : "Add favorite"} onPress={() => attempt(() => call("exercise.setFavorite", { exerciseId: e.id, favorite: !d.prefs.favorite }))} />
+      <IconButton testID="exercise-more" icon={DotsThree} label="More" onPress={() => setMenu(true)} />
+    </>}>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+        {e.muscleTargets?.filter((m) => m.role === "primary").map((m) => <Pill key={m.muscle} label={muscleLabel(m.muscle)} tone="accent" />)}
+        {e.muscleTargets?.filter((m) => m.role === "secondary").map((m) => <Pill key={m.muscle} label={muscleLabel(m.muscle)} />)}
+        {e.equipment ? <Pill label={equipLabel(e.equipment)} /> : null}
+        <Pill label={typeLabel(e.exerciseType)} />
+        {e.isCustom ? <Pill label={own ? "Custom · private" : "Custom"} tone="attn" /> : null}
+      </View>
+      <Segmented value={tab} onChange={setTab} options={[{ value: "summary", label: "Summary" }, { value: "history", label: "History" }, { value: "howto", label: "How to" }]} />
+      {tab === "summary" ? <>
+        {d.machine ? (
+          <Block><Text variant="caption" tone="secondary">MACHINE</Text><Text variant="bodyStrong">{[d.machine.brand, d.machine.name].filter(Boolean).join(" · ")}</Text>
+            {d.machine.settings?.length ? <Text tone="secondary">{d.machine.settings.map((s) => `${s.label}${s.value != null ? ` ${s.value}` : ""}`).join(" · ")}</Text> : null}
+            {d.machine.notes ? <Text tone="secondary">{d.machine.notes}</Text> : null}</Block>
+        ) : null}
+        <Text variant="heading">Estimated 1RM</Text>
+        {d.e1rmSeries.length === 0 ? <Text testID="summary-empty" tone="secondary">No data yet.</Text> : (
+          <Block>
+            <Text testID="summary-latest" variant="numLg">{fmtWeight(d.e1rmSeries[d.e1rmSeries.length - 1]!.kg, u)}</Text>
+            <Text tone="secondary">best estimate across {d.e1rmSeries.length} session{d.e1rmSeries.length === 1 ? "" : "s"}</Text>
+          </Block>
+        )}
+        <Text variant="heading">Records</Text>
+        {d.records.length === 0 ? <Text testID="records-empty" tone="secondary">No records yet.</Text> : d.records.map((r) => (
+          <View key={r.label} style={{ flexDirection: "row", justifyContent: "space-between", minHeight: 44, alignItems: "center" }}>
+            <Text>{r.label}</Text><Text variant="bodyStrong">{r.value}</Text>
+          </View>
+        ))}
+      </> : null}
+      {tab === "history" ? (d.history.length === 0 ? <Text testID="history-empty" tone="secondary">No sessions with this exercise yet.</Text> : d.history.map((h) => (
+        <Block key={h.sessionId}>
+          <View testID={`history-session-${h.sessionId}`} style={{ gap: 4 }}>
+            <Text variant="bodyStrong">{new Date(h.startedAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</Text>
+            {h.sets.map((s) => <Text key={s.id} tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{s.setNo}. {s.weightKg != null ? fmtWeight(s.weightKg, u) : ""}{s.reps != null ? ` × ${s.reps}` : ""}{s.rir != null ? ` · RIR ${s.rir}` : ""}</Text>)}
+          </View>
+        </Block>
+      ))) : null}
+      {tab === "howto" ? (e.instructions?.length ? e.instructions.map((s, i) => <View key={i} style={{ flexDirection: "row", gap: 12 }}><Text variant="bodyStrong" tone="accent" style={{ width: 24 }}>{i + 1}</Text><Text style={{ flex: 1 }}>{s}</Text></View>) : <Text testID="howto-empty" tone="secondary">No instructions for this exercise yet.</Text>) : null}
+      {e.notes ? <Block><Text variant="caption" tone="secondary">NOTES</Text><Text>{e.notes}</Text></Block> : null}
+
+      <Sheet visible={menu} onClose={() => setMenu(false)} title="Exercise">
+        {own ? <MenuRow testID="exercise-edit" label="Edit" onPress={() => { setMenu(false); router.push({ pathname: "/exercises/edit", params: { id: e.id } }); }} /> : null}
+        {own ? <MenuRow testID="exercise-machine" label={d.machine ? "Change machine" : "Attach machine"} onPress={() => { setMenu(false); setMachine(true); }} /> : null}
+        <MenuRow testID="exercise-duplicate" label={e.isCustom && e.ownerId === null ? "Make a private copy" : e.isCustom ? "Duplicate exercise" : "Customise this exercise"} onPress={dup} />
+        <Switch2 testID="exercise-excluded" label="Keep out of generated programs" value={d.prefs.generatorExcluded} onChange={(v) => attempt(() => call("exercise.setExcluded", { exerciseId: e.id, excluded: v }))} />
+        <MenuRow label={`Weight unit: ${d.prefs.weightUnit ?? "default"}`} sub="Tap to cycle default, kg, lb" onPress={() => attempt(() => call("exercise.setUnit", { exerciseId: e.id, unit: d.prefs.weightUnit == null ? "kg" : d.prefs.weightUnit === "kg" ? "lb" : null }))} />
+        {own && !d.hasLoggedSets ? <MenuRow testID="exercise-archive" label="Archive" danger onPress={() => { setMenu(false); setDel(true); }} /> : null}
+        {own && d.hasLoggedSets ? <MenuRow testID="exercise-archive" label="Archive" danger onPress={() => { setMenu(false); setDel(true); }} /> : null}
+      </Sheet>
+      <Dialog visible={del} onClose={() => setDel(false)} title="Archive this exercise?" body="It leaves your library and pickers. Past sessions keep it." confirm="Archive" danger
+        onConfirm={() => { if (attempt(() => call("exercise.delete", { id: e.id }))) { toast("Archived"); router.back(); } }} />
+      <MachineAttachSheet visible={machine} title={`Attach a machine · ${e.name}`} currentId={e.machineId} onClose={() => setMachine(false)}
+        onAttach={(m) => { setMachine(false); attempt(() => call("exercise.update", { id: e.id, patch: { machineId: m?.id ?? null } })); }} />
+    </Page>
+  );
+}
