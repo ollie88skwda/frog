@@ -49,7 +49,7 @@ export function SignOutSection() {
       <Button testID="settings-sign-out" label="Sign out" kind="danger" loading={busy === "out"} disabled={!!busy} onPress={() => void out(false)} />
       {error && warn == null ? <Text tone="danger" accessibilityRole="alert" testID="signout-error">{error}</Text> : null}
       <Sheet visible={warn != null} onClose={() => setWarn(null)} title="Some changes haven't synced">
-        <Text testID="signout-warning">{warn} change{warn === 1 ? "" : "s"} on this phone haven't reached your account yet. Signing out now will lose them.</Text>
+        <Text testID="signout-warning">{warn === 1 ? "1 change on this phone hasn't" : `${warn} changes on this phone haven't`} reached your account yet. Signing out now will lose {warn === 1 ? "it" : "them"}.</Text>
         {error ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
         <Button testID="signout-sync" label="Sync now, then sign out" kind="ink" full loading={busy === "sync"} disabled={!!busy} onPress={() => void syncNow()} />
         <Button testID="signout-force" label="Sign out and lose them" kind="danger" full loading={busy === "out"} disabled={!!busy} onPress={() => void out(true)} />

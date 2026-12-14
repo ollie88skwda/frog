@@ -167,12 +167,11 @@ export function SignInScreen() {
           )}
         </View>
 
-        <Text variant="caption" tone="secondary" style={{ textAlign: "center" }}>
-          By continuing you agree to the{" "}
-          <Text variant="caption" tone="accent" weight="semibold" accessibilityRole="link" testID="auth-privacy" onPress={() => Linking.openURL(LEGAL.privacy)}>privacy policy</Text>
-          . Need help?{" "}
-          <Text variant="caption" tone="accent" weight="semibold" accessibilityRole="link" testID="auth-support" onPress={() => Linking.openURL(LEGAL.support)}>Support</Text>.
-        </Text>
+        <Text variant="caption" tone="secondary" style={{ textAlign: "center" }}>By continuing you agree to the privacy policy.</Text>
+        <View style={{ flexDirection: "row", justifyContent: "center", gap: 8 }}>
+          <Button testID="auth-privacy" kind="ghost" label="Privacy policy" onPress={() => Linking.openURL(LEGAL.privacy)} />
+          <Button testID="auth-support" kind="ghost" label="Support" onPress={() => Linking.openURL(LEGAL.support)} />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
