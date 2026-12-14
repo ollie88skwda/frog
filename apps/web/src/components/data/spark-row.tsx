@@ -41,7 +41,9 @@ export function SparkRow({
         <span className="block line-clamp-2 text-sm font-semibold text-ink">
           {title}
         </span>
-        {sub && <span className="block truncate text-xs text-soft">{sub}</span>}
+        {sub && (
+          <span className="block line-clamp-2 text-xs text-soft">{sub}</span>
+        )}
       </span>
       {points && <Spark points={points} band={band} confidence={confidence} />}
       <span className="flex w-[7.5rem] shrink-0 items-center justify-end gap-2">
