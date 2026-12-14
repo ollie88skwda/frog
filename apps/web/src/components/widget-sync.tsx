@@ -23,6 +23,7 @@ import {
   WIDGET_REFRESH,
   widgetLoggingEnabled,
 } from "@/lib/native-widget";
+import { EXERCISES_STALE_MS } from "@/lib/queries";
 import { useRepo } from "@/lib/repo";
 import { useUnit } from "@/lib/settings";
 import {
@@ -112,7 +113,7 @@ export default function WidgetSync({ activeId }: { activeId: string | null }) {
         qc.fetchQuery({
           queryKey: ["exercises"],
           queryFn: () => repo.listExercises(),
-          staleTime: 60_000,
+          staleTime: EXERCISES_STALE_MS,
         }) as Promise<Exercise[]>,
         qc.fetchQuery({
           queryKey: ["user-prefs"],
@@ -212,7 +213,19 @@ export default function WidgetSync({ activeId }: { activeId: string | null }) {
     document.addEventListener("visibilitychange", onVisible);
     let offChanged: (() => void) | undefined;
     let cancelled = false;
-    void onWidgetChanged(schedule).then((off) => {
+    // Native posts "changed" after EVERY setPlan (frogRefreshSurfaces), so
+    // resyncing on each one made publish -> changed -> publish a ~3/s loop of
+    // sessions:active + sessions:detail. Only a queued widget log needs the
+    // app (drain); plan-only changes (stepper) must not trigger a republish.
+    const onChanged = () => {
+      void readWidgetState().then(
+        ({ pending }) => {
+          if (pending.length > 0) schedule();
+        },
+        () => schedule(),
+      );
+    };
+    void onWidgetChanged(onChanged).then((off) => {
       if (cancelled) off();
       else offChanged = off;
     });
