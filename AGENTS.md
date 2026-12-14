@@ -20,7 +20,7 @@ Technical identifiers agree with the display name as of 2026-07-28 — package s
 
 ## Architecture
 
-Web-first rewrite (the original Expo/React Native app is archived on branch `legacy/expo`, tag `expo-final`). One language: TypeScript. No Rust.
+Web-first rewrite (the original Expo/React Native app is archived on branch `legacy/expo`, tag `expo-final`). TypeScript everywhere, plus Rust for the native iOS app's on-device engine (`crates/frog-core`, `crates/frog-domain`; Oliver approved 2026-12-13). Web stays TypeScript only.
 
 | Path | What | Stack |
 |---|---|---|
