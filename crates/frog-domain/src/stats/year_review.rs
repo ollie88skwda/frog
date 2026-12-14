@@ -2,7 +2,9 @@
 use super::aggregate::*;
 use super::month_start;
 use crate::domain::anatomy::MuscleRegion;
-use crate::domain::streak::{civil, compute_streak, local_date_key};
+use crate::domain::streak::{civil, local_date_key, week_start};
+
+const WEEK_MS: i64 = 7 * 86_400_000;
 use crate::records::records::{compute_records, RecordsOptions};
 use crate::records::types::{PrEvent, RecordsSessionInput};
 use crate::tz::Tz;
@@ -63,14 +65,19 @@ pub fn year_review(history: &[RecordsSessionInput], muscles: &MuscleByExercise, 
     let events = compute_records(history, RecordsOptions { include_warmups: opts.include_warmups }).events;
     let pr_events = events.into_iter().filter(|e| e.at >= from && e.at < to).collect();
 
-    let all_starts: Vec<i64> = history.iter().map(|s| s.started_at).collect();
+    // Longest streak ever reached on a session day. compute_streak(starts <= t, now = t) only counts weeks up to and
+    // including t's own week, and every earlier week's sessions are <= t, so one set of all session weeks serves every t.
+    let weeks_with_work: std::collections::HashSet<i64> = history.iter().map(|s| week_start(s.started_at, opts.first_weekday, tz)).collect();
     let mut longest = 0;
     for s in &in_year {
-        let t = s.started_at;
-        let upto: Vec<i64> = all_starts.iter().copied().filter(|x| *x <= t).collect();
-        let r = compute_streak(&upto, opts.first_weekday, t, tz);
-        if r.weeks > longest {
-            longest = r.weeks;
+        let mut cursor = week_start(week_start(s.started_at, opts.first_weekday, tz) + WEEK_MS / 2, opts.first_weekday, tz);
+        let mut weeks = 0;
+        while weeks_with_work.contains(&cursor) {
+            weeks += 1;
+            cursor = week_start(cursor - WEEK_MS / 2, opts.first_weekday, tz);
+        }
+        if weeks > longest {
+            longest = weeks;
         }
     }
     let days: BTreeSet<String> = in_year.iter().map(|s| local_date_key(s.started_at, tz)).collect();

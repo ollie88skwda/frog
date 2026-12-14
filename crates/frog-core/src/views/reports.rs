@@ -16,7 +16,7 @@ fn top_with_sets(h: &super::progress::Hist, ids: &[(String, i64)], from: i64, to
     ids.iter()
         .map(|(id, _)| {
             let mut sets = 0;
-            for s in &h.history {
+            for s in h.history.iter() {
                 if s.started_at < from || s.started_at >= to {
                     continue;
                 }

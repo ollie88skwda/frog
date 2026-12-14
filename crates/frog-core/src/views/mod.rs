@@ -4,6 +4,7 @@
 pub mod common;
 pub mod exercise;
 pub mod history;
+pub mod incr;
 pub mod progress;
 pub mod reports;
 pub mod session;
