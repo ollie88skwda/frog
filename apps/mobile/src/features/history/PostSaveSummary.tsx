@@ -1,0 +1,109 @@
+import { Flame, Medal, Trophy, X } from "phosphor-react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useEngine, type Id } from "../../engine";
+import { radius, useTheme } from "../../theme";
+import { Button, Card, IconButton, Text } from "../../ui";
+import { fmtDate, fmtDuration, fmtVolume } from "./format";
+import { SharePanel } from "./SharePanel";
+
+/** Shown once over the fresh history detail after a finish (`?summary=1`): ordinal, streak, then swipeable slides Session / vs plan / PR. */
+export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDismiss: () => void }) {
+  const { c } = useTheme();
+  const { top, bottom } = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const { data: sum } = useEngine("session.summary", { sessionId });
+  const { data: detail } = useEngine("history.detail", { sessionId });
+  const { data: page } = useEngine("history.page", { limit: 1 });
+  const { data: today } = useEngine("today.get", {});
+  const [active, setActive] = useState(0);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const unit = detail?.units.weight ?? "kg";
+  const ordinal = page?.total ?? 1;
+  const title = detail?.session.title || "Workout";
+  const slides = ["session", ...(sum?.vsPlan && sum.vsPlan.length ? ["plan"] : []), ...(sum && sum.prs.length ? ["pr"] : [])];
+  useEffect(() => { if (active >= slides.length) setActive(0); }, [slides.length, active]);
+
+  return (
+    <Modal visible animationType="slide" onRequestClose={onDismiss}>
+      <View testID="post-save-summary" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top, paddingBottom: bottom }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, minHeight: 56 }}>
+          <Text variant="heading">Nice work</Text>
+          <IconButton testID="summary-dismiss" icon={X} label="Dismiss" onPress={onDismiss} />
+        </View>
+        <ScrollView ref={scroller} horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ flex: 1 }}
+          onMomentumScrollEnd={(e) => setActive(Math.round(e.nativeEvent.contentOffset.x / width))}>
+          {slides.map((k) => (
+            <ScrollView key={k} style={{ width }} contentContainerStyle={{ padding: 20, gap: 16, alignItems: "stretch" }}>
+              {k === "session" ? (
+                <>
+                  <Card style={{ alignItems: "center", gap: 4, paddingVertical: 24 }}>
+                    <Text variant="label" tone="accent">WORKOUT COMPLETE</Text>
+                    <Text variant="display" testID="summary-ordinal" style={{ fontSize: 56, lineHeight: 64 }}>#{ordinal}</Text>
+                    <Text>{title}</Text>
+                    <Text variant="label" tone="secondary">{detail ? fmtDate(detail.session.startedAt) : ""}</Text>
+                  </Card>
+                  {sum ? (
+                    <View style={{ flexDirection: "row", gap: 8 }}>
+                      {[["Time", fmtDuration(sum.durationMs)], ["Sets", String(sum.setCount)], ["Volume", fmtVolume(sum.volumeKg, unit)]].map(([l, v]) => (
+                        <View key={l} accessible accessibilityLabel={`${l} ${v}`} style={{ flex: 1, padding: 12, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
+                          <Text variant="label" tone="secondary">{l}</Text>
+                          <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{v}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                  {today && today.streakWeeks > 0 ? (
+                    <View testID="summary-streak" accessible style={{ flexDirection: "row", alignItems: "center", gap: 8, padding: 16, borderRadius: radius.md, backgroundColor: c.subtle }}>
+                      <Flame size={24} color={c.accentText} weight="fill" />
+                      <Text><Text weight="bold">{today.streakWeeks}</Text> week{today.streakWeeks === 1 ? "" : "s"} in a row</Text>
+                    </View>
+                  ) : null}
+                  {sum?.routineUpdated ? <Text tone="secondary" testID="summary-routine-updated">Routine targets updated from this workout.</Text> : null}
+                  <SharePanel sessionId={sessionId} filename={`workout-${ordinal}`} testID="share-slide-hero" />
+                </>
+              ) : k === "plan" ? (
+                <>
+                  <Text variant="heading" testID="summary-report">vs plan</Text>
+                  {sum!.vsPlan!.map((r) => (
+                    <View key={r.exerciseName} testID="summary-range-state" accessible style={{ padding: 16, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
+                      <Text variant="bodyStrong" numberOfLines={1}>{r.exerciseName}</Text>
+                      <Text variant="label" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>
+                        {r.doneSets}{r.plannedSets != null ? ` of ${r.plannedSets}` : ""} sets{r.topLoadKg != null ? ` · top ${Math.round(r.topLoadKg * 10) / 10} kg` : ""}{r.plannedLoadKg != null ? ` · plan ${Math.round(r.plannedLoadKg * 10) / 10} kg` : ""}
+                      </Text>
+                    </View>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <Trophy size={24} color={c.accentText} weight="fill" />
+                    <Text variant="heading" testID="summary-pr-count">{sum!.prs.length} new record{sum!.prs.length === 1 ? "" : "s"}</Text>
+                  </View>
+                  {sum!.prs.map((p, i) => (
+                    <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, padding: 12, borderRadius: radius.md, backgroundColor: c.subtle }}>
+                      <Medal size={24} color={c.accentText} weight="fill" />
+                      <Text style={{ flex: 1 }}>{p.exerciseName} · {p.label}</Text>
+                    </View>
+                  ))}
+                  <SharePanel sessionId={sessionId} filename={`workout-${ordinal}-pr`} testID="share-slide-pr" />
+                </>
+              )}
+            </ScrollView>
+          ))}
+        </ScrollView>
+        {slides.length > 1 ? (
+          <View testID="summary-dots" style={{ flexDirection: "row", justifyContent: "center", gap: 4 }}>
+            {slides.map((k, i) => (
+              <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Slide ${i + 1}`} onPress={() => { scroller.current?.scrollTo({ x: i * width, animated: true }); setActive(i); }} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: i === active ? c.accent : c.hover }} />
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        <View style={{ paddingHorizontal: 20 }}><Button testID="summary-done" full kind="ink" label="Done" onPress={onDismiss} /></View>
+      </View>
+    </Modal>
+  );
+}

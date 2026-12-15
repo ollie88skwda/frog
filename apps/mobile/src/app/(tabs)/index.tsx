@@ -1,9 +1,3 @@
-import { Screen, EmptyState } from "../../ui";
+import { TodayScreen } from "../../features/today/TodayScreen";
 
-export default function TodayScreen() {
-  return (
-    <Screen title="Today">
-      <EmptyState title="Today" body="Placeholder. Screen owner replaces this file." />
-    </Screen>
-  );
-}
+export default TodayScreen;

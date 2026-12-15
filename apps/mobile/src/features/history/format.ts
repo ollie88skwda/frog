@@ -1,0 +1,40 @@
+import type { LocalDate, Ms, WeightUnit } from "../../engine/types";
+
+const KG_TO_LB = 2.2046226218;
+const round05 = (n: number) => Math.round(n * 2) / 2;
+
+export const unitLabel = (u: WeightUnit) => (u === "lb" ? "lb" : "kg");
+export const displayWeight = (kg: number, u: WeightUnit) => round05(u === "kg" ? kg : kg * KG_TO_LB);
+export const fmtWeight = (kg: number | null, u: WeightUnit) => (kg == null ? "–" : `${displayWeight(kg, u)} ${unitLabel(u)}`);
+export function fmtVolume(kg: number, u: WeightUnit) {
+  const v = Math.round(u === "kg" ? kg : kg * KG_TO_LB);
+  return v >= 10_000 ? `${(v / 1000).toFixed(1)}k ${unitLabel(u)}` : `${v.toLocaleString("en-US")} ${unitLabel(u)}`;
+}
+export function fmtDuration(ms: number) {
+  const m = Math.max(0, Math.round(ms / 60_000));
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`;
+}
+export const fmtDate = (ms: Ms) => new Date(ms).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+export const fmtLongDate = (ms: Ms) => new Date(ms).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+export const fmtTime = (ms: Ms) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+
+const p2 = (n: number) => String(n).padStart(2, "0");
+export const localDateKey = (ms: Ms): LocalDate => { const d = new Date(ms); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+export const monthKey = (y: number, m0: number) => `${y}-${p2(m0 + 1)}`;
+/** Noon on a local YYYY-MM-DD, so a retro-logged session lands squarely on that day. */
+export function noonOf(key: LocalDate): Ms { const [y, m, d] = key.split("-").map(Number); return new Date(y!, m! - 1, d, 12, 0, 0, 0).getTime(); }
+
+export function daysAgo(ms: Ms, now = Date.now()): string {
+  const sod = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const n = Math.round((sod(now) - sod(ms)) / 86_400_000);
+  if (n <= 0) return "today";
+  if (n === 1) return "yesterday";
+  if (n < 14) return `${n} days ago`;
+  if (n < 60) return `${Math.round(n / 7)} weeks ago`;
+  return `${Math.round(n / 30)} months ago`;
+}
+
+/** "5 × 8-10 @ RIR 1-2" style helpers for prescriptions. */
+export const range = (a: number | null, b: number | null) => (a == null ? "" : b == null || b === a ? `${a}` : `${a}-${b}`);
+export const setLine = (s: { weightKg: number | null; reps: number | null }, u: WeightUnit) =>
+  `${s.weightKg == null ? "BW" : `${displayWeight(s.weightKg, u)}`} × ${s.reps ?? "–"}`;
