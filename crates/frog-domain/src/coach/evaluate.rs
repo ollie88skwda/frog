@@ -18,10 +18,16 @@ use crate::domain::anatomy::{role_at, MuscleRole};
 use crate::jsmath;
 use std::collections::HashSet;
 
-fn sorted_sessions(input: &CoachInput) -> Vec<CoachSession> {
+/// Sessions up to `as_of`, oldest first. Borrows when the input is already in that order (the views' coach input is),
+/// so the per-exercise passes do not deep-clone every session (was ~85 of 100 ms on 22k sets).
+fn sorted_sessions(input: &CoachInput) -> std::borrow::Cow<'_, [CoachSession]> {
+    let ok = input.sessions.iter().all(|s| s.started_at <= input.as_of) && input.sessions.windows(2).all(|w| w[0].started_at <= w[1].started_at);
+    if ok {
+        return std::borrow::Cow::Borrowed(&input.sessions);
+    }
     let mut v: Vec<CoachSession> = input.sessions.iter().filter(|s| s.started_at <= input.as_of).cloned().collect();
     v.sort_by(|a, b| a.started_at.partial_cmp(&b.started_at).unwrap_or(std::cmp::Ordering::Equal));
-    v
+    std::borrow::Cow::Owned(v)
 }
 
 fn readiness_of(input: &CoachInput, session: Option<&CoachSession>) -> Option<Readiness> {
@@ -42,6 +48,7 @@ fn readiness_of(input: &CoachInput, session: Option<&CoachSession>) -> Option<Re
     })
 }
 
+#[derive(Clone)]
 pub struct ExerciseEval {
     pub suggestions: Vec<CoachSuggestion>,
     pub state: ExerciseCoachState,
@@ -68,13 +75,17 @@ fn empty_state() -> ExerciseCoachState {
 
 /// `ref_week_start` is TS `ref?.weekStart`.
 pub fn evaluate_exercise(input: &CoachInput, exercise_id: &str, ref_week_start: Option<f64>) -> Option<ExerciseEval> {
+    evaluate_exercise_in(input, &sorted_sessions(input), exercise_id, ref_week_start)
+}
+
+/// `evaluate_exercise` over already-sorted sessions (`sorted_sessions(input)`), so a full evaluation sorts once.
+fn evaluate_exercise_in(input: &CoachInput, sessions: &[CoachSession], exercise_id: &str, ref_week_start: Option<f64>) -> Option<ExerciseEval> {
     let exercise = input.exercise(exercise_id)?;
     let tz = input.tz();
     let current: Option<&CoachSession> = input.current_session_id.as_ref().and_then(|id| input.sessions.iter().find(|s| s.id == *id));
     let ref_time = current.map_or(input.as_of, |c| c.started_at);
     let plan_slot: Option<&PlannedTarget> = input.plan.as_ref().and_then(|p| p.iter().find(|p| p.exercise_id == exercise_id)).map(|p| &p.planned);
-    let sessions = sorted_sessions(input);
-    let hist_all = build_ex_history(exercise_id, &sessions, plan_slot);
+    let hist_all = build_ex_history(exercise_id, sessions, plan_slot);
     let mut not_evaluated: Vec<NotEvaluated> = Vec::new();
 
     if hist_all.is_empty() {
@@ -277,9 +288,8 @@ fn prescription_for(planned: Option<&PlannedTarget>, base_load_kg: Option<f64>, 
     p
 }
 
-fn base_load_for(input: &CoachInput, exercise_id: &str) -> Option<f64> {
-    let sessions = sorted_sessions(input);
-    let h: Vec<ExSession> = build_ex_history(exercise_id, &sessions, None).into_iter().filter(|s| !s.is_deload).collect();
+fn base_load_for(sessions: &[CoachSession], exercise_id: &str) -> Option<f64> {
+    let h: Vec<ExSession> = build_ex_history(exercise_id, sessions, None).into_iter().filter(|s| !s.is_deload).collect();
     let ok: Vec<&ExSession> = h.iter().filter(|s| s.effort_ok != Some(false)).collect();
     let src: Vec<&ExSession> = if !ok.is_empty() { ok } else { h.iter().collect() };
     let last3: Vec<f64> = src[src.len().saturating_sub(3)..].iter().map(|s| s.heaviest_kg).collect();
@@ -290,7 +300,28 @@ fn is_primary_for(ex: &CoachExercise, muscle: &str) -> bool {
     ex.muscle_targets.iter().enumerate().any(|(i, t)| t.muscle == muscle && role_at(&ex.muscle_targets, i) == Some(MuscleRole::Primary))
 }
 
+/// Hook for callers that keep per-exercise results between evaluations (the views do, invalidated per touched
+/// exercise). `compute` is the pure evaluation; an implementation may return a cached value instead of calling it.
+pub trait ExerciseMemo {
+    fn exercise(&mut self, id: &str, compute: &dyn Fn() -> Option<ExerciseEval>) -> Option<ExerciseEval>;
+    fn base_load(&mut self, id: &str, compute: &dyn Fn() -> Option<f64>) -> Option<f64>;
+}
+struct NoMemo;
+impl ExerciseMemo for NoMemo {
+    fn exercise(&mut self, _: &str, compute: &dyn Fn() -> Option<ExerciseEval>) -> Option<ExerciseEval> {
+        compute()
+    }
+    fn base_load(&mut self, _: &str, compute: &dyn Fn() -> Option<f64>) -> Option<f64> {
+        compute()
+    }
+}
+
 pub fn evaluate_coach(input: &CoachInput) -> CoachResult {
+    evaluate_coach_with(input, &mut NoMemo)
+}
+
+/// `evaluate_coach` with per-exercise results supplied through `memo` (same output as `evaluate_coach`).
+pub fn evaluate_coach_with(input: &CoachInput, memo: &mut dyn ExerciseMemo) -> CoachResult {
     let bw = bodyweight_summary(input.bodyweight.as_deref(), local_day_index(input.as_of, &input.tz()));
     if input.prefs.as_ref().and_then(|p| p.enabled) == Some(false) {
         return CoachResult { suggestions: vec![], suppressed: vec![], banner: None, per_exercise: vec![], not_evaluated: vec![], bodyweight: bw };
@@ -313,12 +344,13 @@ pub fn evaluate_coach(input: &CoachInput) -> CoachResult {
         add(&p.exercise_id);
     }
 
+    let sorted_all = sorted_sessions(input);
     let mut all: Vec<CoachSuggestion> = Vec::new();
     let mut per_exercise: Vec<(String, ExerciseCoachState)> = Vec::new();
     let mut not_evaluated: Vec<NotEvaluated> = Vec::new();
     let mut stalled: std::collections::HashMap<String, bool> = std::collections::HashMap::new();
     for id in &ids {
-        if let Some(r) = evaluate_exercise(input, id, None) {
+        if let Some(r) = memo.exercise(id, &|| evaluate_exercise_in(input, &sorted_all, id, None)) {
             all.extend(r.suggestions);
             per_exercise.push((id.clone(), r.state));
             not_evaluated.extend(r.not_evaluated);
@@ -381,18 +413,23 @@ pub fn evaluate_coach(input: &CoachInput) -> CoachResult {
         },
     );
 
+    // last planned target per exercise (and last non-deload one), one pass instead of a scan per exercise
+    let mut last_any: std::collections::HashMap<&str, &PlannedTarget> = std::collections::HashMap::new();
+    let mut last_non_deload: std::collections::HashMap<&str, &PlannedTarget> = std::collections::HashMap::new();
+    for e in sorted_all.iter().flat_map(|s| s.exercises.iter()) {
+        if let Some(p) = e.planned.as_ref() {
+            last_any.insert(e.exercise_id.as_str(), p);
+            if p.is_deload != Some(true) {
+                last_non_deload.insert(e.exercise_id.as_str(), p);
+            }
+        }
+    }
     for (id, st) in per_exercise.iter_mut() {
         let mine: Vec<CoachSuggestion> = resolved.suggestions.iter().filter(|s| s.exercise_id.as_deref() == Some(id.as_str())).cloned().collect();
         let plan_slot: Option<&PlannedTarget> = input.plan.as_ref().and_then(|p| p.iter().find(|p| p.exercise_id == *id)).map(|p| &p.planned);
         let deload_on = st.deload_active.is_some();
-        let sorted = sorted_sessions(input);
-        let last_planned: Option<&PlannedTarget> = sorted
-            .iter()
-            .flat_map(|s| s.exercises.iter())
-            .filter(|e| e.exercise_id == *id && e.planned.is_some() && (deload_on || e.planned.as_ref().and_then(|p| p.is_deload) != Some(true)))
-            .filter_map(|e| e.planned.as_ref())
-            .last();
-        let load = base_load_for(input, id);
+        let last_planned: Option<&PlannedTarget> = if deload_on { last_any.get(id.as_str()).copied() } else { last_non_deload.get(id.as_str()).copied() };
+        let load = memo.base_load(id, &|| base_load_for(&sorted_all, id));
         let chosen = if deload_on { last_planned.or(plan_slot) } else { plan_slot.or(last_planned) };
         st.prescription = Some(prescription_for(chosen, load, &mine));
     }

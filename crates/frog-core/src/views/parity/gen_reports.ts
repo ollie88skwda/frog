@@ -1,0 +1,11 @@
+import { writeFileSync } from "node:fs";
+import { monthlyReport, yearReview } from "@frog/core";
+import { history, muscleMap, tables } from "./ts_common";
+import { NOW } from "./dataset";
+const hist = history(); const muscles = muscleMap();
+const bw = [...tables.measurements].sort((a: any, b: any) => (a.measuredOn < b.measuredOn ? -1 : 1)).filter((m: any) => m.bodyweightKg != null).pop()?.bodyweightKg ?? null;
+const opts = { now: NOW, includeWarmups: false, firstWeekday: 0 };
+const months = ["2026-12", "2026-11", "2026-10", "2026-09", "2026-07"].map((m) => { const [y, mo] = m.split("-").map(Number); return { month: m, y, mo, r: monthlyReport(hist, muscles, y, mo - 1, opts, bw) }; });
+const years = [2026, 2025].map((y) => ({ year: y, r: yearReview(hist, muscles, y, opts, bw) }));
+writeFileSync(new URL("./fixtures/reports.json", import.meta.url), JSON.stringify({ now: NOW, months, years }));
+console.log("reports", months.length, years.length);

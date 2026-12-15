@@ -294,7 +294,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
           { id: "volume", label: "Volume", value: `${Math.round(weekly[weekly.length - 1]!.v / 1000)} t`, delta: 5, deltaLabel: "vs last week", series: weekly },
         ],
         muscleSets: weekMuscles().map((m) => ({ ...m, target: [10, 20] as [number, number], band: (m.sets < 10 ? "low" : m.sets > 20 ? "high" : "ok") as "low" | "ok" | "high" })),
-        weeklyVolume: weekly, bodyweight: bwSeries(),
+        weeklyVolume: weekly, bodyweight: bwSeries(), rirCoverage: { coverage: 0.72, n: 130 },
       };
     }
     if (segment === "strength") {
@@ -303,7 +303,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
         lifts: db.exercises.slice(0, 5).map((e) => {
           const pts = live(db.blocks).filter((b) => b.exerciseId === e.id).map((b) => ({ s: db.sessions.find((x) => x.id === b.sessionId)!, sets: setsOf(b.id) })).filter((x) => x.s.endedAt != null && x.sets.length)
             .sort((a, b) => a.s.startedAt - b.s.startedAt).map((x) => ({ t: x.s.startedAt, v: Math.max(...x.sets.map((s) => e1rm(s.weightKg ?? 0, s.reps ?? 0))) }));
-          return { exerciseId: e.id, name: e.name, bestE1rmKg: pts.length ? Math.max(...pts.map((p) => p.v)) : null, deltaKg: pts.length > 1 ? pts[pts.length - 1]!.v - pts[0]!.v : null, stalled: false, series: pts };
+          return { exerciseId: e.id, name: e.name, bestE1rmKg: pts.length ? Math.max(...pts.map((p) => p.v)) : null, deltaKg: pts.length > 1 ? pts[pts.length - 1]!.v - pts[0]!.v : null, stalled: false, series: pts, lastRirs: pts.slice(-5).map((_, i) => (i % 4 === 3 ? null : 1 + (i % 3))) };
         }),
       };
     }
@@ -359,9 +359,23 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     }),
     "progress.get": ({ segment, range }) => progress(segment, range),
     "findings.get": () => ({ findings: (progress("lab", "all") as Extract<ProgressView, { segment: "lab" }>).findings, recommendations: [], minSessions: 10, sessionCount: finished().length }),
-    "records.get": () => ({ records: [], recent: [], total: 0 }),
-    "report.monthly": ({ month }) => ({ month, sessions: 12, sets: 140, volumeKg: 52000, prCount: 3, topExercises: [], muscleSets: [], narrative: ["12 sessions, 3 PRs."] }),
-    "report.year": ({ year }) => ({ year, sessions: 120, sets: 1500, volumeKg: 600000, hoursTrained: 110, prCount: 24, bestMonth: "2026-10", topExercises: [], streakWeeks: 7 }),
+    "records.get": () => {
+      const rows = db.exercises.slice(0, 4).map((e, i) => ({ exerciseId: e.id, exerciseName: e.name, kind: (["e1rm", "weight", "reps", "volume"] as const)[i % 4]!, valueKg: 80 + i * 10, reps: 5, at: clock() - (i + 2) * DAY, sessionId: finished()[i]?.id ?? "" }));
+      return { records: rows, recent: rows.slice(0, 2), total: rows.length };
+    },
+    "report.monthly": ({ month }) => ({
+      month, sessions: 12, sets: 140, volumeKg: 52000, prCount: 3,
+      topExercises: db.exercises.slice(0, 4).map((e, i) => ({ exerciseId: e.id, name: e.name, sets: 24 - i * 4 })),
+      muscleSets: [["chest", 28], ["lats", 24], ["quads", 22], ["front-delts", 14], ["biceps", 12], ["abs", 8]].map(([muscle, sets]) => ({ muscle: muscle as string, sets: sets as number })),
+      narrative: ["12 sessions, 3 PRs.", "Chest volume is up 18% on last month."],
+      trainingDays: ["02", "04", "06", "09", "11", "13", "16", "18", "20", "23", "25", "27"].map((d) => `${month}-${d}`),
+      prevMuscleSets: [["chest", 22], ["lats", 26], ["quads", 18], ["front-delts", 12], ["biceps", 10], ["abs", 9]].map(([muscle, sets]) => ({ muscle: muscle as string, sets: sets as number })),
+    }),
+    "report.year": ({ year }) => ({
+      year, sessions: 120, sets: 1500, volumeKg: 600000, hoursTrained: 110, prCount: 24, bestMonth: `${year}-10`,
+      topExercises: db.exercises.slice(0, 5).map((e, i) => ({ exerciseId: e.id, name: e.name, sets: 160 - i * 22 })), streakWeeks: 7,
+      regionSets: [["chest", 320], ["back", 300], ["legs", 280], ["shoulders", 180], ["arms", 150], ["core", 90]].map(([muscle, sets]) => ({ muscle: muscle as string, sets: sets as number })),
+    }),
     "trainer.get": () => ({ program: null, folder: null, schedule: [], next: null, overload: [], alternatives: [] }),
     "share.card": ({ kind }) => ({ kind, title: "Push", lines: [], stats: [] }),
 

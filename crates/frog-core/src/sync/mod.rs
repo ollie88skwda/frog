@@ -11,6 +11,7 @@ pub mod engine;
 pub mod jwt;
 pub mod memstore;
 pub mod merge;
+pub mod sqlite_store;
 pub mod status;
 pub mod stdhttp;
 pub mod store;

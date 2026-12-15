@@ -41,7 +41,22 @@ public final class FrogEngineHost {
   /// Synchronous, idempotent. Returns the Envelope<BootInfo> JSON.
   public func boot(argsJson: String) -> String {
     wire()
-    return engineBoot(argsJson: argsJson)
+    let r = engineBoot(argsJson: argsJson)
+    importWidgetQueue()
+    return r
+  }
+
+  /// M13a: drains the old Capacitor widget queue (`frog.widget.pending` in the App Group defaults) into the engine.
+  /// Rust defers until the first snapshot has landed, so this is also called after every sync run.
+  public func importWidgetQueue() {
+    guard let d = UserDefaults(suiteName: "group.com.olivernguyen.frog"),
+          let data = d.data(forKey: "frog.widget.pending"),
+          let json = String(data: data, encoding: .utf8), json != "[]" else { return }
+    let out = engineImportWidgetPending(pendingJson: json)
+    guard let o = try? JSONSerialization.jsonObject(with: Data(out.utf8)) as? [String: Any],
+          o["ok"] as? Bool == true, let v = o["value"] as? [String: Any],
+          v["deferred"] as? Bool != true, let rem = v["remainingJson"] as? String else { return }
+    if rem == "[]" { d.removeObject(forKey: "frog.widget.pending") } else { d.set(Data(rem.utf8), forKey: "frog.widget.pending") }
   }
 }
 

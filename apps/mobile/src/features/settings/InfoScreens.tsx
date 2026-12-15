@@ -1,0 +1,143 @@
+"use no memo";
+import * as Linking from "expo-linking";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
+import { radius, useTheme } from "../../theme";
+import { Text } from "../../ui";
+import { LEGAL, LEGAL_UPDATED, SUPPORT_EMAIL } from "../auth/legal-links";
+import changelog from "./changelog-data.json";
+import { PREF, getPref, setPref } from "./device-prefs";
+import { EVIDENCE_RULES, EVIDENCE_TIER_LABELS, type EvidenceRule } from "./evidence-rules";
+import { Block, LinkButton, Section, SubPage } from "./ui";
+
+// ── Changelog ───────────────────────────────────────────────────────────────
+type Entry = { date: string; title: string | null; section: string; body: string; line: number };
+const entries = changelog as Entry[];
+const INLINE = /(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`)/g;
+function Inline({ text }: { text: string }) {
+  return <>{text.split(INLINE).map((p, i) => {
+    if (p.startsWith("**") && p.endsWith("**")) return <Text key={i} variant="label" weight="bold" tone="secondary">{p.slice(2, -2)}</Text>;
+    if (p.startsWith("~~") && p.endsWith("~~")) return <Text key={i} variant="label" tone="disabled" style={{ textDecorationLine: "line-through" }}>{p.slice(2, -2)}</Text>;
+    if (p.startsWith("`") && p.endsWith("`")) return <Text key={i} variant="label" tone="secondary" weight="medium">{p.slice(1, -1)}</Text>;
+    return p;
+  })}</>;
+}
+const dateFmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" });
+
+function EntryCard({ e, testID }: { e: Entry; testID?: string }) {
+  return (
+    <Block testID={testID} style={{ gap: 6 }}>
+      <Text variant="caption" tone="secondary" weight="medium">{dateFmt(e.date)} · {e.section}</Text>
+      {e.title ? <Text variant="bodyStrong">{e.title}</Text> : null}
+      <Text variant="label" tone="secondary"><Inline text={e.body} /></Text>
+    </Block>
+  );
+}
+
+export function ChangelogScreen() {
+  const [cutoff] = useState(() => getPref(PREF.changelogLastSeen));
+  const [shown, setShown] = useState(40);
+  useEffect(() => { if (entries[0]) setPref(PREF.changelogLastSeen, entries[0].date); }, []);
+  const fresh = cutoff != null ? entries.filter((e) => e.date > cutoff) : [];
+  return (
+    <SubPage title="Changelog" testID="screen-changelog">
+      <Text variant="label" tone="secondary">Dev log of what shipped, pulled straight from docs/DECISIONS.md.</Text>
+      {entries.length === 0 ? <Text tone="secondary" style={{ textAlign: "center" }}>Nothing logged yet.</Text> : (
+        <>
+          {fresh.length > 0 ? (
+            <View style={{ gap: 8 }} testID="changelog-new">
+              <Text variant="label" weight="semibold" tone="accent">New since your last visit</Text>
+              {fresh.map((e) => <EntryCard key={`n${e.line}`} e={e} />)}
+            </View>
+          ) : null}
+          <Text variant="label" weight="semibold" tone="secondary">All decisions</Text>
+          <View style={{ gap: 8 }} testID="changelog-all">
+            {entries.slice(0, shown).map((e, i) => <EntryCard key={e.line} e={e} testID={`changelog-entry-${i}`} />)}
+          </View>
+          {shown < entries.length ? <LinkButton testID="changelog-more" label={`Show more (${entries.length - shown} older)`} onPress={() => setShown((n) => n + 40)} /> : null}
+        </>
+      )}
+    </SubPage>
+  );
+}
+
+// ── Rules and evidence ──────────────────────────────────────────────────────
+export function RulesScreen() {
+  const { c } = useTheme();
+  const [open, setOpen] = useState<EvidenceRule | null>(null);
+  return (
+    <SubPage title="How Frog decides" testID="screen-rules">
+      <Text variant="label" tone="secondary">Every suggestion follows a numbered rule. Tap a rule to see its evidence and sources.</Text>
+      <View style={{ gap: 8 }} testID="rule-library">
+        {EVIDENCE_RULES.map((r) => {
+          const on = open?.id === r.id;
+          return (
+            <Pressable key={r.id} testID={`rule-${r.id}`} accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={`Rule ${r.id}, evidence tier ${r.tier}. ${r.plain}`} onPress={() => setOpen(on ? null : r)}
+              style={({ pressed }) => ({ backgroundColor: pressed ? c.hover : c.subtle, borderRadius: radius.lg, padding: 16, gap: 8, minHeight: 56 })}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Text variant="bodyStrong" style={{ minWidth: 44 }}>{r.id}</Text>
+                <View style={{ minHeight: 24, paddingHorizontal: 8, justifyContent: "center", borderRadius: radius.xs, backgroundColor: c.accentSoft }}>
+                  <Text variant="caption" tone="accent" weight="semibold">{r.tier}</Text>
+                </View>
+              </View>
+              <Text variant="label" tone="secondary">{r.plain}</Text>
+              {on ? (
+                <View style={{ gap: 6 }}>
+                  <Text variant="label" weight="semibold">{EVIDENCE_TIER_LABELS[r.tier]}</Text>
+                  <Text variant="label" tone="secondary">{r.tierNote}</Text>
+                  {r.cites.map((x) => (
+                    <Text key={x.pmid} variant="label" tone="accent" weight="semibold" accessibilityRole="link" style={{ minHeight: 44, textAlignVertical: "center" }} onPress={() => void Linking.openURL(`https://pubmed.ncbi.nlm.nih.gov/${x.pmid}/`)}>{x.label} (PubMed {x.pmid})</Text>
+                  ))}
+                  {r.cites.length === 0 ? <Text variant="caption" tone="secondary">No sources: a practical default.</Text> : null}
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </SubPage>
+  );
+}
+
+// ── Privacy and support ─────────────────────────────────────────────────────
+const P = ({ children }: { children: ReactNode }) => <Text tone="secondary">{children}</Text>;
+const Mail = () => <Text tone="accent" weight="semibold">{SUPPORT_EMAIL}</Text>;
+function Sec({ title, children }: { title: string; children: ReactNode }) {
+  return <View style={{ gap: 4 }}><Text variant="bodyStrong" accessibilityRole="header">{title}</Text>{children}</View>;
+}
+function Legal({ title, testID, children, other }: { title: string; testID: string; children: ReactNode; other: { label: string; url: string } }) {
+  return (
+    <SubPage title={title} testID={testID}>
+      <Text variant="caption" tone="secondary">Updated {LEGAL_UPDATED}</Text>
+      <View style={{ gap: 20 }}>{children}</View>
+      <LinkButton testID={`${testID}-email`} label="Email support" onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+      <LinkButton label={`Open ${other.label} on the web`} onPress={() => void Linking.openURL(other.url)} />
+    </SubPage>
+  );
+}
+
+export function PrivacyScreen() {
+  return (
+    <Legal title="Privacy policy" testID="screen-privacy" other={{ label: "privacy policy", url: LEGAL.privacy }}>
+      <Sec title="About"><P>Frog is a training lab notebook. This page says what it keeps, who handles it, and how to delete it. Questions: <Mail />.</P></Sec>
+      <Sec title="What Frog stores"><P>The training you log (exercises, sets, reps, weights, effort, notes, workout photos you attach) and the conditions you choose to record (sleep, bodyweight, caffeine, stress and similar, plus any body measurements). Your account identifiers (name, email, and your sign-in method) are held by our sign-in provider. Frog reads no contacts, location, or health-app data.</P></Sec>
+      <Sec title="How it is used"><P>Only to run the app for you: showing your history and computing the statistics and findings on your own data. We do not sell your data, show ads, or track you across other apps or sites. There is no third-party analytics or advertising code in the app.</P></Sec>
+      <Sec title="Who handles it"><P>Convex stores your training data. Clerk handles sign-in (email, Google, or Sign in with Apple). Each acts as a processor for Frog and sees data only to provide that service.</P></Sec>
+      <Sec title="Your controls"><P>Export everything any time from Settings, Export. Delete your account from Settings, Delete account: your training data, photos and sign-in record are erased and cannot be recovered. If you cannot open the app, email <Mail /> from the address on the account and we will delete it.</P></Sec>
+      <Sec title="Notifications"><P>The iPhone app can show a local reminder when your rest between sets is over. It is off by default, runs on your phone, and sends nothing to a server.</P></Sec>
+      <Sec title="Children and changes"><P>Frog is not directed at children under 13. If this policy changes materially the date above changes and the app shows the update.</P></Sec>
+    </Legal>
+  );
+}
+
+export function SupportScreen() {
+  return (
+    <Legal title="Support" testID="screen-support" other={{ label: "support", url: LEGAL.support }}>
+      <Sec title="Contact"><P>Stuck or something looks wrong? Email <Mail /> with your phone model and iOS version and we will reply. Never send your password.</P></Sec>
+      <Sec title="Sign-in trouble"><P>Use the same method you signed up with (email and password, Google, or Apple). Forgot your password? Use Forgot password on the sign-in screen: it sends a 6-digit code, check spam if it does not arrive.</P></Sec>
+      <Sec title="My workouts are missing"><P>Frog saves on your phone first and syncs when you are online. Check you are signed in to the same account, then pull the app back to the front.</P></Sec>
+      <Sec title="Rest reminders do not show"><P>In Settings, Workouts, turn on Rest reminder, then allow notifications for Frog in iPhone Settings, Notifications.</P></Sec>
+      <Sec title="Delete my account and data"><P>Open Frog, go to You, Settings, Delete account, type DELETE and confirm. Or email <Mail /> from your account address.</P></Sec>
+    </Legal>
+  );
+}

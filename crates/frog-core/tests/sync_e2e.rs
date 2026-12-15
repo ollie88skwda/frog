@@ -3,7 +3,10 @@
 //!   . /tmp/<be>/env.sh && cargo test -p frog-core --features ureq-transport --test sync_e2e -- --test-threads=1
 use frog_core::sync::convex::{ConvexClient, Kind};
 use frog_core::sync::engine::*;
-use frog_core::sync::memstore::{uuid, MemStore};
+use frog_core::sync::memstore::uuid;
+#[path = "sync_support/sqlstore.rs"]
+mod sqlstore;
+use sqlstore::TStore as MemStore; // WP15: the same checks, run against the SQLite-backed SyncStore
 use frog_core::sync::stdhttp::StdHttp;
 use frog_core::sync::store::*;
 use frog_core::sync::transport::*;
@@ -458,7 +461,9 @@ fn row11_sign_out_wipes_and_warns_first() {
     assert!(!store.all_rows("exercises").is_empty(), "nothing wiped on warn");
     eng.run(&fixed(&me), true); // try one push first, as the contract says
     eng.sign_out(false).unwrap();
-    assert!(store.all_rows("sessions").is_empty() && store.all_rows("exercises").is_empty() && store.outbox().is_empty());
+    // SQLite store: the wipe re-imports the bundled GLOBAL seed (contract 2.7), so only own rows must be gone.
+    let own = |t: &str| store.all_rows(t).into_iter().filter(|r| !r["ownerId"].is_null()).count();
+    assert!(store.all_rows("sessions").is_empty() && own("exercises") == 0 && store.outbox().is_empty());
     assert_eq!(store.meta_get("userId").unwrap(), None);
     assert_eq!(eng.status().state, SyncState::SignedOut);
     // force path with unpushed ops
