@@ -74,7 +74,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
       right={<IconButton testID="history-share-btn" icon={ShareNetwork} label="Share as image" tone="filled" onPress={() => setShare(true)} />}>
       {error ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
         <Button testID="save-as-routine-btn" label="Save as routine" kind="ghost" disabled={noBlocks} icon={<ListPlus size={20} color={c.text} />} onPress={() => { setRoutineName(s.title ?? ""); setSaveRoutine(true); }} />
         <Button testID="copy-workout-btn" label={busy ? "Copying…" : "Copy workout"} kind="ghost" disabled={noBlocks || busy} icon={<Copy size={20} color={c.text} />} onPress={copyWorkout} />
         <Button testID="history-delete" label="Delete" kind="danger" icon={<Trash size={20} color={c.onDanger} />} onPress={() => setConfirm(true)} />
@@ -119,14 +119,14 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
               <Text variant="label" tone="secondary">{groupSets(b.sets).length} {groupSets(b.sets).length === 1 ? "set" : "sets"}</Text>
             </View>
             {b.prs.length > 0 ? <Text variant="label" tone="accent" style={{ paddingHorizontal: 16 }}>{b.prs.map((p) => p.label).join(" · ")}</Text> : null}
-            {b.sets.length === 0 ? <Text tone="secondary" style={{ padding: 16 }}>No sets logged.</Text> : b.sets.map((set) => (
-              <View key={set.id} accessible accessibilityLabel={`Set ${set.setNo + 1}${set.side ? ` ${set.side}` : ""}, ${setLine(set, u)}${set.rir != null ? `, RIR ${set.rir}` : ""}`}
+            {b.sets.length === 0 ? <Text tone="secondary" style={{ padding: 16 }}>No sets logged.</Text> : b.sets.map((set) => { const n = [...new Set(b.sets.map((x) => x.setNo))].sort((a, z) => a - z).indexOf(set.setNo) + 1; return (
+              <View key={set.id} accessible accessibilityLabel={`Set ${n}${set.side ? ` ${set.side}` : ""}, ${setLine(set, u)}${set.rir != null ? `, RIR ${set.rir}` : ""}`}
                 style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 }}>
-                <Text tone="secondary" style={{ width: 40, fontVariant: ["tabular-nums"] }}>{set.setType === "warmup" ? "W" : set.setNo + 1}{set.side ? ` ${set.side === "left" ? "L" : "R"}` : ""}</Text>
+                <Text tone="secondary" style={{ width: 40, fontVariant: ["tabular-nums"] }}>{set.setType === "warmup" ? "W" : n}{set.side ? ` ${set.side === "left" ? "L" : "R"}` : ""}</Text>
                 <Text variant="bodyStrong" style={{ flex: 1, fontVariant: ["tabular-nums"] }}>{setLine(set, u)}</Text>
                 <Text tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{set.rir != null ? `RIR ${set.rir}` : ""}</Text>
               </View>
-            ))}
+            ); })}
             {b.note ? <Text variant="label" tone="secondary" style={{ padding: 16 }}>{b.note}</Text> : null}
             <View style={{ height: 8 }} />
           </Card>
