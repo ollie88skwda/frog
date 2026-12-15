@@ -1,0 +1,3 @@
+{"v":1,"sessionId":"sess-1","unit":"lb","enabled":true,"cursor":0,"loggedCount":2,"restStartedAt":null,"updatedAt":1,"startedAt":null,"idle":null,
+ "slots":[{"seId":"se-1","exercise":"Bench Press","setNo":2,"setIndex":3,"setCount":4,"weight":175,"reps":8,"rir":2,"hasWeight":true,"hasReps":true,"supported":true,"setType":"normal","last":"175 × 8"},
+          {"seId":"se-1","exercise":"Bench Press","setNo":3,"setIndex":4,"setCount":4,"weight":175,"reps":8,"rir":2,"hasWeight":true,"hasReps":true,"supported":true,"setType":"normal","last":"175 × 8"}]}

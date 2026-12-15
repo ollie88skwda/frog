@@ -15,7 +15,7 @@ import WidgetKit
 import ActivityKit
 #endif
 #if canImport(FrogCore)
-import FrogCore
+internal import FrogCore
 #endif
 
 let frogAppGroup = "group.com.olivernguyen.frog"
