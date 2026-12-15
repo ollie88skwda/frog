@@ -1,0 +1,133 @@
+"use no memo";
+import { useMemo, useState } from "react";
+import { Pressable, View } from "react-native";
+import { type ExerciseListItem, type ImportedSession as EngineSession, type ImportResult, useCall } from "../../engine";
+import { radius, useTheme } from "../../theme";
+import { Button, Card, Chip, Segmented, Text } from "../../ui";
+import { draftStats, draftToImportedSessions, type ImportDraft, type ImportDraftSession, setDraftUnit, type WeightUnit } from "./core/draft";
+import { isConfidentMatch, matchExerciseName } from "./core/match-exercise";
+
+export type ReviewSummary = { sessions: ImportResult; routines: number };
+
+const norm = (s: string) => s.toLowerCase().trim();
+const dateText = (ms: number | null) => (ms == null ? "No date (saved as today)" : new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }));
+
+export function Review({ draft, onDraftChange, onCancel, onDone }: {
+  draft: ImportDraft; onDraftChange: (d: ImportDraft) => void; onCancel: () => void; onDone: (s: ReviewSummary) => void;
+}) {
+  const { c } = useTheme();
+  const call = useCall();
+  const exercises = useMemo<ExerciseListItem[]>(() => { try { return call("exercise.list", {}); } catch { return []; } }, []);
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const matched = useMemo(() => {
+    const m = new Map<string, string | null>();
+    const names = [...draft.sessions.flatMap((s) => s.exercises.map((e) => e.rawName)), ...draft.routines.flatMap((r) => r.exercises.map((e) => e.rawName))];
+    for (const n of names) {
+      const k = norm(n);
+      if (m.has(k)) continue;
+      const hit = matchExerciseName(n, exercises);
+      m.set(k, hit && hit.tied.length === 1 && isConfidentMatch(hit) ? hit.name : null);
+    }
+    return m;
+  }, [draft.sessions, draft.routines, exercises]);
+
+  const included = (s: ImportDraftSession) => !off.has(s.id);
+  const chosen = draft.sessions.filter(included);
+  const stats = draftStats({ ...draft, sessions: chosen });
+  const names = new Set<string>();
+  for (const e of [...chosen.flatMap((s) => s.exercises), ...draft.routines.flatMap((r) => r.exercises)]) names.add(norm(e.rawName));
+  let matchedN = 0;
+  for (const n of names) if (matched.get(n)) matchedN++;
+  const newN = names.size - matchedN;
+  const total = chosen.length + draft.routines.length;
+
+  const toggle = (id: string) => setOff((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  function confirm() {
+    setBusy(true); setError(null);
+    try {
+      const nameFor = (raw: string) => matched.get(norm(raw)) ?? raw.trim();
+      const now = Date.now();
+      let n = 0;
+      const dated: ImportDraft = { ...draft, sessions: draft.sessions.map((s) => (s.startedAt == null ? { ...s, startedAt: now - 60_000 * n++ } : s)) };
+      const payload = draftToImportedSessions(dated, nameFor, included);
+      const sessions: EngineSession[] = payload.map((s) => ({
+        title: s.title, startedAt: s.startedAt, endedAt: s.endedAt,
+        exercises: s.exercises.map((e) => ({
+          name: e.name,
+          sets: e.sets.map((x) => ({
+            weightKg: x.weightKg, reps: x.reps, rir: x.rir, rpe: x.rpe ?? null, note: x.note,
+            setType: (x.setType ?? "normal") as "normal" | "warmup" | "failure" | "drop",
+            durationSec: x.durationSec ?? null, distanceM: x.distanceM ?? null, side: x.side ?? null,
+          })),
+        })),
+      }));
+      const result: ImportResult = sessions.length > 0
+        ? call("import.sessions", { sessions })
+        : { sessionsImported: 0, sessionsSkipped: 0, exercisesCreated: 0, setsImported: 0 };
+      onDone({ sessions: result, routines: 0 });
+    } catch (e) {
+      setError(`Import failed: ${e instanceof Error ? e.message : "unknown error"}`);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View testID="import-review" style={{ gap: 12 }}>
+      <Card style={{ gap: 8 }}>
+        <Text variant="heading">Review before importing</Text>
+        <Text tone="secondary" testID="review-counts">{`${stats.sessions} sessions · ${stats.sets} sets · ${matchedN} matched · ${newN} new exercises`}</Text>
+        <Text variant="label" tone="secondary">Nothing is saved until you tap Import. New exercises are added to your library.</Text>
+        {draft.unitDetected ? (
+          <Text variant="label" tone="secondary">{`Weights in ${draft.unit} · read from ${draft.source === "text" ? "text" : "file"}`}</Text>
+        ) : (
+          <View style={{ gap: 6 }}>
+            <Text variant="label" tone="secondary">Weights are in (guessed)</Text>
+            <Segmented value={draft.unit} onChange={(u: WeightUnit) => onDraftChange(setDraftUnit(draft, u))} options={[{ value: "kg", label: "kg" }, { value: "lb", label: "lb" }]} />
+          </View>
+        )}
+        {draft.notes.map((n) => <Text key={n} variant="label" tone="attn">{n}</Text>)}
+      </Card>
+
+      {draft.sessions.map((s) => {
+        const on = included(s);
+        return (
+          <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Include ${s.title || dateText(s.startedAt)}`}
+            onPress={() => toggle(s.id)} testID="review-session-include"
+            style={{ minHeight: 56, padding: 12, borderRadius: radius.lg, backgroundColor: c.subtle, opacity: on ? 1 : 0.55, gap: 4 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Chip label={on ? "Included" : "Skipped"} selected={on} onPress={() => toggle(s.id)} />
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong" numberOfLines={1}>{s.title || dateText(s.startedAt)}</Text>
+                {s.title ? <Text variant="label" tone="secondary">{dateText(s.startedAt)}</Text> : null}
+              </View>
+            </View>
+            {s.exercises.map((e) => {
+              const m = matched.get(norm(e.rawName));
+              return (
+                <Text key={e.id} variant="label" tone="secondary" numberOfLines={1}>
+                  {`${e.rawName} · ${e.sets.length} sets · `}
+                  <Text variant="label" tone={m ? "accent" : "attn"}>{m ? "Matched" : "New"}</Text>
+                </Text>
+              );
+            })}
+            {s.flags.length > 0 ? <Text variant="label" tone="attn">{s.flags.join(" · ")}</Text> : null}
+          </Pressable>
+        );
+      })}
+
+      {draft.routines.length > 0 ? <Text variant="label" tone="attn">{`${draft.routines.length} routine(s) found in the text are not imported on this version.`}</Text> : null}
+      {draft.unparsed.length > 0 ? <Text variant="label" tone="secondary">{`${draft.unparsed.length} lines not used`}</Text> : null}
+      {draft.sessions.length === 0 ? <Text tone="secondary">Nothing readable in there. Try the paste box with one workout, or check the file.</Text> : null}
+      {error ? <Text testID="review-error" tone="danger" variant="label">{error}</Text> : null}
+
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button label="Start over" kind="ghost" onPress={onCancel} disabled={busy} />
+        <Button label={busy ? "Importing…" : `Import ${chosen.length} session${chosen.length === 1 ? "" : "s"}`} kind="fern" disabled={busy || total === 0 || chosen.length === 0} onPress={confirm} testID="review-confirm" style={{ flex: 1 }} />
+      </View>
+    </View>
+  );
+}

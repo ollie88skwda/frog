@@ -5,7 +5,8 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BootGate, FrogProviders } from "../boot";
-import { SignedOutPlaceholder } from "../features/auth/SignedOutPlaceholder";
+import { AccountMismatch, SignedOutPlaceholder } from "../features/auth/SignedOutPlaceholder";
+import { savedMode } from "../features/settings/device-prefs";
 import { ThemeProvider, useAppFonts, useTheme } from "../theme";
 import { ToastProvider } from "../ui";
 
@@ -18,6 +19,7 @@ function Shell() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="session" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom", gestureEnabled: false }} />
+        <Stack.Screen name="settings" />
         <Stack.Screen name="dev/kit" />
       </Stack>
     </>
@@ -31,11 +33,11 @@ export default function Root() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <ThemeProvider>
+        <ThemeProvider initial={savedMode()}>
           {/* B2: FrogProviders boots the engine synchronously; Clerk loads in parallel and never gates tabs when local data exists. */}
           <FrogProviders>
             <ToastProvider>
-              <BootGate signedOut={<SignedOutPlaceholder />}>
+              <BootGate signedOut={<SignedOutPlaceholder />} mismatch={<AccountMismatch />}>
                 <Shell />
               </BootGate>
             </ToastProvider>

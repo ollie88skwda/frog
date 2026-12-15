@@ -457,6 +457,78 @@ fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
+    typealias FfiType = UInt64
+    typealias SwiftType = UInt64
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt64 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterInt64: FfiConverterPrimitive {
+    typealias FfiType = Int64
+    typealias SwiftType = Int64
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int64 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Int64, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterDouble: FfiConverterPrimitive {
+    typealias FfiType = Double
+    typealias SwiftType = Double
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Double {
+        return try lift(readDouble(&buf))
+    }
+
+    public static func write(_ value: Double, into buf: inout [UInt8]) {
+        writeDouble(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterBool : FfiConverter {
+    typealias FfiType = Int8
+    typealias SwiftType = Bool
+
+    public static func lift(_ value: Int8) throws -> Bool {
+        return value != 0
+    }
+
+    public static func lower(_ value: Bool) -> Int8 {
+        return value ? 1 : 0
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Bool {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Bool, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterString: FfiConverter {
     typealias SwiftType = String
     typealias FfiType = RustBuffer
@@ -504,7 +576,7 @@ fileprivate struct FfiConverterString: FfiConverter {
 
 
 /**
- * Events pushed to JS via the module: "onChange" | "onSyncStatus" with a JSON payload.
+ * `onChange` | `onSyncStatus` with a JSON payload.
  */
 public protocol EngineListener: AnyObject, Sendable {
     
@@ -512,7 +584,7 @@ public protocol EngineListener: AnyObject, Sendable {
     
 }
 /**
- * Events pushed to JS via the module: "onChange" | "onSyncStatus" with a JSON payload.
+ * `onChange` | `onSyncStatus` with a JSON payload.
  */
 open class EngineListenerImpl: EngineListener, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -709,9 +781,189 @@ public func FfiConverterTypeEngineListener_lower(_ value: EngineListener) -> UIn
 
 
 
+public protocol FrogStoreProtocol: AnyObject, Sendable {
+    
+    /**
+     * Removes outbox entries the server confirmed.
+     */
+    func ack(seqs: [Int64]) throws  -> UInt32
+    
+    func listSets(sessionExerciseId: String) throws  -> [SetLog]
+    
+    /**
+     * Optimistic, idempotent set log: upsert on the client uuid and enqueue the
+     * Convex write in the same transaction. Returns the session exercise's sets.
+     */
+    func logSet(set: SetLog) throws  -> LogResult
+    
+    /**
+     * Oldest-first pending writes for the sync engine.
+     */
+    func pending(limit: UInt32) throws  -> [OutboxItem]
+    
+}
+open class FrogStore: FrogStoreProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_frog_core_fn_clone_frogstore(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_frog_core_fn_free_frogstore(handle, $0) }
+    }
+
+    
+    /**
+     * Opens (or creates) the store at `path`; ":memory:" for tests.
+     */
+public static func `open`(path: String)throws  -> FrogStore  {
+    return try  FfiConverterTypeFrogStore_lift(try rustCallWithError(FfiConverterTypeStoreError_lift) {
+    uniffi_frog_core_fn_constructor_frogstore_open(
+        FfiConverterString.lower(path),$0
+    )
+})
+}
+    
+
+    
+    /**
+     * Removes outbox entries the server confirmed.
+     */
+open func ack(seqs: [Int64])throws  -> UInt32  {
+    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeStoreError_lift) {
+    uniffi_frog_core_fn_method_frogstore_ack(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceInt64.lower(seqs),$0
+    )
+})
+}
+    
+open func listSets(sessionExerciseId: String)throws  -> [SetLog]  {
+    return try  FfiConverterSequenceTypeSetLog.lift(try rustCallWithError(FfiConverterTypeStoreError_lift) {
+    uniffi_frog_core_fn_method_frogstore_list_sets(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(sessionExerciseId),$0
+    )
+})
+}
+    
+    /**
+     * Optimistic, idempotent set log: upsert on the client uuid and enqueue the
+     * Convex write in the same transaction. Returns the session exercise's sets.
+     */
+open func logSet(set: SetLog)throws  -> LogResult  {
+    return try  FfiConverterTypeLogResult_lift(try rustCallWithError(FfiConverterTypeStoreError_lift) {
+    uniffi_frog_core_fn_method_frogstore_log_set(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeSetLog_lower(set),$0
+    )
+})
+}
+    
+    /**
+     * Oldest-first pending writes for the sync engine.
+     */
+open func pending(limit: UInt32)throws  -> [OutboxItem]  {
+    return try  FfiConverterSequenceTypeOutboxItem.lift(try rustCallWithError(FfiConverterTypeStoreError_lift) {
+    uniffi_frog_core_fn_method_frogstore_pending(
+            self.uniffiCloneHandle(),
+        FfiConverterUInt32.lower(limit),$0
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFrogStore: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = FrogStore
+
+    public static func lift(_ handle: UInt64) throws -> FrogStore {
+        return FrogStore(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: FrogStore) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FrogStore {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: FrogStore, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFrogStore_lift(_ handle: UInt64) throws -> FrogStore {
+    return try FfiConverterTypeFrogStore.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFrogStore_lower(_ value: FrogStore) -> UInt64 {
+    return FfiConverterTypeFrogStore.lower(value)
+}
+
+
+
+
+
+
 /**
- * Implemented in Swift with URLSession (WP5b). Rust calls it from its own sync thread and never
- * while holding the DB lock (M9).
+ * Implemented in Swift with URLSession. Rust calls it from its sync thread, never while holding the DB lock (M9).
  */
 public protocol HttpTransport: AnyObject, Sendable {
     
@@ -719,8 +971,7 @@ public protocol HttpTransport: AnyObject, Sendable {
     
 }
 /**
- * Implemented in Swift with URLSession (WP5b). Rust calls it from its own sync thread and never
- * while holding the DB lock (M9).
+ * Implemented in Swift with URLSession. Rust calls it from its sync thread, never while holding the DB lock (M9).
  */
 open class HttpTransportImpl: HttpTransport, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -1088,6 +1339,319 @@ public func FfiConverterTypeHttpResponse_lower(_ value: HttpResponse) -> RustBuf
 }
 
 
+public struct LogResult: Equatable, Hashable {
+    public var set: SetLog
+    /**
+     * Sets in this session exercise after the write (what the UI re-renders).
+     */
+    public var sets: [SetLog]
+    public var pending: UInt32
+    /**
+     * Microseconds spent inside Rust (transaction + read-back).
+     */
+    public var rustUs: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(set: SetLog, 
+        /**
+         * Sets in this session exercise after the write (what the UI re-renders).
+         */sets: [SetLog], pending: UInt32, 
+        /**
+         * Microseconds spent inside Rust (transaction + read-back).
+         */rustUs: UInt64) {
+        self.set = set
+        self.sets = sets
+        self.pending = pending
+        self.rustUs = rustUs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension LogResult: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLogResult: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LogResult {
+        return
+            try LogResult(
+                set: FfiConverterTypeSetLog.read(from: &buf), 
+                sets: FfiConverterSequenceTypeSetLog.read(from: &buf), 
+                pending: FfiConverterUInt32.read(from: &buf), 
+                rustUs: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: LogResult, into buf: inout [UInt8]) {
+        FfiConverterTypeSetLog.write(value.set, into: &buf)
+        FfiConverterSequenceTypeSetLog.write(value.sets, into: &buf)
+        FfiConverterUInt32.write(value.pending, into: &buf)
+        FfiConverterUInt64.write(value.rustUs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLogResult_lift(_ buf: RustBuffer) throws -> LogResult {
+    return try FfiConverterTypeLogResult.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLogResult_lower(_ value: LogResult) -> RustBuffer {
+    return FfiConverterTypeLogResult.lower(value)
+}
+
+
+public struct OutboxItem: Equatable, Hashable {
+    public var seq: Int64
+    public var tableName: String
+    public var rowId: String
+    public var payloadJson: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(seq: Int64, tableName: String, rowId: String, payloadJson: String) {
+        self.seq = seq
+        self.tableName = tableName
+        self.rowId = rowId
+        self.payloadJson = payloadJson
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension OutboxItem: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeOutboxItem: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> OutboxItem {
+        return
+            try OutboxItem(
+                seq: FfiConverterInt64.read(from: &buf), 
+                tableName: FfiConverterString.read(from: &buf), 
+                rowId: FfiConverterString.read(from: &buf), 
+                payloadJson: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: OutboxItem, into buf: inout [UInt8]) {
+        FfiConverterInt64.write(value.seq, into: &buf)
+        FfiConverterString.write(value.tableName, into: &buf)
+        FfiConverterString.write(value.rowId, into: &buf)
+        FfiConverterString.write(value.payloadJson, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOutboxItem_lift(_ buf: RustBuffer) throws -> OutboxItem {
+    return try FfiConverterTypeOutboxItem.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOutboxItem_lower(_ value: OutboxItem) -> RustBuffer {
+    return FfiConverterTypeOutboxItem.lower(value)
+}
+
+
+/**
+ * Mirrors the Convex `set_logs` row (convex/schema.ts), the fields the logger writes.
+ */
+public struct SetLog: Equatable, Hashable {
+    public var id: String
+    public var sessionExerciseId: String
+    public var setNo: UInt32
+    public var setType: String
+    public var side: String?
+    public var weightKg: Double?
+    public var reps: Double?
+    public var rir: Double?
+    public var completed: Bool
+    public var createdAt: Int64
+    public var updatedAt: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, sessionExerciseId: String, setNo: UInt32, setType: String, side: String?, weightKg: Double?, reps: Double?, rir: Double?, completed: Bool, createdAt: Int64, updatedAt: Int64) {
+        self.id = id
+        self.sessionExerciseId = sessionExerciseId
+        self.setNo = setNo
+        self.setType = setType
+        self.side = side
+        self.weightKg = weightKg
+        self.reps = reps
+        self.rir = rir
+        self.completed = completed
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SetLog: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSetLog: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SetLog {
+        return
+            try SetLog(
+                id: FfiConverterString.read(from: &buf), 
+                sessionExerciseId: FfiConverterString.read(from: &buf), 
+                setNo: FfiConverterUInt32.read(from: &buf), 
+                setType: FfiConverterString.read(from: &buf), 
+                side: FfiConverterOptionString.read(from: &buf), 
+                weightKg: FfiConverterOptionDouble.read(from: &buf), 
+                reps: FfiConverterOptionDouble.read(from: &buf), 
+                rir: FfiConverterOptionDouble.read(from: &buf), 
+                completed: FfiConverterBool.read(from: &buf), 
+                createdAt: FfiConverterInt64.read(from: &buf), 
+                updatedAt: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SetLog, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.sessionExerciseId, into: &buf)
+        FfiConverterUInt32.write(value.setNo, into: &buf)
+        FfiConverterString.write(value.setType, into: &buf)
+        FfiConverterOptionString.write(value.side, into: &buf)
+        FfiConverterOptionDouble.write(value.weightKg, into: &buf)
+        FfiConverterOptionDouble.write(value.reps, into: &buf)
+        FfiConverterOptionDouble.write(value.rir, into: &buf)
+        FfiConverterBool.write(value.completed, into: &buf)
+        FfiConverterInt64.write(value.createdAt, into: &buf)
+        FfiConverterInt64.write(value.updatedAt, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSetLog_lift(_ buf: RustBuffer) throws -> SetLog {
+    return try FfiConverterTypeSetLog.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSetLog_lower(_ value: SetLog) -> RustBuffer {
+    return FfiConverterTypeSetLog.lower(value)
+}
+
+
+public enum StoreError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+
+    
+    
+    case Sqlite(msg: String
+    )
+    case Invalid(msg: String
+    )
+
+    
+
+    
+
+    
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+    
+}
+
+#if compiler(>=6)
+extension StoreError: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeStoreError: FfiConverterRustBuffer {
+    typealias SwiftType = StoreError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> StoreError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .Sqlite(
+            msg: try FfiConverterString.read(from: &buf)
+            )
+        case 2: return .Invalid(
+            msg: try FfiConverterString.read(from: &buf)
+            )
+
+         default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: StoreError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        
+        case let .Sqlite(msg):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(msg, into: &buf)
+            
+        
+        case let .Invalid(msg):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(msg, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStoreError_lift(_ buf: RustBuffer) throws -> StoreError {
+    return try FfiConverterTypeStoreError.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStoreError_lower(_ value: StoreError) -> RustBuffer {
+    return FfiConverterTypeStoreError.lower(value)
+}
+
+
 public enum TransportError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
     
@@ -1184,6 +1748,30 @@ public func FfiConverterTypeTransportError_lower(_ value: TransportError) -> Rus
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionDouble: FfiConverterRustBuffer {
+    typealias SwiftType = Double?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterDouble.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterDouble.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
     typealias SwiftType = String?
 
@@ -1202,6 +1790,31 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
         case 1: return try FfiConverterString.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceInt64: FfiConverterRustBuffer {
+    typealias SwiftType = [Int64]
+
+    public static func write(_ value: [Int64], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterInt64.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Int64] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Int64]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterInt64.read(from: &buf))
+        }
+        return seq
     }
 }
 
@@ -1229,9 +1842,72 @@ fileprivate struct FfiConverterSequenceTypeHttpHeader: FfiConverterRustBuffer {
         return seq
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeOutboxItem: FfiConverterRustBuffer {
+    typealias SwiftType = [OutboxItem]
+
+    public static func write(_ value: [OutboxItem], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeOutboxItem.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [OutboxItem] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [OutboxItem]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeOutboxItem.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeSetLog: FfiConverterRustBuffer {
+    typealias SwiftType = [SetLog]
+
+    public static func write(_ value: [SetLog], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeSetLog.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SetLog] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [SetLog]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeSetLog.read(from: &buf))
+        }
+        return seq
+    }
+}
+public func coreVersion() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_frog_core_fn_func_core_version($0
+    )
+})
+}
 /**
- * Idempotent: the app and intents may both call it; the first wins, later calls return current BootInfo.
+ * Smallest possible FFI call, used to measure bridge round-trip cost.
  */
+public func ping(x: UInt32) -> UInt32  {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+    uniffi_frog_core_fn_func_ping(
+        FfiConverterUInt32.lower(x),$0
+    )
+})
+}
 public func engineBoot(argsJson: String) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_frog_core_fn_func_engine_boot(
@@ -1247,14 +1923,32 @@ public func engineCall(method: String, argsJson: String) -> String  {
     )
 })
 }
-/**
- * Online-only methods. Blocking; Swift runs it off the JS thread.
- */
 public func engineCallAsync(method: String, argsJson: String) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_frog_core_fn_func_engine_call_async(
         FfiConverterString.lower(method),
         FfiConverterString.lower(argsJson),$0
+    )
+})
+}
+/**
+ * Same path as `engine_call`, change events tagged `widget` (App Intents / widget writes).
+ */
+public func engineCallWidget(method: String, argsJson: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_frog_core_fn_func_engine_call_widget(
+        FfiConverterString.lower(method),
+        FfiConverterString.lower(argsJson),$0
+    )
+})
+}
+/**
+ * Legacy widget queue import (`frog.widget.pending`). Swift reads the App Group key, calls this, writes `remainingJson` back.
+ */
+public func engineImportWidgetPending(pendingJson: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_frog_core_fn_func_engine_import_widget_pending(
+        FfiConverterString.lower(pendingJson),$0
     )
 })
 }
@@ -1276,9 +1970,6 @@ public func engineSetTransport(t: HttpTransport)  {try! rustCall() {
     )
 }
 }
-/**
- * One push+pull cycle. Stub: one `sync:head` query through the Swift transport (proves the URLSession path).
- */
 public func engineSyncRun(jwt: String) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_frog_core_fn_func_engine_sync_run(
@@ -1289,6 +1980,32 @@ public func engineSyncRun(jwt: String) -> String  {
 public func engineVersion() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_frog_core_fn_func_engine_version($0
+    )
+})
+}
+/**
+ * Brzycki e1RM for a set with optional RIR; None when not computable.
+ */
+public func e1rmValue(weightKg: Double, reps: Double, rir: Double?) -> Double?  {
+    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
+    uniffi_frog_core_fn_func_e1rm_value(
+        FfiConverterDouble.lower(weightKg),
+        FfiConverterDouble.lower(reps),
+        FfiConverterOptionDouble.lower(rir),$0
+    )
+})
+}
+public func kgToLb(kg: Double) -> Double  {
+    return try!  FfiConverterDouble.lift(try! rustCall() {
+    uniffi_frog_core_fn_func_kg_to_lb(
+        FfiConverterDouble.lower(kg),$0
+    )
+})
+}
+public func lbToKg(lb: Double) -> Double  {
+    return try!  FfiConverterDouble.lift(try! rustCall() {
+    uniffi_frog_core_fn_func_lb_to_kg(
+        FfiConverterDouble.lower(lb),$0
     )
 })
 }
@@ -1308,34 +2025,70 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_frog_core_checksum_func_engine_boot() != 3071) {
+    if (uniffi_frog_core_checksum_func_core_version() != 25308) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_func_engine_call() != 17240) {
+    if (uniffi_frog_core_checksum_func_ping() != 10119) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_func_engine_call_async() != 32351) {
+    if (uniffi_frog_core_checksum_func_engine_boot() != 48412) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_func_engine_set_listener() != 43882) {
+    if (uniffi_frog_core_checksum_func_engine_call() != 25582) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_func_engine_set_server_url() != 18558) {
+    if (uniffi_frog_core_checksum_func_engine_call_async() != 50181) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_func_engine_set_transport() != 65376) {
+    if (uniffi_frog_core_checksum_func_engine_call_widget() != 42256) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_func_engine_sync_run() != 42553) {
+    if (uniffi_frog_core_checksum_func_engine_import_widget_pending() != 28177) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_func_engine_version() != 18955) {
+    if (uniffi_frog_core_checksum_func_engine_set_listener() != 7593) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_method_enginelistener_on_event() != 10980) {
+    if (uniffi_frog_core_checksum_func_engine_set_server_url() != 19275) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_frog_core_checksum_method_httptransport_send() != 55741) {
+    if (uniffi_frog_core_checksum_func_engine_set_transport() != 57381) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_func_engine_sync_run() != 45065) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_func_engine_version() != 44222) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_func_e1rm_value() != 27287) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_func_kg_to_lb() != 54970) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_func_lb_to_kg() != 11756) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_method_enginelistener_on_event() != 50786) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_method_httptransport_send() != 13619) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_method_frogstore_ack() != 15086) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_method_frogstore_list_sets() != 59283) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_method_frogstore_log_set() != 7232) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_method_frogstore_pending() != 11775) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_frog_core_checksum_constructor_frogstore_open() != 404) {
         return InitializationResult.apiChecksumMismatch
     }
 

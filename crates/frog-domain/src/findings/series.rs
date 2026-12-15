@@ -174,6 +174,51 @@ fn median(xs: &[f64]) -> f64 {
     }
 }
 
+/// `rir_stats_by_exercise` for every exercise in one pass over the sets.
+pub fn rir_stats_all(sessions: &[FindingsSessionInput]) -> std::collections::HashMap<String, RirStats> {
+    // per exercise: (sessions with work, per-session median inputs)
+    let mut acc: std::collections::HashMap<&str, (i64, Vec<f64>)> = std::collections::HashMap::new();
+    for session in sessions {
+        let mut per: Vec<(&str, Vec<f64>)> = Vec::new();
+        for set in &session.sets {
+            if set.is_warmup() {
+                continue;
+            }
+            let i = match per.iter().position(|(id, _)| *id == set.exercise_id) {
+                Some(i) => i,
+                None => {
+                    per.push((set.exercise_id.as_str(), Vec::new()));
+                    per.len() - 1
+                }
+            };
+            if let Some(range) = rir_range(set.rir, set.rir_min, set.rir_max) {
+                per[i].1.push((range.min + range.max) / 2.0);
+            }
+        }
+        for (id, values) in per {
+            let e = acc.entry(id).or_insert((0, Vec::new()));
+            e.0 += 1;
+            if !values.is_empty() {
+                e.1.push(median(&values));
+            }
+        }
+    }
+    acc.into_iter()
+        .map(|(id, (total, medians))| {
+            let logged = medians.len();
+            (
+                id.to_string(),
+                RirStats {
+                    logged: logged as i64,
+                    total,
+                    coverage: if total > 0 { logged as f64 / total as f64 } else { 0.0 },
+                    median_rir: if logged >= RIR_SESSIONS_MIN { Some(median(&medians)) } else { None },
+                },
+            )
+        })
+        .collect()
+}
+
 pub fn rir_stats_by_exercise(sessions: &[FindingsSessionInput], exercise_id: &str) -> RirStats {
     let mut session_medians: Vec<f64> = Vec::new();
     let mut total = 0i64;

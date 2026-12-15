@@ -2,6 +2,7 @@
 //! Measures what exists in the frozen store today on a 21k-set DB (C-P3 / log p95 / read p95)
 //! and prints one JSON line `PERF_JSON {...}` that tools/perf/run.ts collects.
 //! Engine view models (session(), today.get) are not built yet: tools/perf marks them pending.
+mod rust_checks;
 use frog_core::*;
 use std::time::Instant;
 
