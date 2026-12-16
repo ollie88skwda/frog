@@ -33,7 +33,7 @@ export function ProgramsList({ header, pad }: { header: ReactElement; pad: { pad
             <Text variant="bodyStrong">{tpl?.name ?? "Your program"}</Text>
             {tpl ? <Text variant="label" tone="secondary">{scheduleLabel(tpl.schedule)}</Text> : null}
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button testID="program-edit" label="Edit" kind="ghost" onPress={() => router.push({ pathname: "/programs/build", params: { template: tpl?.id } })} />
+              <Button testID="program-edit" label="Edit" kind="ghost" onPress={() => router.push({ pathname: "/programs/build", params: { edit: "1" } })} />
               <Button testID="program-trainer" label="Trainer" kind="ghost" onPress={() => router.push("/trainer")} />
             </View>
           </Card>

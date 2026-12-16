@@ -8,8 +8,8 @@ import { useTheme } from "../../theme";
 import { IconButton, Text } from "../../ui";
 
 /** Pushed-screen shell: fixed header with back button, scrolling body. */
-export function Page({ title, testID, right, children, footer, scroll = true }: {
-  title: string; testID: string; right?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean;
+export function Page({ title, testID, right, children, footer, scroll = true, onBack }: {
+  title: string; onBack?: () => void; testID: string; right?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean;
 }) {
   const { c } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
@@ -17,7 +17,7 @@ export function Page({ title, testID, right, children, footer, scroll = true }: 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.bg }} testID={testID}>
       <View style={{ paddingTop: top + 4, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 4, minHeight: 56 + top }}>
-        <IconButton icon={CaretLeft} label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/plan"))} testID={`${testID}-back`} />
+        <IconButton icon={CaretLeft} label="Back" onPress={() => (onBack ? onBack() : router.canGoBack() ? router.back() : router.replace("/plan"))} testID={`${testID}-back`} />
         <Text variant="heading" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{title}</Text>
         {right}
       </View>

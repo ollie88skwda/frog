@@ -9,7 +9,7 @@ import type {
   ExerciseLite, GhostSet, HistoryRow, Id, LoggedSet, Machine, Measurement, Metric, MethodName, Ms, Prefill,
   PrHit, ResultOf, Routine, RoutineExercise, RoutineSet, Session, SessionBlockView, SessionExercise, SetLog,
   SyncStatus, TodayView, UserPrefs, Units, SessionView, HistoryDetailView, ProgressView, SeriesPoint,
-  PostSaveSummary, SetType, CalendarMonth, ExerciseDetailView, RoutineDetail, Json,
+  PostSaveSummary, SetType, CalendarMonth, ExerciseDetailView, RoutineDetail, Json, RoutineFolder, Program,
 } from "./types";
 import { ASYNC_METHODS } from "./types";
 
@@ -154,6 +154,54 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
   const status = (state: SyncStatus["state"] = "idle"): SyncStatus => ({
     state: userId ? state : "signed_out", pendingOps: pending, deadOps: 0, lastPushAt: clock() - 60_000, lastPullAt: clock() - 60_000,
     snapshot: { done: true, progress: 1, label: "" }, lastError: null,
+  });
+
+  let gapFolders: RoutineFolder[] = [];
+  let gapPrograms: Program[] = [];
+  /** gap-plan methods (preview/build/trainer/parse/meter): small canned read models so the UI runs offline; the real logic is frog-domain via crates/frog-core/src/engine/plan.rs. */
+  const gapPlanHandlers = (): Partial<Record<MethodName, H>> => ({
+    "program.preview": ({ answers, templateId, overrides = [] }: { answers: any; templateId?: string; overrides?: any[] }) => {
+      const days = answers.schedule.kind === "weekdays" ? answers.schedule.days.length : 3.5;
+      if (!templateId && answers.schedule.kind === "weekdays" && days > 3) return { kind: "legacy", sessionsPerWeek: days };
+      const removed = new Set(overrides.filter((o) => o.remove).map((o) => o.slot));
+      const slots = [["bench", "Barbell Bench Press", "Horizontal press", "Chest", 3], ["ohp", "Overhead Press", "Vertical press", "Shoulders", 3], ["row", "Barbell Row", "Horizontal pull", "Back", 4], ["curl", "Dumbbell Curl", "Elbow flexion", "Arms", 3], ["squat", "Back Squat", "Knee extension", "Legs", 4]] as const;
+      const s = slots.filter((x) => !removed.has(x[0])).map(([slot, name, j, r, n]) => {
+        const o = overrides.find((y) => y.slot === slot) ?? {};
+        const ex = o.exerciseId ? exOf(o.exerciseId) : db.exercises.find((e) => e.name === name) ?? null;
+        return { slot, groupJoint: j, groupRegion: r, exerciseId: ex?.id ?? null, exerciseName: ex?.name ?? null, why: "Stable lift, good stimulus-to-fatigue.", sets: o.sets ?? n, reps: o.reps ?? [4, 8], rir: o.rir ?? [1, 3], restSec: [120, 180], rules: ["R8b"] };
+      });
+      const weekly = [["chest", "Chest", 11.5], ["back", "Back", 14], ["quads", "Quads", 8], ["biceps", "Biceps", 6.5], ["front_delts", "Front delts", 12]].map(([muscle, label, total]) => ({ muscle: muscle as string, label: label as string, direct: total as number, indirect: 0, total: total as number }));
+      return {
+        kind: "template", recommended: !templateId,
+        template: { id: templateId ?? "frog-default", name: templateId === "research-a" ? "Research A" : "Frog default", summary: "Top set first, 4-8 reps, 1-3 RIR, every other day.", short: "Oliver's method", goal: answers.goal, philosophy: { firstSet: "top", repBias: "heavy", grouping: "joint_action" }, deloadEveryWeeks: 6, fixed: null },
+        sessions: [{ id: "s1", name: "Full body", slots: s }], weekly, perSession: [{ id: "s1", name: "Full body", totalSets: s.reduce((a, x) => a + x.sets, 0), topMuscle: "back", topSets: 4 }],
+        minutes: [{ session: "s1", min: 55, max: 70 }], findings: [{ code: "WEEKLY_LOW", severity: "heads-up", message: "Quads are at 8 fractional sets a week, under the 10 starting band.", rule: "R6", muscle: "quads", session: null, slot: null, fix: { label: "Add a set to Back Squat", patch: [{ slot: "squat", sets: 5 }] } }],
+        unresolved: [], fitPatch: [], sessionsPerWeek: days,
+      };
+    },
+    "program.swapOptions": () => db.exercises.slice(0, 5).map((e) => ({ exerciseId: e.id, name: e.name, equipment: e.equipment, sameRegion: false, sharedActions: [] })),
+    "program.build": ({ templateId, regenerateProgramId }: { templateId?: string; regenerateProgramId?: Id }) => {
+      let f = regenerateProgramId ? gapFolders.find((x) => x.id === gapPrograms.find((p) => p.id === regenerateProgramId)?.folderId) : undefined;
+      if (!f) { f = { id: nid("rf"), ...base(clock()), name: templateId === "research-a" ? "Research A" : "Frog default", position: gapFolders.length }; gapFolders.push(f); }
+      db.routines.filter((r) => r.folderId === f!.id).forEach((r) => { r.deletedAt = clock(); });
+      const ids: Id[] = [];
+      for (const [name, items] of [["Upper", [0, 1, 2]], ["Lower", [4, 5]]] as const) {
+        const r: Routine = { id: nid("rt"), ...base(clock()), name: `${f.name} · ${name}`, folderId: f.id, position: db.routines.length, description: null };
+        db.routines.push(r); ids.push(r.id);
+        items.forEach((xi, i) => { const re: RoutineExercise = { id: nid("re"), ...base(clock()), routineId: r.id, exerciseId: db.exercises[xi]!.id, orderIndex: i, supersetGroup: null, restSec: null, note: null, repClass: null }; db.rExercises.push(re); for (let k = 1; k <= 3; k++) db.rSets.push({ id: nid("rs"), ...base(clock()), routineExerciseId: re.id, setNo: k, setType: "normal", targetWeightKg: 60, targetReps: 6, targetRepsMax: 8, targetDurationSec: null, targetDistanceM: null, targetRirMin: 1, targetRirMax: 3, laterality: null }); });
+      }
+      let p = gapPrograms.find((x) => x.id === regenerateProgramId);
+      if (!p) { gapPrograms.forEach((x) => { x.active = false; }); p = { id: nid("pg"), ...base(clock()), source: "library", libraryKey: `builder:${templateId ?? "frog-default"}`, config: {}, folderId: f.id, active: true }; gapPrograms.push(p); }
+      write(["programs", "routines", "routine_folders", "routine_exercises", "routine_sets"]); return { program: p, folderId: f.id, routineIds: ids };
+    },
+    "trainer.alternatives": () => db.exercises.slice(0, 5).map((e) => ({ exerciseId: e.id, name: e.name, equipment: e.equipment, sameRegion: true, sharedActions: [] })),
+    "trainer.applyProgression": ({ routineId }: { routineId: Id }) => { const res = db.rExercises.filter((x) => x.routineId === routineId); let n = 0; for (const re of res) for (const st of db.rSets.filter((x) => x.routineExerciseId === re.id)) if (st.targetWeightKg != null) { st.targetWeightKg += 2.5; n++; } write(["routine_sets"]); return { changed: n }; },
+    "routine.parse": ({ text }: { text: string }) => {
+      const lines: any[] = [], unparsed: string[] = [];
+      for (const raw of text.split("\n")) { const t = raw.trim(); if (!t) continue; const m = t.match(/^(.*?)\s+(\d+)\s*[x×]\s*(\d+)(?:-(\d+))?$/i); if (!m) { unparsed.push(t); continue; } const hit = db.exercises.find((e) => e.name.toLowerCase().includes(m[1]!.toLowerCase())); lines.push({ rawName: m[1], sets: +m[2]!, reps: +m[3]!, repsMax: m[4] ? +m[4] : null, match: hit ? { exerciseId: hit.id, name: hit.name } : null }); }
+      return { name: null, lines, unparsed, overflow: 0 };
+    },
+    "routine.meter": ({ draft }: { draft: any }) => { const n = draft.exercises.reduce((a: number, e: any) => a + e.sets.length, 0); return n ? { rows: [{ muscle: "chest", label: "Chest", total: n * 1.5, direct: n }, { muscle: "back", label: "Back", total: 9, direct: 9 }, { muscle: "quads", label: "Quads", total: 4, direct: 4 }], inBand: 1, headsUps: [{ message: "Quads are under 10 sets a week.", rule: "R6" }] } : null; },
   });
 
   const units = (): Units => ({ weight: db.prefs.weightUnit ?? "kg", distance: db.prefs.distanceUnit ?? "km", measurement: db.prefs.measurementUnit ?? "cm" });
@@ -393,7 +441,13 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
       topExercises: db.exercises.slice(0, 5).map((e, i) => ({ exerciseId: e.id, name: e.name, sets: 160 - i * 22 })), streakWeeks: 7,
       regionSets: [["chest", 320], ["back", 300], ["legs", 280], ["shoulders", 180], ["arms", 150], ["core", 90]].map(([muscle, sets]) => ({ muscle: muscle as string, sets: sets as number })),
     }),
-    "trainer.get": () => ({ program: null, folder: null, schedule: [], next: null, overload: [], alternatives: [] }),
+    "trainer.get": () => {
+      const program = gapPrograms.find((p) => p.active) ?? null;
+      const folder = program ? gapFolders.find((f) => f.id === program.folderId) ?? null : null;
+      const rs = program ? live(db.routines).filter((r) => r.folderId === program.folderId) : [];
+      const routines = rs.map((r) => ({ routineId: r.id, name: r.name, estMinutes: 55, lastAt: null, canProgress: true, exercises: db.rExercises.filter((x) => x.routineId === r.id).map((re, i) => ({ routineExerciseId: re.id, exerciseId: re.exerciseId, name: exOf(re.exerciseId).name, sets: 3, reps: "6-8", advance: i === 0, status: (i === 0 ? "progressing" : "maintaining") as "progressing" | "maintaining", nextWeightKg: [62.5, 62.5, 62.5], stepKg: 2.5 })) }));
+      return { program, folder, schedule: [{ weekday: 1, routineId: rs[0]?.id ?? null, label: rs[0]?.name ?? "" }], next: rs[0] ? { routineId: rs[0].id, routineName: rs[0].name } : null, overload: [], alternatives: [], routines };
+    },
     "share.card": ({ kind }) => ({ kind, title: "Push", lines: [], stats: [] }),
 
     "session.start": ({ title, startedAt }) => {
@@ -498,12 +552,12 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     "prefs.get": () => db.prefs,
     "prefs.update": ({ patch }) => { Object.assign(db.prefs, patch); touchRow(db.prefs); write(["user_prefs"]); },
 
-    "routine.folders": () => [],
-    "routine.createFolder": ({ name }) => { write(["routine_folders"]); return { id: nid("rf"), ...base(clock()), name, position: 0 }; },
-    "routine.renameFolder": () => { write(["routine_folders"]); },
-    "routine.reorderFolders": () => { write(["routine_folders"]); },
-    "routine.deleteFolder": () => { write(["routine_folders", "routines"]); },
-    "routine.list": () => live(db.routines).map((r) => { const res = db.rExercises.filter((x) => x.routineId === r.id); return { routine: r, exerciseCount: res.length, setCount: db.rSets.filter((s) => res.some((x) => x.id === s.routineExerciseId)).length, exerciseNames: res.map((x) => exOf(x.exerciseId).name), lastPerformedAt: finished().find((s) => s.routineId === r.id)?.startedAt ?? null }; }),
+    "routine.folders": () => [...gapFolders].sort((a, b) => a.position - b.position),
+    "routine.createFolder": ({ name }) => { const f = { id: nid("rf"), ...base(clock()), name, position: gapFolders.length }; gapFolders.push(f); write(["routine_folders"]); return f; },
+    "routine.renameFolder": ({ id, name }) => { const f = gapFolders.find((x) => x.id === id); if (f) f.name = name; write(["routine_folders"]); },
+    "routine.reorderFolders": ({ ids }) => { ids.forEach((id, i) => { const f = gapFolders.find((x) => x.id === id); if (f) f.position = i; }); write(["routine_folders"]); },
+    "routine.deleteFolder": ({ id }) => { gapFolders = gapFolders.filter((x) => x.id !== id); write(["routine_folders", "routines"]); },
+    "routine.list": () => [...live(db.routines)].sort((a, b) => a.position - b.position).map((r) => { const res = db.rExercises.filter((x) => x.routineId === r.id); return { routine: r, exerciseCount: res.length, setCount: db.rSets.filter((s) => res.some((x) => x.id === s.routineExerciseId)).length, exerciseNames: res.map((x) => exOf(x.exerciseId).name), lastPerformedAt: finished().find((s) => s.routineId === r.id)?.startedAt ?? null }; }),
     "routine.detail": ({ routineId }): RoutineDetail | null => {
       const r = db.routines.find((x) => x.id === routineId);
       return r ? { routine: r, exercises: db.rExercises.filter((x) => x.routineId === routineId).sort((a, b) => a.orderIndex - b.orderIndex).map((re) => ({ ...re, exerciseName: exOf(re.exerciseId).name, sets: db.rSets.filter((s) => s.routineExerciseId === re.id) })) } : null;
@@ -518,13 +572,18 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
       }
       write(["routines", "routine_exercises", "routine_sets"]); return r;
     },
-    "routine.update": noop, "routine.move": noop, "routine.reorder": noop,
+    "routine.update": noop,
+    "routine.move": ({ routineId, folderId }) => { const r = db.routines.find((x) => x.id === routineId); if (r) r.folderId = folderId; write(["routines"]); },
+    "routine.reorder": ({ ids }) => { ids.forEach((id, i) => { const r = db.routines.find((x) => x.id === id); if (r) r.position = i; }); write(["routines"]); },
     "routine.duplicate": ({ routineId, name }) => { const r = db.routines.find((x) => x.id === routineId)!; const c = { ...r, id: nid("rt"), name: name ?? `${r.name} (copy)` }; db.routines.push(c); write(["routines"]); return c; },
     "routine.delete": ({ routineId }) => { const r = db.routines.find((x) => x.id === routineId); if (r) { r.deletedAt = clock(); write(["routines"]); } },
     "routine.updateValues": () => { write(["routine_sets"]); },
-    "program.list": () => [], "program.active": () => null,
-    "program.create": ({ source, folderId, config, libraryKey }) => { write(["programs"]); return { id: nid("pg"), ...base(clock()), source, libraryKey: libraryKey ?? null, config: config ?? null, folderId, active: true }; },
-    "program.setActive": noop, "program.updateConfig": noop, "program.delete": noop,
+    "program.list": () => gapPrograms, "program.active": () => gapPrograms.find((p) => p.active) ?? null,
+    "program.create": ({ source, folderId, config, libraryKey }) => { gapPrograms.forEach((p) => { p.active = false; }); const p = { id: nid("pg"), ...base(clock()), source, libraryKey: libraryKey ?? null, config: config ?? null, folderId, active: true }; gapPrograms.push(p); write(["programs"]); return p; },
+    "program.setActive": noop,
+    "program.updateConfig": ({ programId, config }) => { const p = gapPrograms.find((x) => x.id === programId); if (p) p.config = config; write(["programs"]); },
+    "program.delete": ({ programId }) => { gapPrograms = gapPrograms.filter((x) => x.id !== programId); write(["programs"]); },
+    ...gapPlanHandlers(),
 
     "measure.list": () => live(db.measurements),
     "measure.upsert": ({ measuredOn, patch }) => {
