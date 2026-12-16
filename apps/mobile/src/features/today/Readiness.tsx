@@ -2,6 +2,7 @@ import { Minus, Plus } from "phosphor-react-native";
 import { Pressable, View } from "react-native";
 import type { ConditionDef, Json } from "../../engine/types";
 import { radius, useTheme } from "../../theme";
+import { InfoTip } from "../lessons/InfoTip";
 import { Button, Card, IconButton, Text, TextField } from "../../ui";
 
 export type ReadinessValues = Record<string, Json>;
@@ -62,7 +63,7 @@ export function Readiness({ defs, values, onChange, skipped, onSkip }: {
   return (
     <View testID="today-readiness" accessibilityLabel="Readiness check-in"><Card>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text variant="heading">Readiness</Text>
+        <View style={{ flexDirection: "row", alignItems: "center" }}><Text variant="heading">Readiness</Text><InfoTip id="readiness" /></View>
         <Button testID="readiness-skip" label="Skip" kind="ghost" onPress={onSkip} />
       </View>
       {tracked.map((d) =>
