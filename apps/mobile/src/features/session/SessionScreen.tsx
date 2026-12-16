@@ -8,7 +8,7 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { runOnJS } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall, useEngine, type EngineError, type ExerciseListItem, type Id, type LoggedSet, type SessionBlockView, type SessionView } from "../../engine";
-import { radius, useTheme } from "../../theme";
+import { motion, radius, useTheme } from "../../theme";
 import { Button, Dialog, EmptyState, Sheet, Skeleton, Text, useToast } from "../../ui";
 import { MachineAttachSheet } from "../machines/MachineAttach";
 import { openSummary } from "../history/nav";
@@ -208,16 +208,19 @@ function Session({ view }: { view: SessionView }) {
     } catch (e) { toast(errMsg(e)); }
   };
 
+  /** iOS wedges when one Modal opens while another is still animating out: close first, open after sheetOut. */
+  const swapSheet = (next: NonNullable<typeof sheet>) => { setSheet(null); setTimeout(() => setSheet(next), motion.sheetOut + 80); };
+
   const action = (k: ExerciseMenuAction) => {
     const b = menuBlock;
     const close = () => setSheet(null);
     try {
       switch (k) {
-        case "setup": setSheet("setup"); return;
-        case "machine": setSheet("machine"); return;
-        case "warmup": setSheet("warmup"); return;
-        case "plates": setSheet("plates"); return;
-        case "rest": setSheet("rest"); return;
+        case "setup": swapSheet("setup"); return;
+        case "machine": swapSheet("machine"); return;
+        case "warmup": swapSheet("warmup"); return;
+        case "plates": swapSheet("plates"); return;
+        case "rest": swapSheet("rest"); return;
         case "sides": call("exercise.update", { id: b.exercise.id, patch: { laterality: b.exercise.laterality === "unilateral" ? "bilateral" : "unilateral" } }); close(); return;
         case "unit": call("exercise.setUnit", { exerciseId: b.exercise.id, unit: (b.exercise.weightUnit ?? view.units.weight) === "lb" ? "kg" : "lb" }); close(); return;
         case "superset": {
@@ -324,7 +327,7 @@ function Session({ view }: { view: SessionView }) {
       <MachineAttachSheet visible={sheet === "machine"} title="Machine" currentId={menuBlock.exercise.machineId} onClose={() => setSheet(null)} onAttach={attachMachine} />
       <SetMenuSheet visible={!!setMenu} set={setMenu} block={block} view={view} unit={unit} onClose={() => setSetMenu(null)} onDeleted={() => { setSetMenu(null); setEditId(null); }} />
       <DetailsSheet visible={sheet === "details"} view={view} paused={!!pausedAt} onTogglePause={togglePause} onClose={() => setSheet(null)} />
-      <OverviewSheet visible={sheet === "overview"} view={view} currentIndex={i} onClose={() => setSheet(null)} onJump={(n) => go(n)} onAdd={() => { setSheet(null); setPicker("add"); }} onFinish={() => setSheet("finish")} onBlockMenu={(bid) => { setMenuBlockId(bid); setSheet("menu"); }} onDetails={() => setSheet("details")} />
+      <OverviewSheet visible={sheet === "overview"} view={view} currentIndex={i} onClose={() => setSheet(null)} onJump={(n) => go(n)} onAdd={() => { setSheet(null); setPicker("add"); }} onFinish={() => swapSheet("finish")} onBlockMenu={(bid) => { setMenuBlockId(bid); swapSheet("menu"); }} onDetails={() => swapSheet("details")} />
       <FinishSheet visible={sheet === "finish"} view={view} onClose={() => setSheet(null)}
         onSaved={(sessionId) => { cancelRestReminder(); clearDrafts(sid); savePausedAt(sid, null); endWidgetPlan(); setSheet(null); openSummary(router, sessionId); }}
         onDiscarded={() => { cancelRestReminder(); clearDrafts(sid); savePausedAt(sid, null); endWidgetPlan("Workout discarded"); setSheet(null); router.back(); }} />
