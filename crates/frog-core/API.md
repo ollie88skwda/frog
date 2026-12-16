@@ -186,3 +186,18 @@ W = write (one SQLite txn: row(s) + outbox op(s) + onChange); R = read; A = asyn
 3. `import.sessions` is local in Rust (parse stays in TS/JS for now: JS parses file -> `ImportedSession[]`).
 4. `auth.signOut` unpushed-ops guard: see §3.
 5. No server-only calls (`findingsData`, `recordsData`, `exportAll` raw graphs) are exposed to JS; views replace them.
+
+## gap-plan additions (fm/frog-gap-plan)
+
+All in `crates/frog-core/src/engine/plan.rs`; logic stays in `frog-domain` (generator, program, swap, overload, parse_routine). Types in `apps/mobile/src/engine/types.ts`; tests in `tests/engine_plan.rs`.
+
+| Method | R/W | Notes |
+|---|---|---|
+| `program.preview {templateId?, answers, philosophy?, overrides?, everyWeeks?}` | R | builder review model: sessions/slots (resolved exercise, group labels), weekly meter, per-session, minutes, findings (+fix patches), unresolved, fitPatch. `kind:"legacy"` when no template covers the schedule |
+| `program.build {...same, regenerateProgramId?}` | W | folder + routines + program row in one transaction; with `regenerateProgramId` replaces that program's routines in place |
+| `program.swapOptions {...same, session, slot}` | R | ranked swap candidates for a slot (frog-domain `rank_swaps`) |
+| `trainer.alternatives {routineExerciseId}` | R | ranked replacements |
+| `trainer.applyProgression {routineId}` | W | writes overload next weights into `routine_sets.targetWeightKg` |
+| `trainer.get` | R | now also returns optional `routines[]` (per program routine overload read model) |
+| `routine.parse {text}` | R | `parse_routine_text` + confident/untied name match, 50 exercise / 20 set caps |
+| `routine.meter {folderId, routineId?, draft}` | R | weekly-sets meter for a routine draft vs its program folder siblings |
