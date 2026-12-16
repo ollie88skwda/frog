@@ -6,6 +6,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useCall, useEngine, type Id, type RoutineFolder, type RoutineListItem } from "../../engine";
 import { useTheme } from "../../theme";
 import { Button, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
+import { DragList } from "./DragList";
 import { ago } from "./format";
 import { MenuRow, useAttempt } from "./parts";
 
@@ -38,6 +39,8 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
   const [renaming, setRenaming] = useState<RoutineFolder | null>(null);
   const [delF, setDelF] = useState<RoutineFolder | null>(null);
   const [name, setName] = useState("");
+  const [reorder, setReorder] = useState(false);
+  const [more, setMore] = useState(false);
 
   const menuId = menu?.routine?.id;
   const menuName = menu?.routine?.name;
@@ -65,14 +68,42 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
     <>
       <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ ...pad, paddingBottom: 32, gap: 8 }}>
         {header}
-        <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-          <Button testID="routine-new" label="New routine" kind="ink" icon={<Plus size={18} color={c.onAction} weight="bold" />} onPress={() => router.push("/routines/new")} />
-          <Button testID="routine-new-folder" label="New folder" kind="ghost" icon={<FolderSimple size={20} color={c.text} />} onPress={() => { setName(""); setNewFolder(true); }} />
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 8, alignItems: "center" }}>
+          {reorder ? <Button testID="routine-reorder-done" label="Done" kind="ink" onPress={() => setReorder(false)} /> : (
+            <>
+              <Button testID="routine-new" label="New routine" kind="ink" icon={<Plus size={18} color={c.onAction} weight="bold" />} onPress={() => router.push("/routines/new")} />
+              <IconButton testID="routines-more" icon={DotsThree} label="More routine actions" onPress={() => setMore(true)} />
+            </>
+          )}
         </View>
-        {routines.length === 0 && folders.length === 0 ? (
+        {reorder ? (
+          <View testID="routine-reorder" style={{ gap: 8 }}>
+            {folders.length > 1 ? (
+              <View>
+                <Text variant="label" tone="secondary" weight="semibold" style={{ minHeight: 32 }}>Folders</Text>
+                <DragList testPrefix="reorder-folder" items={folders.map((f) => ({ key: f.id, f }))} render={(it) => <Text variant="bodyStrong" style={{ paddingLeft: 12 }} numberOfLines={1}>{it.f.name}</Text>}
+                  onReorder={(ids) => attempt(() => call("routine.reorderFolders", { ids }))} />
+              </View>
+            ) : null}
+            {[...folders.map((f) => ({ id: f.id as string | null, name: f.name })), { id: null, name: "No folder" }].map((g) => {
+              const list = byFolder.get(g.id) ?? [];
+              if (list.length < 2) return null;
+              return (
+                <View key={g.id ?? "none"}>
+                  <Text variant="label" tone="secondary" weight="semibold" style={{ minHeight: 32 }}>{g.name}</Text>
+                  <DragList testPrefix={`reorder-routine-${g.id ?? "none"}`} items={list.map((r) => ({ key: r.routine.id, r }))}
+                    render={(it) => <Text variant="bodyStrong" style={{ paddingLeft: 12 }} numberOfLines={1}>{it.r.routine.name}</Text>}
+                    onReorder={(ids) => attempt(() => call("routine.reorder", { ids }))} />
+                </View>
+              );
+            })}
+            <Text variant="caption" tone="secondary">Hold the handle, then drag.</Text>
+          </View>
+        ) : null}
+        {!reorder && routines.length === 0 && folders.length === 0 ? (
           <EmptyState title="No routines yet" body="Build one to make every session start pre-filled." action="Build a routine" onAction={() => router.push("/routines/new")} />
         ) : null}
-        {folders.map((f) => {
+        {!reorder ? folders.map((f) => {
           const list = byFolder.get(f.id) ?? [];
           const closed = collapsed[f.id];
           return (
@@ -90,8 +121,8 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
               {!closed ? (list.length ? list.map(row) : <Text tone="secondary" style={{ paddingVertical: 8, paddingHorizontal: 12 }}>Empty folder</Text>) : null}
             </View>
           );
-        })}
-        {loose.length > 0 ? (
+        }) : null}
+        {!reorder && loose.length > 0 ? (
           <View style={{ marginTop: 8 }}>
             {folders.length > 0 ? <Text variant="label" tone="secondary" style={{ minHeight: 32 }}>No folder</Text> : null}
             {loose.map(row)}
@@ -99,6 +130,10 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
         ) : null}
       </ScrollView>
 
+      <Sheet visible={more} onClose={() => setMore(false)} title="Routines">
+        <MenuRow testID="routines-menu-folder" label="New folder" onPress={() => { setMore(false); setName(""); setNewFolder(true); }} />
+        <MenuRow testID="routines-menu-reorder" label="Reorder" sub="Drag routines and folders" onPress={() => { setMore(false); setReorder(true); }} />
+      </Sheet>
       <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menuName}>
         <MenuRow testID="routine-menu-edit" label="Edit" onPress={() => { setMenu(null); if (menuId) router.push(`/routines/${menuId}`); }} />
         <MenuRow testID="routine-menu-duplicate" label="Duplicate" onPress={() => { setMenu(null); if (menuId) attempt(() => call("routine.duplicate", { routineId: menuId }), "Couldn't duplicate."); }} />

@@ -1,10 +1,12 @@
 "use no memo";
 import { useRouter } from "expo-router";
 import { DotsThree, Star } from "phosphor-react-native";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Image } from "expo-image";
 import { View } from "react-native";
 import { useCall, useEngine, type ExerciseDetailView } from "../../engine";
-import { Dialog, EmptyState, IconButton, Segmented, Sheet, Text, useToast } from "../../ui";
+import { LineChart } from "../charts/LineChart";
+import { Chip, Dialog, EmptyState, IconButton, Segmented, Sheet, Text, useToast } from "../../ui";
 import { fmtWeight, useWeightUnit } from "../plan/format";
 import { Page } from "../plan/Page";
 import { Block, MenuRow, Pill, Switch2, useAttempt } from "../plan/parts";
@@ -12,6 +14,7 @@ import { MachineAttachSheet } from "../machines/MachineAttach";
 import { equipLabel, muscleLabel, typeLabel } from "./taxonomy";
 
 type Tab = "summary" | "history" | "howto";
+type Metric = "e1rm" | "volume" | "weight" | "reps";
 
 export function ExerciseDetailScreen({ id }: { id: string }) {
   const router = useRouter();
@@ -24,6 +27,19 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
   const [menu, setMenu] = useState(false);
   const [del, setDel] = useState(false);
   const [machine, setMachine] = useState(false);
+  const [metric, setMetric] = useState<Metric>("e1rm");
+  const [setRecs, setSetRecs] = useState(false);
+  const mediaUrl = useEngine("media.url", { path: d?.exercise.mediaPath ?? "" }).data ?? null;
+  const series = useMemo(() => {
+    if (!d) return [];
+    if (metric === "e1rm") return d.e1rmSeries.map((p) => ({ t: p.t, v: u === "lb" ? p.kg * 2.2046226 : p.kg }));
+    if (metric === "volume") return d.volumeSeries.map((p) => ({ t: p.t, v: u === "lb" ? p.kg * 2.2046226 : p.kg }));
+    const pts = d.history.slice().reverse().map((h) => {
+      const vals = h.sets.map((s) => (metric === "weight" ? s.weightKg : s.reps)).filter((x): x is number => x != null);
+      return vals.length ? { t: h.startedAt, v: Math.max(...vals) * (metric === "weight" && u === "lb" ? 2.2046226 : 1) } : null;
+    });
+    return pts.filter((x): x is { t: number; v: number } => x != null);
+  }, [d, metric, u]);
   if (!d) return <Page testID="screen-exercise-detail" title="Exercise"><EmptyState title="Exercise not found" body="It may have been archived." /></Page>;
   const e = d.exercise;
   const own = e.isCustom && e.ownerId !== null;
@@ -51,12 +67,12 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
             {d.machine.settings?.length ? <Text tone="secondary">{d.machine.settings.map((s) => `${s.label}${s.value != null ? ` ${s.value}` : ""}`).join(" · ")}</Text> : null}
             {d.machine.notes ? <Text tone="secondary">{d.machine.notes}</Text> : null}</Block>
         ) : null}
-        <Text variant="heading">Estimated 1RM</Text>
-        {d.e1rmSeries.length === 0 ? <Text testID="summary-empty" tone="secondary">No data yet.</Text> : (
-          <Block>
-            <Text testID="summary-latest" variant="numLg">{fmtWeight(d.e1rmSeries[d.e1rmSeries.length - 1]!.kg, u)}</Text>
-            <Text tone="secondary">best estimate across {d.e1rmSeries.length} session{d.e1rmSeries.length === 1 ? "" : "s"}</Text>
-          </Block>
+        {mediaUrl ? <Image testID="exercise-media" source={{ uri: mediaUrl }} accessibilityLabel={`${e.name} demo`} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 12 }} contentFit="cover" /> : null}
+        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+          {([["e1rm", "Est. 1RM"], ["volume", "Volume"], ["weight", "Top weight"], ["reps", "Top reps"]] as const).map(([k, l]) => <View key={k} testID={`exercise-metric-${k}`}><Chip label={l} selected={metric === k} onPress={() => setMetric(k)} /></View>)}
+        </View>
+        {series.length === 0 ? <Text testID="summary-empty" tone="secondary">No data yet.</Text> : (
+          <LineChart testID="exercise-chart" label={metric} points={series} format={(v) => (metric === "reps" ? `${Math.round(v)}` : `${Math.round(v * 10) / 10} ${u}`)} />
         )}
         <Text variant="heading">Records</Text>
         {d.records.length === 0 ? <Text testID="records-empty" tone="secondary">No records yet.</Text> : d.records.map((r) => (
@@ -64,6 +80,12 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
             <Text>{r.label}</Text><Text variant="bodyStrong">{r.value}</Text>
           </View>
         ))}
+        {d.history.length ? <Chip label="Show set records" selected={setRecs} onPress={() => setSetRecs(!setRecs)} /> : null}
+        {setRecs ? Object.entries(d.history.flatMap((h) => h.sets).reduce<Record<number, number>>((acc, s) => { if (s.reps != null && s.weightKg != null && s.weightKg > (acc[s.reps] ?? 0)) acc[s.reps] = s.weightKg; return acc; }, {})).sort((a, b) => Number(a[0]) - Number(b[0])).map(([reps, kg]) => (
+          <View key={reps} style={{ flexDirection: "row", justifyContent: "space-between", minHeight: 40, alignItems: "center" }}>
+            <Text>{reps} rep{reps === "1" ? "" : "s"}</Text><Text variant="bodyStrong">{fmtWeight(kg, u)}</Text>
+          </View>
+        )) : null}
       </> : null}
       {tab === "history" ? (d.history.length === 0 ? <Text testID="history-empty" tone="secondary">No sessions with this exercise yet.</Text> : d.history.map((h) => (
         <Block key={h.sessionId}>

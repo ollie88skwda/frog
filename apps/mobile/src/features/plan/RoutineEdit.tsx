@@ -1,6 +1,6 @@
 "use no memo";
 import { useRouter } from "expo-router";
-import { ArrowDown, ArrowUp, DotsThree, Plus, Trash, X } from "phosphor-react-native";
+import { ArrowDown, ArrowUp, CaretDown, CaretUp, DotsThree, Plus, Trash, X } from "phosphor-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCall, useEngine, type ExerciseListItem, type Laterality, type Machine, type RoutineFolder } from "../../engine";
@@ -11,12 +11,13 @@ import { ExercisePicker } from "../library/Picker";
 import { MachineAttachSheet } from "../machines/MachineAttach";
 import { DEx, DSet, draftFromDetail, exFromExercise, newSet, nk, REP_PRESETS, RIR_PRESETS, toInput } from "./draft";
 import { useWeightUnit } from "./format";
-import { matchName, parsePasted, type PastedLine } from "./paste";
+import { DragList } from "./DragList";
+import type { PasteLine, RoutineMeter } from "../../engine";
 import { Block, MenuRow, NumField, Pill, useAttempt } from "./parts";
 import { Page } from "./Page";
 
 type Menu = { kind: "ex"; key: string } | { kind: "set"; key: string; set: string } | null;
-type Unmatched = PastedLine & { id: string };
+type Unmatched = { id: string; name: string; sets: number; reps: number; repsMax: number | null };
 
 export function RoutineEditScreen({ id }: { id: string | null }) {
   const { c } = useTheme();
@@ -50,6 +51,8 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
   const [machineFor, setMachineFor] = useState<string | null>(null);
   const [confirmUnmatched, setConfirmUnmatched] = useState(false);
   const seeded = useRef(false);
+  const [reorder, setReorder] = useState(false);
+  const [meterOpen, setMeterOpen] = useState(false);
 
   const machineName = (mid: string | null) => { const m = machines.find((x) => x.id === mid); return m ? [m.brand, m.name].filter(Boolean).join(" · ") : null; };
   useEffect(() => {
@@ -95,16 +98,18 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
 
   const doParse = () => {
     setPasteErr(null);
-    const { lines, unparsed: bad, overflow: ov } = parsePasted(pasteText);
-    if (!lines.length) { setPasteErr("No exercises found. Use one per line, like \"Bench press 3x8\"."); return; }
+    const p = attempt(() => call("routine.parse", { text: pasteText }), "Couldn't read that.");
+    if (!p) return;
+    if (!p.lines.length) { setPasteErr("No exercises found. Use one per line, like \"Bench press 3x8\"."); return; }
     const found: DEx[] = [], miss: Unmatched[] = [];
-    for (const l of lines) {
-      const m = matchName(l.name, lib);
-      if (m) found.push(fromPick(m, { ...l, id: "" })); else miss.push({ ...l, id: nk() });
+    for (const l of p.lines as PasteLine[]) {
+      const line = { name: l.rawName, sets: l.sets > 20 ? 3 : Math.max(1, l.sets), reps: l.reps ?? 8, repsMax: l.repsMax ?? null };
+      const m = l.match ? lib.find((e) => e.id === l.match!.exerciseId) : null;
+      if (m) found.push(fromPick(m, { ...line, id: "" })); else miss.push({ ...line, id: nk() });
     }
-    setExs((l) => [...l, ...found]);
-    setUnmatched((l) => [...l, ...miss]); setUnparsed(bad); setOverflow(ov);
-    if (!name.trim() && lines[0]) setName(lines[0].name);
+    setExs((x) => [...x, ...found]);
+    setUnmatched((x) => [...x, ...miss]); setUnparsed(p.unparsed); setOverflow(p.overflow > 0);
+    if (!name.trim() && (p.name ?? p.lines[0]?.rawName)) setName(p.name ?? p.lines[0]!.rawName);
     setPaste(false); setPasteText("");
   };
 
@@ -137,6 +142,12 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
     router.replace("/plan");
   };
 
+  const meterInput = useMemo(() => (ready ? toInput(name, folderId, note, exs, u) : null), [ready, name, folderId, note, exs, u]);
+  const meter: RoutineMeter | null = useMemo(() => {
+    if (!meterInput || !folderId || exs.length === 0) return null;
+    try { return call("routine.meter", { folderId, routineId: id, draft: meterInput }); } catch { return null; }
+  }, [meterInput, folderId, id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const curEx = menu ? exs.find((e) => e.key === menu.key) : null;
   const idx = curEx ? exs.indexOf(curEx) : -1;
   const folder = folders.find((f) => f.id === folderId);
@@ -152,9 +163,19 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
         <Text variant="caption" tone="secondary">Folder</Text>
         <Text variant="bodyStrong">{folder?.name ?? "No folder"}</Text>
       </Pressable>
+      <TextField testID="routine-note" label="Routine note" value={note} onChangeText={setNote} multiline placeholder="Optional" style={{ minHeight: 56, textAlignVertical: "top" }} />
       {saveErr ? <Text testID="routine-save-error" tone="danger">{saveErr}</Text> : null}
+      {meter ? <MeterRail m={meter} folderName={folder?.name ?? null} open={meterOpen} onToggle={() => setMeterOpen((o) => !o)} /> : null}
 
-      {exs.map((e) => <ExCard key={e.key} e={e} i={exs.indexOf(e)} u={u} patchSet={patchSet} patchEx={patchEx} onMenu={(m) => setMenu(m)} />)}
+      {reorder ? (
+        <View testID="routine-ex-reorder" style={{ gap: 8 }}>
+          <DragList testPrefix="reorder-ex" items={exs.map((e) => ({ key: e.key, e }))} rowHeight={56}
+            render={(it) => <Text variant="bodyStrong" numberOfLines={1} style={{ paddingLeft: 12 }}>{it.e.name}</Text>}
+            onReorder={(keys) => setExs((l) => keys.map((k) => l.find((x) => x.key === k)!))} />
+          <Button testID="routine-reorder-done" label="Done" kind="ink" onPress={() => setReorder(false)} />
+        </View>
+      ) : null}
+      {!reorder ? exs.map((e) => <ExCard key={e.key} e={e} i={exs.indexOf(e)} u={u} patchSet={patchSet} patchEx={patchEx} onMenu={(m) => setMenu(m)} />) : null}
 
       {unmatched.length ? (
         <Block>
@@ -187,10 +208,10 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
         </View></Block>
       ) : null}
 
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+      {!reorder ? <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         <Button testID="routine-add-exercise-btn" label="Add exercise" kind="fern" disabled={!ready} icon={<Plus size={18} color={c.onAccent} weight="bold" />} onPress={() => setPicker({ mode: "add" })} />
         <Button testID="routine-paste-btn" label="Paste workout" kind="ghost" disabled={!ready} onPress={() => { setPasteErr(null); setPaste(true); }} />
-      </View>
+      </View> : null}
 
       {/* exercise menu */}
       <Sheet visible={menu?.kind === "ex" && !!curEx} onClose={() => setMenu(null)} title={curEx?.name}>
@@ -205,6 +226,7 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
           machine={() => { setMachineFor(curEx.key); setMenu(null); }}
           removeMachine={() => { patchExercise(curEx.key, { machineId: null }, null); setMenu(null); }}
           move={(d) => { move(curEx.key, d); setMenu(null); }}
+          reorderAll={() => { setMenu(null); setReorder(true); }}
           remove={() => { setExs((l) => l.filter((x) => x.key !== curEx.key)); setMenu(null); }} /> : null}
       </Sheet>
       {/* set menu */}
@@ -262,22 +284,29 @@ function ExCard({ e, i, u, patchSet, patchEx, onMenu }: { e: DEx; i: number; u: 
         return (
           <View key={s.key} testID={`routine-ex-${i}-set-${si}`} style={{ gap: 4 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}>
-              <Text variant="bodyStrong">Set {si + 1}</Text>
-              {s.setType !== "normal" ? <Pill label={{ warmup: "Warm-up", failure: "Failure", drop: "Drop", normal: "" }[s.setType]} tone="attn" /> : null}
-              {uni ? <Pill label="per side" /> : null}
+              <Pressable testID={`routine-ex-${i}-set-${si}-type`} accessibilityRole="button" accessibilityLabel={`Set ${si + 1}, ${{ warmup: "warm-up", failure: "failure", drop: "drop set", normal: "normal" }[s.setType]}. Change set type`} onPress={() => onMenu({ kind: "set", key: e.key, set: s.key })}
+                style={{ minHeight: 44, minWidth: 44, paddingHorizontal: 10, borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: s.setType === "normal" ? c.hover : c.attnSoft }}>
+                <Text variant="bodyStrong">{si + 1}</Text>
+                {s.setType !== "normal" ? <Text variant="label" tone="attn" weight="semibold">{{ warmup: "W", failure: "F", drop: "D", normal: "" }[s.setType]}</Text> : null}
+              </Pressable>
+              {s.setType !== "normal" ? <Text variant="label" tone="attn">{{ warmup: "Warm-up", failure: "To failure", drop: "Drop set", normal: "" }[s.setType]}</Text> : null}
               <View style={{ flex: 1 }} />
               <IconButton testID={`routine-ex-${i}-set-${si}-menu`} icon={DotsThree} label="Set options" onPress={() => onMenu({ kind: "set", key: e.key, set: s.key })} />
             </View>
             <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
               {f.weight ? <NumField testID={`routine-ex-${i}-set-${si}-weight`} label={`Weight (${u})${uni ? " · both sides" : ""}`} value={s.weight} onChange={(v) => patchSet(e.key, s.key, { weight: v })} flex={2} /> : null}
-              {f.reps ? <NumField testID={`routine-ex-${i}-set-${si}-reps`} label="Reps" value={s.reps} onChange={(v) => patchSet(e.key, s.key, { reps: v })} keyboard="number-pad" /> : null}
+              {f.reps && !uni ? <NumField testID={`routine-ex-${i}-set-${si}-reps`} label="Reps" value={s.reps} onChange={(v) => patchSet(e.key, s.key, { reps: v })} keyboard="number-pad" /> : null}
+              {f.reps && uni ? <>
+                <NumField testID={`routine-ex-${i}-set-${si}-reps-l`} label="Left reps" value={s.reps} onChange={(v) => patchSet(e.key, s.key, { reps: v })} keyboard="number-pad" />
+                <NumField testID={`routine-ex-${i}-set-${si}-reps-r`} label="Right reps" value={s.reps} onChange={(v) => patchSet(e.key, s.key, { reps: v })} keyboard="number-pad" />
+              </> : null}
               {f.reps ? <NumField testID={`routine-ex-${i}-set-${si}-reps-max`} label="Reps max" placeholder="opt." value={s.repsMax} onChange={(v) => patchSet(e.key, s.key, { repsMax: v })} keyboard="number-pad" /> : null}
               {f.duration ? <NumField testID={`routine-ex-${i}-set-${si}-time`} label="Time (mm:ss)" value={s.dur} onChange={(v) => patchSet(e.key, s.key, { dur: v })} keyboard="default" /> : null}
               {f.distance ? <NumField testID={`routine-ex-${i}-set-${si}-dist`} label={u === "lb" ? "Miles" : "Km"} value={s.dist} onChange={(v) => patchSet(e.key, s.key, { dist: v })} /> : null}
               {f.reps ? <NumField testID={`routine-ex-${i}-set-${si}-rir-min`} label="RIR min" value={s.rirMin} onChange={(v) => patchSet(e.key, s.key, { rirMin: v })} keyboard="number-pad" /> : null}
               {f.reps ? <NumField testID={`routine-ex-${i}-set-${si}-rir-max`} label="RIR max" value={s.rirMax} onChange={(v) => patchSet(e.key, s.key, { rirMax: v })} keyboard="number-pad" /> : null}
             </View>
-            {uni ? <Text variant="caption" tone="secondary">Same target both sides. Log a different result per side in the session.</Text> : null}
+            {uni ? <Text variant="caption" tone="secondary">Same target both sides (one reps target per set). Log a different result per side in the session.</Text> : null}
             {prev && f.weight && s.weight !== "" && s.weight === prev.weight ? <Text variant="caption" tone="secondary">same as set {si}</Text> : null}
           </View>
         );
@@ -287,9 +316,40 @@ function ExCard({ e, i, u, patchSet, patchEx, onMenu }: { e: DEx; i: number; u: 
   );
 }
 
+function MeterRail({ m, folderName, open, onToggle }: { m: RoutineMeter; folderName: string | null; open: boolean; onToggle: () => void }) {
+  const { c } = useTheme();
+  return (
+    <View testID="meter-rail" style={{ borderRadius: 12, backgroundColor: c.subtle }}>
+      <Pressable testID="meter-rail-toggle" accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle} style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Text variant="bodyStrong" numberOfLines={1}>Weekly sets{folderName ? ` · ${folderName}` : ""}</Text>
+          <Text variant="label" tone="secondary">{m.inBand} of {m.rows.length} muscles in 10-20{m.headsUps.length ? ` · ${m.headsUps.length} heads-up${m.headsUps.length === 1 ? "" : "s"}` : ""}</Text>
+        </View>
+        {open ? <CaretUp size={20} color={c.text2} /> : <CaretDown size={20} color={c.text2} />}
+      </Pressable>
+      {open ? (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 12, gap: 6 }}>
+          {m.rows.slice(0, 12).map((r) => {
+            const pct = Math.min(1, r.total / 20);
+            const ok = r.total >= 10 && r.total <= 20;
+            return (
+              <View key={r.muscle} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 }}>
+                <Text variant="label" style={{ width: 108 }} numberOfLines={1}>{r.label}</Text>
+                <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: c.hover }}><View style={{ width: `${pct * 100}%`, height: 6, borderRadius: 3, backgroundColor: ok ? c.accent : c.field }} /></View>
+                <Text variant="label" tone="secondary" style={{ width: 36, textAlign: "right", fontVariant: ["tabular-nums"] }}>{Math.round(r.total * 10) / 10}</Text>
+              </View>
+            );
+          })}
+          {m.headsUps.slice(0, 3).map((h, i) => <Text key={i} variant="caption" tone="attn">{h.message}</Text>)}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function ExMenu(p: {
   e: DEx; i: number; n: number; close: () => void; addWarmup: () => void; swap: () => void; topSet: () => void; reps: (a: number, b: number) => void; rir: (a: number, b: number) => void;
-  lat: (l: Laterality) => void; defLat: (l: Laterality) => void; machine: () => void; removeMachine: () => void; move: (d: number) => void; remove: () => void;
+  lat: (l: Laterality) => void; defLat: (l: Laterality) => void; machine: () => void; removeMachine: () => void; move: (d: number) => void; reorderAll: () => void; remove: () => void;
 }) {
   const { c } = useTheme();
   const done = (f: () => void) => () => { f(); p.close(); };
@@ -313,6 +373,7 @@ function ExMenu(p: {
       <MenuRow label="Unilateral" selected={p.e.defaultLaterality === "unilateral"} onPress={done(() => p.defLat("unilateral"))} />
       <MenuRow testID="menu-up" label="Move up" disabled={p.i === 0} icon={<ArrowUp size={22} color={c.text} />} onPress={() => p.move(-1)} />
       <MenuRow testID="menu-down" label="Move down" disabled={p.i === p.n - 1} icon={<ArrowDown size={22} color={c.text} />} onPress={() => p.move(1)} />
+      {p.n > 1 ? <MenuRow testID="menu-reorder" label="Reorder exercises" sub="Drag to rearrange" onPress={p.reorderAll} /> : null}
       <MenuRow testID="menu-remove" label="Remove exercise" danger icon={<Trash size={22} color={c.danger} />} onPress={p.remove} />
     </View>
   );
