@@ -12,6 +12,8 @@ import { Ruler } from "./ruler";
 import type { FieldKey, LoggerProps } from "./types";
 
 const LABEL: Record<FieldKey, string> = { weight: "WEIGHT", reps: "REPS", time: "TIME", distance: "DISTANCE", rir: "RIR" };
+/** Literal ids so the e2e runner (greps src for testIDs) finds the templated ones. */
+export const TAB_IDS = { weight: "session-tab-weight", reps: "session-tab-reps", rir: "session-tab-rir", time: "session-tab-time", distance: "session-tab-distance" } as const;
 const RIR_CHIPS = [0, 1, 2, 3, 4, 5];
 
 /** Logging-only bottom sheet (peek / open / typing). No sets, notes, rest or menus: those live on the page. */
@@ -146,7 +148,7 @@ function Card({ f, p, h, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerP
   const a11yName = f === "rir" ? "RIR" : f === "weight" ? "Weight" : f === "reps" ? "Reps" : f === "time" ? "Time" : "Distance";
   return (
     <Pressable
-      testID={`session-tab-${f}`} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${a11yName}${sub ? `, ${sub}` : ""}`} accessibilityValue={{ text: txt }}
+      testID={TAB_IDS[f]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${a11yName}${sub ? `, ${sub}` : ""}`} accessibilityValue={{ text: txt }}
       onPress={() => { if (!on) { Haptics.selectionAsync(); p.onSelect(f); if (p.state === "typing" && f === "rir") p.onState("open"); } else if (f !== "rir" && p.state === "open") p.onState("typing"); }}
       onLongPress={() => { Haptics.selectionAsync(); p.onAdjust(f, null); }}
       style={{ flex, height: h, borderRadius: radius.lg, backgroundColor: bg, paddingHorizontal: 12, paddingTop: 8, justifyContent: "flex-start" }}>
