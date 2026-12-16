@@ -186,7 +186,7 @@ struct WorkoutLiveActivity: Widget {
     ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
       LiveBody(card: SetCard(state: context.state))
         .padding(14)
-        .activityBackgroundTint(Color(UITraitCollection.current.userInterfaceStyle == .dark ? 0x191513 : 0xfcf9f4))
+        .activityBackgroundTint(Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0x19/255, green: 0x15/255, blue: 0x13/255, alpha: 1) : UIColor(red: 0xfc/255, green: 0xf9/255, blue: 0xf4/255, alpha: 1) }))
         .widgetURL(openURL(context.attributes.sessionId))
     } dynamicIsland: { context in
       let card = SetCard(state: context.state)
