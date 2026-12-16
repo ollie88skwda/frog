@@ -63,9 +63,6 @@ export function SettingsScreen() {
           <Field label="Appearance" hint="Device follows your phone's Day or Night setting.">
             <SegBar prefix="settings-appearance" value={setting} onChange={(m) => { setSetting(m); setPref(PREF.mode, m); }} options={[{ value: "device", label: "Device" }, { value: "day", label: "Day" }, { value: "night", label: "Night" }]} />
           </Field>
-          <Field label="Body diagram" hint="Figure used on the stats heat map.">
-            <Text variant="bodyStrong">Default</Text>
-          </Field>
         </Section>
 
         <Section title="Voice" hint={t("How the app talks. The numbers never change.", "How the frog talks. The numbers never change.")}>
@@ -94,6 +91,9 @@ export function SettingsScreen() {
         <ExportSection />
         <Section title="Import" hint="Bring workouts from Hevy, Strong, Fitbod, a Frog export, or pasted text.">
           <LinkButton testID="settings-import" label="Import workouts" onPress={() => router.push("/settings/import" as never)} right={<CaretRight size={20} color={c.text2} />} />
+        </Section>
+        <Section title="Records">
+          <LinkButton testID="settings-records" label="Share your records" onPress={() => router.push("/settings/records" as never)} right={<CaretRight size={20} color={c.text2} />} />
         </Section>
         <TokensSection />
       </Group>

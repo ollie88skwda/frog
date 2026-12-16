@@ -12,7 +12,10 @@ import { type CsvMapping, type FileParseResult, genericCsvToDraft, parseImportFi
 import type { ImportDraft, WeightUnit } from "./core/draft";
 import { detectInputKind, unsupportedMessage } from "./core/input-kind";
 import { parseFitbitSleep } from "./core/fitbit-sleep";
+import { ocrLinesToDraft } from "./core/ocr/draft";
 import { parseWorkoutText } from "./core/text";
+import { xlsxToCsv } from "./core/xlsx";
+import { readWithVision } from "./vision";
 import { MappingPanel } from "./MappingPanel";
 import { Review, type ReviewSummary } from "./Review";
 
@@ -50,7 +53,7 @@ export function ImportScreen() {
     setBusy(true);
     try {
       const r = await DocumentPicker.getDocumentAsync({
-        type: ["text/csv", "text/comma-separated-values", "text/tab-separated-values", "application/json", "text/plain", "public.comma-separated-values-text", "public.json", "public.plain-text"],
+        type: ["image/*", "application/pdf", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "org.openxmlformats.spreadsheetml.sheet", "text/csv", "text/comma-separated-values", "text/tab-separated-values", "application/json", "text/plain", "public.comma-separated-values-text", "public.json", "public.plain-text"],
         copyToCacheDirectory: true,
       });
       if (r.canceled || !r.assets?.[0]) return;
@@ -59,8 +62,24 @@ export function ImportScreen() {
       const head = (await f.bytes()).slice(0, 4096);
       const info = detectInputKind(a.name, a.mimeType ?? "", head);
       if (info.kind === "unsupported") { setError(unsupportedMessage(a.name, info)); return; }
-      if (info.kind === "image" || info.kind === "pdf" || info.kind === "xlsx") {
-        setError(`${a.name} is ${info.kind === "image" ? "an image" : info.kind === "pdf" ? "a PDF" : "an Excel file"}, which this version of Frog can't read yet. Export it as CSV or JSON, or paste the text above.`);
+      if (info.kind === "image" || info.kind === "pdf") {
+        const lines = await readWithVision(a.uri, info.kind);
+        const d = ocrLinesToDraft(lines, unit);
+        setFile(null);
+        setText(lines.map((l) => l.text).join("\n"));
+        if (d.sessions.length + d.routines.length === 0) setError(`Frog read ${a.name} but could not find sets in it. Fix the text below into lines like 'Bench Press' then '100 kg x 8', then tap Read text.`);
+        else showDraft(d);
+        return;
+      }
+      if (info.kind === "xlsx") {
+        const csv = xlsxToCsv(await f.bytes());
+        const parsed = parseImportFile(csv, { defaultUnit: unit });
+        setFile(parsed.rows ? parsed : null);
+        setMapping(parsed.mapping ?? {});
+        setCsvUnit(unit);
+        if (parsed.draft.sessions.length > 0) showDraft(parsed.draft);
+        else if (parsed.rows) setError("Match the columns below so Frog can read this file.");
+        else setError(`Could not find any workouts in ${a.name}.`);
         return;
       }
       const body = await f.text();
@@ -157,7 +176,7 @@ export function ImportScreen() {
       </Card>
       <Card style={{ gap: 12 }}>
         <Text variant="heading">Files</Text>
-        <Text variant="label" tone="secondary">Pick a CSV, TSV, JSON or text export (Hevy, Strong, Fitbod, JEFIT, Frog, or any spreadsheet), or a Fitbit sleep file. It is read on this device and never uploaded.</Text>
+        <Text variant="label" tone="secondary">Pick a screenshot, PDF, spreadsheet (CSV, XLSX), JSON or text export (Hevy, Strong, Fitbod, JEFIT, Frog), or a Fitbit sleep file. It is read on this device and never uploaded.</Text>
         <Button label="Choose a file" kind="ghost" full loading={busy} onPress={() => void pickFile()} testID="import-file-btn" />
       </Card>
       {errorEl}
