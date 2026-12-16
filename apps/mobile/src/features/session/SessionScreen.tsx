@@ -31,6 +31,7 @@ import { mark } from "./perf";
 import { Clock, ErrorBar, LastTime, LoggedRow, NextRow, NoteField, PrBar, RestBar, SetRow, SetupLine, SideBar, TopBar, UndoBar, type Chip } from "./parts";
 import { cancelRestReminder, endWidgetPlan, scheduleRestReminder, useKeepAwakePref, useWidgetPlan } from "./surfaces";
 import { blockUnit, fmtNum, fmtW, kgToUnit } from "./units";
+import { useSetupNote } from "./useSetupNote";
 import { useVoiceLog } from "./useVoiceLog";
 
 const t0 = performance.now();
@@ -97,6 +98,7 @@ function Session({ view }: { view: SessionView }) {
   useWidgetPlan(view, restAt);
   useEffect(() => () => { cancelRestReminder(); }, []);
 
+  const setupNote = useSetupNote(block?.exercise.id ?? "");
   const routine = useEngine("routine.detail", { routineId: view.routine?.id ?? "" }).data;
   const routineNote = block?.routineExerciseId ? routine?.exercises.find((e) => e.id === block.routineExerciseId)?.note ?? null : null;
 
@@ -285,7 +287,7 @@ function Session({ view }: { view: SessionView }) {
             <Pressable testID="session-set-no" accessibilityRole="button" accessibilityLabel={`${sub}. Why this target`} disabled={!block.prescription && !block.nudge} onPress={() => setSheet("why")} style={{ minHeight: 24 }}>
               <Text variant="label" tone="secondary" numberOfLines={1}>{sub}</Text>
             </Pressable>
-            <SetupLine text={block.exercise.name ? (menuBlockText(block)) : null} onPress={() => { setMenuBlockId(block.id); setSheet("setup"); }} />
+            <SetupLine text={setupNote || null} onPress={() => { setMenuBlockId(block.id); setSheet("setup"); }} />
           </View>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {restAt != null ? <RestBar startedAt={restAt} onSkip={stopRest} /> : null}
@@ -337,8 +339,6 @@ function Session({ view }: { view: SessionView }) {
 }
 void getWarmupMethod; void fmtW;
 
-function menuBlockText(b: SessionBlockView): string | null { return b.exercise ? (b as unknown as { setup?: string }).setup ?? exerciseNotes(b) : null; }
-function exerciseNotes(b: SessionBlockView): string | null { return (b as SessionBlockView & { exerciseNotes?: string | null }).exerciseNotes ?? null; }
 
 /** Sheets shared by the empty state. */
 function Chrome({ view, picker, setPicker, sheet, setSheet, router, call, toast, blocks, setIdx }: { view: SessionView; picker: null | "add" | "swap"; setPicker: (p: null | "add" | "swap") => void; sheet: string | null; setSheet: (s: null | "details" | "overview" | "finish") => void; router: ReturnType<typeof useRouter>; call: ReturnType<typeof useCall>; toast: (m: string) => void; blocks: SessionBlockView[]; setIdx: (n: number) => void }) {

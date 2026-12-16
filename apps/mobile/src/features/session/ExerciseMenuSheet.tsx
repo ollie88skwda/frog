@@ -1,3 +1,4 @@
+import { useSetupNote } from "./useSetupNote";
 import { ScrollView, View } from "react-native";
 import { ArrowsClockwise, ArrowsLeftRight, Barbell, Calculator, ClockCounterClockwise, Fire, Hourglass, LinkSimple, ListPlus, Note, Scales, Timer, Trash, Wrench } from "phosphor-react-native";
 import type { SessionBlockView, SessionView } from "../../engine";
@@ -8,7 +9,7 @@ export type ExerciseMenuAction = "setup" | "machine" | "warmup" | "plates" | "si
 
 export function ExerciseMenuSheet({ visible, block, view, onClose, onAction }: { visible: boolean; block: SessionBlockView; view: SessionView; onClose: () => void; onAction: (k: ExerciseMenuAction) => void }) {
   const unit = block.exercise.weightUnit ?? view.units.weight;
-  const setup = (block.note ?? "").trim();
+  const setup = useSetupNote(block.exercise.id);
   const row = (k: ExerciseMenuAction, icon: typeof Note, label: string, value?: string, danger?: boolean) => (
     <Row key={k} testID={`session-menu-${k}`} icon={icon} label={label} value={value} danger={danger} onPress={() => onAction(k)} />
   );

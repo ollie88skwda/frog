@@ -1,3 +1,4 @@
+import { useSetupNote } from "./useSetupNote";
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useCall, type MachineSetting, type SessionBlockView } from "../../engine";
@@ -17,10 +18,11 @@ export const setToken = (note: string, l: string, n: number) => {
 export function SetupSheet({ visible, block, onClose }: { visible: boolean; block: SessionBlockView; onClose: () => void }) {
   const call = useCall();
   const toast = useToast();
+  const saved = useSetupNote(block.exercise.id);
   const [note, setNote] = useState("");
   const [label, setLabel] = useState(LABELS[0]!);
   const [settings, setSettings] = useState<MachineSetting[]>([]);
-  useEffect(() => { if (visible) { setNote(block.note ?? ""); setSettings(block.machine?.settings ?? []); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) { setNote(saved); setSettings(block.machine?.settings ?? []); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = readTok(note, label) ?? 0;
   const bump = (d: number) => setNote(setToken(note, label, Math.max(0, cur + d)));
 
