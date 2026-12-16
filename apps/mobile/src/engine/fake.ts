@@ -555,7 +555,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     "routine.folders": () => [...gapFolders].sort((a, b) => a.position - b.position),
     "routine.createFolder": ({ name }) => { const f = { id: nid("rf"), ...base(clock()), name, position: gapFolders.length }; gapFolders.push(f); write(["routine_folders"]); return f; },
     "routine.renameFolder": ({ id, name }) => { const f = gapFolders.find((x) => x.id === id); if (f) f.name = name; write(["routine_folders"]); },
-    "routine.reorderFolders": ({ ids }) => { ids.forEach((id, i) => { const f = gapFolders.find((x) => x.id === id); if (f) f.position = i; }); write(["routine_folders"]); },
+    "routine.reorderFolders": ({ ids }) => { (ids as Id[]).forEach((id: Id, i: number) => { const f = gapFolders.find((x) => x.id === id); if (f) f.position = i; }); write(["routine_folders"]); },
     "routine.deleteFolder": ({ id }) => { gapFolders = gapFolders.filter((x) => x.id !== id); write(["routine_folders", "routines"]); },
     "routine.list": () => [...live(db.routines)].sort((a, b) => a.position - b.position).map((r) => { const res = db.rExercises.filter((x) => x.routineId === r.id); return { routine: r, exerciseCount: res.length, setCount: db.rSets.filter((s) => res.some((x) => x.id === s.routineExerciseId)).length, exerciseNames: res.map((x) => exOf(x.exerciseId).name), lastPerformedAt: finished().find((s) => s.routineId === r.id)?.startedAt ?? null }; }),
     "routine.detail": ({ routineId }): RoutineDetail | null => {
@@ -574,7 +574,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     },
     "routine.update": noop,
     "routine.move": ({ routineId, folderId }) => { const r = db.routines.find((x) => x.id === routineId); if (r) r.folderId = folderId; write(["routines"]); },
-    "routine.reorder": ({ ids }) => { ids.forEach((id, i) => { const r = db.routines.find((x) => x.id === id); if (r) r.position = i; }); write(["routines"]); },
+    "routine.reorder": ({ ids }) => { (ids as Id[]).forEach((id: Id, i: number) => { const r = db.routines.find((x) => x.id === id); if (r) r.position = i; }); write(["routines"]); },
     "routine.duplicate": ({ routineId, name }) => { const r = db.routines.find((x) => x.id === routineId)!; const c = { ...r, id: nid("rt"), name: name ?? `${r.name} (copy)` }; db.routines.push(c); write(["routines"]); return c; },
     "routine.delete": ({ routineId }) => { const r = db.routines.find((x) => x.id === routineId); if (r) { r.deletedAt = clock(); write(["routines"]); } },
     "routine.updateValues": () => { write(["routine_sets"]); },
