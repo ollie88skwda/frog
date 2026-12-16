@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.olivernguyen.frog",
-      "buildNumber": "11",
+      "buildNumber": "12",
       "appleTeamId": "NJWLCA252M",
       "supportsTablet": false,
       "usesAppleSignIn": true,
@@ -19,7 +19,7 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSSupportsLiveActivities": true,
-        "FrogConvexURL": "https://bright-corgi-983.convex.cloud"
+        "FrogConvexURL": "https://perfect-clownfish-525.convex.cloud"
       },
       "privacyManifests": {
         "NSPrivacyAccessedAPITypes": [
