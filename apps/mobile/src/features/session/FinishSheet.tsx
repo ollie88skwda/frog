@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from "react";
+import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, View } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCall, useEngineInstance, type EngineError, type Id, type SessionView } from "../../engine";
+import { hit, radius, useTheme } from "../../theme";
+import { Button, Text, TextField } from "../../ui";
+import { fmtDuration, fmtTime, fmtVolume } from "../history/format";
+
+const MAX_PHOTOS = 3;
+const errText = (e: unknown) => {
+  const x = e as Partial<EngineError> | null;
+  if (x && typeof x.message === "string") return x.code === "OFFLINE_ONLY" ? "Photos need a connection. Try again when you're online." : `${x.message}${x.next ? ` ${x.next}` : ""}`;
+  return "Something went wrong. Try again.";
+};
+
+function Stepper({ label, onMinus, onPlus }: { label: string; onMinus: () => void; onPlus: () => void }) {
+  const { c } = useTheme();
+  const b = (t: string, f: () => void, name: string) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={f} style={({ pressed }) => ({ width: hit, height: hit, borderRadius: radius.md, backgroundColor: c.secondary, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
+      <Text variant="bodyStrong" style={{ color: c.onSecondary }}>{t}</Text>
+    </Pressable>
+  );
+  return <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>{b("−", onMinus, `${label} minus`)}{b("+", onPlus, `${label} plus`)}</View>;
+}
+
+export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { visible: boolean; view: SessionView; onClose: () => void; onSaved: (sessionId: Id) => void; onDiscarded: () => void }) {
+  const { c } = useTheme();
+  const { top, bottom } = useSafeAreaInsets();
+  const call = useCall();
+  const engine = useEngineInstance();
+  const s = view.session;
+  const [title, setTitle] = useState(s.title ?? "");
+  const [notes, setNotes] = useState(s.notes ?? "");
+  const [update, setUpdate] = useState(true);
+  const [editStart, setEditStart] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (visible) { setTitle(s.title ?? ""); setNotes(s.notes ?? ""); setError(null); setConfirmDiscard(false); setEditStart(false); }
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  const sets = view.blocks.flatMap((b) => b.sets);
+  const working = sets.filter((x) => x.setType !== "warmup");
+  const volKg = working.reduce((a, x) => a + (x.weightKg ?? 0) * (x.reps ?? 0), 0);
+  const totals = `${working.length} ${working.length === 1 ? "set" : "sets"} · ${fmtVolume(volKg, view.units.weight)} · ${fmtDuration(view.workMs)}`;
+
+  const shiftStart = (min: number) => {
+    try { call("session.update", { sessionId: s.id, patch: { startedAt: Math.min(s.startedAt + min * 60_000, Date.now()) } }); setError(null); } catch (e) { setError(errText(e)); }
+  };
+  const addPhoto = async (camera: boolean) => {
+    setError(null);
+    try {
+      const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : { granted: true };
+      if (!perm.granted) { setError("Camera access is off. Enable it in Settings or pick from your library."); return; }
+      const r = camera
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+      if (r.canceled || !r.assets[0]) return;
+      await engine.callAsync("media.putSessionPhoto", { sessionId: s.id, fileUri: r.assets[0].uri, position: view.media.length });
+    } catch (e) { setError(errText(e)); }
+  };
+  const removePhoto = (id: Id) => { try { call("media.deleteSession", { id }); } catch (e) { setError(errText(e)); } };
+
+  const save = () => {
+    setBusy(true); setError(null);
+    try {
+      call("session.finish", { sessionId: s.id, input: { title: title.trim() || null, notes: notes.trim() || null, updateRoutineValues: s.routineId ? update : false } });
+      onSaved(s.id);
+    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  };
+  const discard = () => {
+    if (!confirmDiscard) {
+      setConfirmDiscard(true);
+      timer.current = setTimeout(() => setConfirmDiscard(false), 3000);
+      return;
+    }
+    if (timer.current) clearTimeout(timer.current);
+    try { call("session.delete", { sessionId: s.id }); onDiscarded(); } catch (e) { setError(errText(e)); setConfirmDiscard(false); }
+  };
+
+  const row = { minHeight: 48, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: "space-between" as const, gap: 12 };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, backgroundColor: c.scrim, paddingTop: top + 12 }}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 20, paddingRight: 8, minHeight: 52 }}>
+            <Text variant="heading" accessibilityRole="header">Finish workout</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={{ minWidth: hit, minHeight: hit, alignItems: "center", justifyContent: "center" }}>
+              <Text variant="bodyStrong" tone="accent">Close</Text>
+            </Pressable>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16, gap: 16 }}>
+            <View testID="finish-summary" accessible accessibilityLabel={totals}>
+              <Text variant="num">{totals}</Text>
+            </View>
+            <TextField testID="finish-title" label="Title" value={title} onChangeText={setTitle} placeholder="Workout" returnKeyType="done" />
+            <View>
+              <View style={row}>
+                <Text variant="label" tone="secondary">Started</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Started ${fmtTime(s.startedAt)}, edit`} onPress={() => setEditStart((v) => !v)} style={{ minHeight: hit, justifyContent: "center" }}>
+                  <Text variant="bodyStrong" tone="accent">{fmtTime(s.startedAt)}</Text>
+                </Pressable>
+              </View>
+              {editStart ? (
+                <View style={{ gap: 4 }}>
+                  <View style={row}><Text variant="label" tone="secondary">5 minutes</Text><Stepper label="5 minutes" onMinus={() => shiftStart(-5)} onPlus={() => shiftStart(5)} /></View>
+                  <View style={row}><Text variant="label" tone="secondary">1 hour</Text><Stepper label="1 hour" onMinus={() => shiftStart(-60)} onPlus={() => shiftStart(60)} /></View>
+                </View>
+              ) : null}
+            </View>
+            <TextField testID="finish-notes" label="Notes" value={notes} onChangeText={setNotes} placeholder="How did it go?" multiline style={{ minHeight: 72, textAlignVertical: "top" }} />
+            <View style={{ gap: 8 }}>
+              <Text variant="label" tone="secondary">Photos ({view.media.length}/{MAX_PHOTOS})</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {view.media.map((m) => {
+                  let uri: string | null = null;
+                  try { uri = call("media.url", { path: m.path }); } catch { uri = null; }
+                  return (
+                    <View key={m.id} style={{ width: 88, height: 88, borderRadius: radius.md, overflow: "hidden", backgroundColor: c.subtle }}>
+                      {uri ? <Image source={{ uri }} style={{ width: 88, height: 88 }} accessibilityIgnoresInvertColors /> : null}
+                      <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" onPress={() => removePhoto(m.id)} style={{ position: "absolute", top: 0, right: 0, width: hit, height: hit, alignItems: "flex-end", padding: 6 }}>
+                        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" }}><Text variant="caption" style={{ color: "#fff" }}>✕</Text></View>
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+              {view.media.length < MAX_PHOTOS ? (
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <Button label="Add photo" kind="ghost" onPress={() => addPhoto(false)} />
+                  <Button label="Take photo" kind="ghost" onPress={() => addPhoto(true)} />
+                </View>
+              ) : null}
+            </View>
+            {s.routineId ? (
+              <View style={row}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyStrong">Update routine values</Text>
+                  <Text variant="caption" tone="secondary">Use today's sets as the new targets.</Text>
+                </View>
+                <Switch testID="finish-update-routine" accessibilityLabel="Update routine values" value={update} onValueChange={setUpdate} trackColor={{ true: c.accent, false: c.field }} />
+              </View>
+            ) : null}
+            {error ? <Text variant="label" tone="danger" accessibilityLiveRegion="polite">{error}</Text> : null}
+          </ScrollView>
+          <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 + bottom, gap: 4, backgroundColor: c.bg }}>
+            <Button testID="finish-confirm" label="Save workout" full loading={busy} onPress={save} style={{ minHeight: 52 }} />
+            <Pressable testID="session-discard" accessibilityRole="button" accessibilityLabel={confirmDiscard ? "Discard? tap again" : "Discard workout"} onPress={discard} style={{ minHeight: hit, alignItems: "center", justifyContent: "center" }}>
+              <Text variant="bodyStrong" tone="danger">{confirmDiscard ? "Discard? tap again" : "Discard workout"}</Text>
+            </Pressable>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+}
