@@ -6,6 +6,7 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useTheme } from "../../theme";
 import { Text } from "../../ui";
+import { mark } from "../session/perf";
 
 const SP = 14; // px per tick
 const HALF = 26; // ticks each side of the anchor that are rendered
@@ -53,12 +54,14 @@ export function Ruler({ value, step, min = 0, max, labelEvery, onChange, format 
   useLayoutEffect(() => { if (!dragging.current && anchor !== value) setAnchor(value); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { tx.value = 0; }, [anchor]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const begin = () => { dragging.current = true; startRef.current = valueRef.current; setAnchor(valueRef.current); };
+  const frames = useRef<{ raf: number; last: number; max: number; n: number; over: number }>({ raf: 0, last: 0, max: 0, n: 0, over: 0 });
+  const watch = () => { const f = frames.current; const t = performance.now(); if (f.last) { const d = t - f.last; f.n++; if (d > f.max) f.max = d; if (d > 20) f.over++; } f.last = t; f.raf = requestAnimationFrame(watch); };
+  const begin = () => { frames.current = { raf: 0, last: 0, max: 0, n: 0, over: 0 }; watch(); dragging.current = true; startRef.current = valueRef.current; setAnchor(valueRef.current); };
   const emit = (n: number) => {
     const v = Math.round(Math.min(max, Math.max(min, startRef.current + n * step)) * 1000) / 1000;
     if (v !== valueRef.current) { Haptics.selectionAsync(); onChangeRef.current(v); }
   };
-  const end = () => { dragging.current = false; setAnchor(valueRef.current); };
+  const end = () => { const f = frames.current; cancelAnimationFrame(f.raf); if (f.n) mark(`ruler-drag js-frames=${f.n} max-gap=${f.max.toFixed(1)}ms gaps>20ms=${f.over}`, 0); dragging.current = false; setAnchor(valueRef.current); };
   const pan = usePanGesture({
     activeOffsetX: [-6, 6],
     failOffsetY: [-24, 24],
@@ -69,7 +72,7 @@ export function Ruler({ value, step, min = 0, max, labelEvery, onChange, format 
       const n = -Math.round(e.translationX / SP);
       if (n !== last.value) { last.value = n; runOnJS(emit)(n); }
     },
-    onFinalize: () => { "worklet"; tx.value = withTiming(-last.value * SP, { duration: 90 }, (done) => { if (done) runOnJS(end)(); }); },
+    onFinalize: () => { "worklet"; tx.value = withTiming(-last.value * SP, { duration: 90 }); runOnJS(end)(); },
   });
   const tape = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }] }));
   return (

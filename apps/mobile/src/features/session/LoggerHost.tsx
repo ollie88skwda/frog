@@ -6,7 +6,7 @@ import { useCall, type EngineError, type LoggedSet, type SessionBlockView, type 
 import { Logger, type FieldKey, type LoggerState, type LoggerValues } from "../logger";
 import { loadDrafts, saveDrafts, type Drafts } from "./draft";
 import { baseValues, fieldsOf, groupSets, nextSide, planRir, rirOf, setInput, valuesOfSet, validate, workDone, type WarmSet } from "./model";
-import { mark } from "./perf";
+import { mark, markLogStart } from "./perf";
 import { blockUnit } from "./units";
 
 export type Logged = { result: SetLogResult; setId: string; warm: boolean; side: "left" | "right" | null; text: string };
@@ -74,6 +74,7 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
 
   const log = () => {
     const t0 = performance.now();
+    markLogStart();
     const err = validate(values, fields);
     if (err) { setError(err); setState((s) => (s === "peek" ? "open" : s)); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); return; }
     if (edit) { save(); return; }

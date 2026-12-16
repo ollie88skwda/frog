@@ -1,7 +1,7 @@
 "use no memo";
 import { Check, ClockClockwise, Gear, List, Microphone, NotePencil, Plus, Trophy, WarningCircle, X } from "phosphor-react-native";
 import { memo, useEffect, useRef, useState, type ComponentRef } from "react";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { fontFamily, radius, useTheme } from "../../theme";
 import { Text } from "../../ui";
 import { fmtClock } from "./units";
@@ -10,6 +10,7 @@ import type { SetGroup } from "./model";
 /** Ticks locally; never re-renders the page. */
 export function Clock({ startedAt, pausedMs, pausedAt, onPress }: { startedAt: number; pausedMs: number; pausedAt: number | null; onPress: () => void }) {
   const { c } = useTheme();
+  const { width } = useWindowDimensions();
   const [, tick] = useState(0);
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   const now = Date.now();
@@ -18,7 +19,7 @@ export function Clock({ startedAt, pausedMs, pausedAt, onPress }: { startedAt: n
     <Pressable testID="session-timer" accessibilityRole="button" accessibilityLabel={`Session ${fmtClock(sec)}${pausedAt ? ", paused" : ""}. Workout details`} onPress={onPress}
       style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 8 }}>
       <ClockClockwise size={22} color={c.text2} />
-      <Text variant="bodyStrong" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>Session {fmtClock(sec)}{pausedAt ? " · paused" : ""}</Text>
+      <Text variant="bodyStrong" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{width < 390 ? "" : "Session "}{fmtClock(sec)}{pausedAt ? (width < 390 ? " ⏸" : " · paused") : ""}</Text>
     </Pressable>
   );
 }

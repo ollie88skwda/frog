@@ -2,7 +2,7 @@
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { CaretDown, DotsThree, Plus } from "phosphor-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { runOnJS } from "react-native-reanimated";
@@ -27,19 +27,19 @@ import { VoicePicker } from "./VoicePicker";
 import { WarmupSheet } from "./WarmupSheet";
 import { clearDrafts, loadPausedAt, savePausedAt } from "./draft";
 import { avgRest, bestE1rmKg, groupSets, planRir, planText, rirText, sessionProgress, setText, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
-import { mark } from "./perf";
+import { mark, markRowVisible } from "./perf";
 import { Clock, ErrorBar, LastTime, LoggedRow, NextRow, NoteField, PrBar, RestBar, SetRow, SetupLine, SideBar, TopBar, UndoBar, type Chip } from "./parts";
 import { cancelRestReminder, endWidgetPlan, scheduleRestReminder, useKeepAwakePref, useWidgetPlan } from "./surfaces";
 import { blockUnit, fmtNum, fmtW, kgToUnit } from "./units";
 import { useSetupNote } from "./useSetupNote";
 import { useVoiceLog } from "./useVoiceLog";
 
-const t0 = performance.now();
 const errMsg = (e: unknown) => (e as EngineError | undefined)?.message ?? "Something went wrong. Try again.";
 
 export function SessionScreen({ id }: { id: Id }) {
   const { c } = useTheme();
   const router = useRouter();
+  const t0 = useRef(performance.now()).current;
   const { data: view, error } = useEngine("session.get", { sessionId: id });
   const firstFrame = useRef(false);
   useEffect(() => { if (view && !firstFrame.current) { firstFrame.current = true; requestAnimationFrame(() => mark("open-to-first-frame", performance.now() - t0)); } }, [view]);
@@ -89,6 +89,8 @@ function Session({ view }: { view: SessionView }) {
   const [voiceVals, setVoiceVals] = useState<{ w: number | null; r: number | null } | null>(null);
   const [kbd, setKbd] = useState(false);
 
+  const nSets = block?.sets.length ?? 0;
+  useLayoutEffect(() => { markRowVisible(); }, [nSets]);
   const menuBlock = blocks.find((b) => b.id === menuBlockId) ?? block;
   const editing = useMemo(() => (block && editId ? block.sets.find((s) => s.id === editId) ?? null : null), [block, editId]);
   useEffect(() => { if (editId && !editing) setEditId(null); }, [editId, editing]);
