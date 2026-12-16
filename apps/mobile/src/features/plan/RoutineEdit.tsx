@@ -2,7 +2,7 @@
 import { useRouter } from "expo-router";
 import { ArrowDown, ArrowUp, CaretDown, CaretUp, DotsThree, Plus, Trash, X } from "phosphor-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useCall, useEngine, type ExerciseListItem, type Laterality, type Machine, type RoutineFolder } from "../../engine";
 import { useTheme } from "../../theme";
 import { Button, Chip, Dialog, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
@@ -355,7 +355,8 @@ function ExMenu(p: {
   const done = (f: () => void) => () => { f(); p.close(); };
   const f = fieldsOf(p.e.type);
   return (
-    <View style={{ gap: 2 }}>
+    <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 2 }}>
+      {p.n > 1 ? <MenuRow testID="menu-reorder" label="Reorder exercises" sub="Drag to rearrange" onPress={p.reorderAll} /> : null}
       <MenuRow testID="menu-warmup" label="Add warm-up set" onPress={done(p.addWarmup)} />
       <MenuRow testID="menu-swap" label="Swap exercise" onPress={() => { p.close(); p.swap(); }} />
       {f.reps ? <MenuRow testID="menu-topset" label="Top set first" sub="Set 1 at 1 RIR, the rest 2-3" onPress={done(p.topSet)} /> : null}
@@ -373,8 +374,7 @@ function ExMenu(p: {
       <MenuRow label="Unilateral" selected={p.e.defaultLaterality === "unilateral"} onPress={done(() => p.defLat("unilateral"))} />
       <MenuRow testID="menu-up" label="Move up" disabled={p.i === 0} icon={<ArrowUp size={22} color={c.text} />} onPress={() => p.move(-1)} />
       <MenuRow testID="menu-down" label="Move down" disabled={p.i === p.n - 1} icon={<ArrowDown size={22} color={c.text} />} onPress={() => p.move(1)} />
-      {p.n > 1 ? <MenuRow testID="menu-reorder" label="Reorder exercises" sub="Drag to rearrange" onPress={p.reorderAll} /> : null}
       <MenuRow testID="menu-remove" label="Remove exercise" danger icon={<Trash size={22} color={c.danger} />} onPress={p.remove} />
-    </View>
+    </ScrollView>
   );
 }

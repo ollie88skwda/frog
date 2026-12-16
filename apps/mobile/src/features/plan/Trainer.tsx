@@ -153,7 +153,7 @@ function RoutineCard({ r, u, primary, onStart, onApply, onReplace, onExclude }: 
       ))}
       {r.canProgress ? <Button testID={`apply-progression-${r.routineId}`} label="Apply progression" kind="ghost" onPress={onApply} /> : null}
       <Sheet visible={!!open} onClose={() => setOpen(null)} title={open?.name}>
-        <MenuRow testID="trainer-ex-replace" label="Replace exercise" onPress={() => { const e = open!; setOpen(null); onReplace(e); }} />
+        <MenuRow testID="trainer-ex-replace" label="Replace exercise" onPress={() => { const e = open!; setOpen(null); setTimeout(() => onReplace(e), 350); }} />
         <MenuRow testID="trainer-ex-exclude" label="Don't recommend again" onPress={() => { const e = open!; setOpen(null); onExclude(e); }} />
       </Sheet>
     </Block>
