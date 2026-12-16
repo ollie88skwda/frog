@@ -377,7 +377,9 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
       regionSets: [["chest", 320], ["back", 300], ["legs", 280], ["shoulders", 180], ["arms", 150], ["core", 90]].map(([muscle, sets]) => ({ muscle: muscle as string, sets: sets as number })),
     }),
     "trainer.get": () => ({ program: null, folder: null, schedule: [], next: null, overload: [], alternatives: [] }),
-    "share.card": ({ kind }) => ({ kind, title: "Push", lines: [], stats: [] }),
+    "share.card": ({ kind }) => kind === "records"
+      ? { kind, title: "Records", lines: ["Bench Press", "Squat", "Deadlift"], stats: [{ label: "Records", value: "12" }] }
+      : { kind, title: "Push", lines: [], stats: [] },
 
     "session.start": ({ title, startedAt }) => {
       if (live(db.sessions).some((s) => s.endedAt == null)) fail("UNIQUE_CONFLICT", "session.start", "A session is already open.");
