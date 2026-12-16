@@ -448,7 +448,9 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
       const routines = rs.map((r) => ({ routineId: r.id, name: r.name, estMinutes: 55, lastAt: null, canProgress: true, exercises: db.rExercises.filter((x) => x.routineId === r.id).map((re, i) => ({ routineExerciseId: re.id, exerciseId: re.exerciseId, name: exOf(re.exerciseId).name, sets: 3, reps: "6-8", advance: i === 0, status: (i === 0 ? "progressing" : "maintaining") as "progressing" | "maintaining", nextWeightKg: [62.5, 62.5, 62.5], stepKg: 2.5 })) }));
       return { program, folder, schedule: [{ weekday: 1, routineId: rs[0]?.id ?? null, label: rs[0]?.name ?? "" }], next: rs[0] ? { routineId: rs[0].id, routineName: rs[0].name } : null, overload: [], alternatives: [], routines };
     },
-    "share.card": ({ kind }) => ({ kind, title: "Push", lines: [], stats: [] }),
+    "share.card": ({ kind }) => kind === "records"
+      ? { kind, title: "Records", lines: ["Bench Press", "Squat", "Deadlift"], stats: [{ label: "Records", value: "12" }] }
+      : { kind, title: "Push", lines: [], stats: [] },
 
     "session.start": ({ title, startedAt }) => {
       if (live(db.sessions).some((s) => s.endedAt == null)) fail("UNIQUE_CONFLICT", "session.start", "A session is already open.");

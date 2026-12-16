@@ -8,7 +8,7 @@ import { BootGate, FrogProviders } from "../boot";
 import { AccountMismatch, SignedOutPlaceholder } from "../features/auth/SignedOutPlaceholder";
 import { savedMode } from "../features/settings/device-prefs";
 import { ThemeProvider, useAppFonts, useTheme } from "../theme";
-import { ToastProvider } from "../ui";
+import { ErrorBoundary, ToastProvider } from "../ui";
 
 SplashScreen.preventAutoHideAsync();
 function Shell() {
@@ -31,6 +31,7 @@ export default function Root() {
   useEffect(() => { if (loaded) SplashScreen.hideAsync(); }, [loaded]);
   if (!loaded) return null;
   return (
+    <ErrorBoundary>
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider initial={savedMode()}>
@@ -45,5 +46,6 @@ export default function Root() {
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+    </ErrorBoundary>
   );
 }
