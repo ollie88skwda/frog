@@ -2,6 +2,7 @@
 //! The uniffi surface in `crate::ffi` is a thin shell over this module; everything here is plain Rust so tests
 //! can drive it with a `memory`/ureq transport without the Swift side.
 pub mod views;
+pub mod plan;
 mod online;
 use crate::store::db::OpenOpts;
 use crate::store::{EngineError, Store};

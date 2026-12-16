@@ -630,8 +630,48 @@ export type TrainerView = {
   next: { routineId: Id; routineName: string } | null;
   overload: { exerciseId: Id; exerciseName: string; suggestion: string; ruleId: string }[];
   alternatives: ExerciseLite[];
+  /** gap-plan optional: per-routine overload read model (program folder routines, program order). */
+  routines?: TrainerRoutine[];
 };
 type Folder = RoutineFolder;
+
+
+// ───────────── gap-plan additions (fm/frog-gap-plan): program builder, trainer apply, paste parser, meter rail ─────────────
+export type BuilderSchedule = { kind: "interval"; everyDays: number } | { kind: "weekdays"; days: number[] };
+export type BuilderGoal = "muscle" | "strength" | "general" | "maintain";
+export type BuilderAnswers = { schedule: BuilderSchedule; goal: BuilderGoal; status: "new" | "intermediate" | "experienced"; equipment: string[]; minutes: number };
+export type BuilderPhilosophy = { firstSet: "off" | "top" | "max"; repBias: "heavy" | "research"; grouping: "joint_action" | "region" };
+export type SlotOverrideInput = { session?: string; slot: string; sets?: number; reps?: [number, number]; rir?: [number, number]; restSec?: [number, number]; exerciseId?: string; remove?: boolean };
+export type ProgramPreviewArgs = { templateId?: string | null; answers: BuilderAnswers; philosophy?: BuilderPhilosophy | null; overrides?: SlotOverrideInput[]; everyWeeks?: number | null };
+export type PreviewSlot = {
+  slot: string; groupJoint: string; groupRegion: string; exerciseId: Id | null; exerciseName: string | null; why: string | null;
+  sets: number; reps: [number, number]; rir: [number, number]; restSec: [number, number]; rules: string[];
+};
+export type PreviewFinding = { code: string; severity: "info" | "heads-up"; message: string; rule: string; muscle: string | null; session: string | null; slot: string | null; fix: { label: string; patch: SlotOverrideInput[] } | null };
+export type ProgramPreview =
+  | {
+      kind: "template";
+      template: { id: string; name: string; summary: string; short: string; goal: BuilderGoal; philosophy: BuilderPhilosophy; deloadEveryWeeks: number; fixed: { trainingWeeks: number; deloadWeek: number | null; retestWeek: boolean } | null };
+      recommended: boolean;
+      sessions: { id: string; name: string; slots: PreviewSlot[] }[];
+      weekly: { muscle: string; label: string; direct: number; indirect: number; total: number }[];
+      perSession: { id: string; name: string; totalSets: number; topMuscle: string | null; topSets: number }[];
+      minutes: { session: string; min: number; max: number }[];
+      findings: PreviewFinding[];
+      unresolved: { session: string; slot: string }[];
+      /** fitToMinutes patch when the program runs over `answers.minutes`, else []. */
+      fitPatch: SlotOverrideInput[];
+      sessionsPerWeek: number;
+    }
+  | { kind: "legacy"; sessionsPerWeek: number };
+export type ProgramBuildArgs = ProgramPreviewArgs & { regenerateProgramId?: Id | null };
+export type ProgramBuildResult = { program: Program; folderId: Id; routineIds: Id[] };
+export type SwapOption = { exerciseId: Id; name: string; equipment: string | null; sameRegion: boolean; sharedActions: string[] };
+export type PasteLine = { rawName: string; sets: number; reps: number | null; repsMax: number | null; match: { exerciseId: Id; name: string } | null };
+export type PasteParse = { name: string | null; lines: PasteLine[]; unparsed: string[]; overflow: number };
+export type TrainerExercise = { routineExerciseId: Id; exerciseId: Id; name: string; sets: number; reps: string; advance: boolean; status: "progressing" | "maintaining" | "no_data"; nextWeightKg: (number | null)[]; stepKg: number };
+export type TrainerRoutine = { routineId: Id; name: string; exercises: TrainerExercise[]; canProgress: boolean; estMinutes: number; lastAt: Ms | null };
+export type RoutineMeter = { rows: { muscle: string; label: string; total: number; direct: number }[]; inBand: number; headsUps: { message: string; rule: string }[] };
 
 export type PostSaveSummary = {
   sessionId: Id; durationMs: number; setCount: number; volumeKg: number; prs: Array<PrHit & { exerciseName: string }>;
@@ -680,6 +720,13 @@ export interface EngineMethods {
   "report.monthly": M<{ month: string }, MonthlyReport>;
   "report.year": M<{ year: number }, YearReview>;
   "trainer.get": M<Void, TrainerView>;
+  "trainer.alternatives": M<{ routineExerciseId: Id }, SwapOption[]>;
+  "trainer.applyProgression": M<{ routineId: Id }, { changed: number }>;
+  "program.preview": M<ProgramPreviewArgs, ProgramPreview>;
+  "program.build": M<ProgramBuildArgs, ProgramBuildResult>;
+  "program.swapOptions": M<ProgramPreviewArgs & { session: string; slot: string }, SwapOption[]>;
+  "routine.parse": M<{ text: string }, PasteParse>;
+  "routine.meter": M<{ folderId: Id | null; routineId?: Id | null; draft: NewRoutineInput }, RoutineMeter | null>;
   "share.card": M<{ kind: ShareCard["kind"]; id?: Id }, ShareCard>;
 
   // sessions / sets

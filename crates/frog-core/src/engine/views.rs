@@ -238,7 +238,7 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
             .collect();
         let next = t.suggestion.as_ref().map(|s| json!({"routineId": s.routine_id, "routineName": s.routine_name}));
         let overload: Vec<Value> = t.coach_cards.iter().filter_map(|c| Some(json!({"exerciseId": c.exercise_id.clone()?, "exerciseName": v.src.exercise(c.exercise_id.as_deref()?).map(|e| e.name.clone()).unwrap_or_default(), "suggestion": c.title, "ruleId": c.rule_id}))).collect();
-        Ok(json!({"program": prog, "folder": folder, "schedule": schedule, "next": next, "overload": overload, "alternatives": []}))
+        Ok(json!({"program": prog, "folder": folder, "schedule": schedule, "next": next, "overload": overload, "alternatives": [], "routines": super::plan::trainer_routines(v)}))
     });
     reg!(st, hub, "share.card", |_s, a, v, env| {
         let kind = s(a, "kind")?;
@@ -359,5 +359,6 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
         let v = s_.with_reader(|c| crate::store::db::meta_get(c, "apiTokens"))?;
         Ok(v.and_then(|x| serde_json::from_str::<Value>(&x).ok()).unwrap_or_else(|| json!([])))
     });
+    super::plan::register(store, &hub);
     hub
 }

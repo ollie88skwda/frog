@@ -14,9 +14,9 @@ pub mod meta;
 pub mod seed;
 pub mod apply;
 pub mod view_source;
-mod ops_session;
+pub(crate) mod ops_session;
 mod ops_library;
-mod ops_routine;
+pub(crate) mod ops_routine;
 mod ops_misc;
 pub mod dispatch;
 

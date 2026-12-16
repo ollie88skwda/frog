@@ -13,7 +13,7 @@ fn pick(src: &Value, keys: &[&str]) -> Row {
     keys.iter().filter_map(|k| src.get(*k).map(|v| (k.to_string(), v.clone()))).collect()
 }
 
-fn insert_children(tx: &Tx, routine_id: &str, exercises: &Value) -> R<()> {
+pub(crate) fn insert_children(tx: &Tx, routine_id: &str, exercises: &Value) -> R<()> {
     for e in exercises.as_array().cloned().unwrap_or_default() {
         let mut r = pick(&e, &["exerciseId", "orderIndex", "supersetGroup", "restSec", "note", "repClass"]);
         r.insert("routineId".into(), json!(routine_id));
@@ -27,7 +27,7 @@ fn insert_children(tx: &Tx, routine_id: &str, exercises: &Value) -> R<()> {
     Ok(())
 }
 
-fn delete_children(tx: &Tx, routine_id: &str) -> R<()> {
+pub(crate) fn delete_children(tx: &Tx, routine_id: &str) -> R<()> {
     for re in tx.find(&RowQuery::table("routine_exercises").eq("routineId", routine_id))? {
         let rid = re["id"].as_str().unwrap_or_default();
         for s in tx.find(&RowQuery::table("routine_sets").eq("routineExerciseId", rid))? {
@@ -38,7 +38,7 @@ fn delete_children(tx: &Tx, routine_id: &str) -> R<()> {
     Ok(())
 }
 
-fn next_position(tx: &Tx, table: &str) -> R<usize> {
+pub(crate) fn next_position(tx: &Tx, table: &str) -> R<usize> {
     tx.count(&RowQuery::table(table).eq("ownerId", tx.user()?))
 }
 
