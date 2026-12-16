@@ -21,6 +21,8 @@ import type * as routines from "../routines.js";
 import type * as rows from "../rows.js";
 import type * as sessions from "../sessions.js";
 import type * as snapshot from "../snapshot.js";
+import type * as sync from "../sync.js";
+import type * as syncLog from "../syncLog.js";
 import type * as tables from "../tables.js";
 import type * as tokenApi from "../tokenApi.js";
 import type * as user from "../user.js";
@@ -45,6 +47,8 @@ declare const fullApi: ApiFromModules<{
   rows: typeof rows;
   sessions: typeof sessions;
   snapshot: typeof snapshot;
+  sync: typeof sync;
+  syncLog: typeof syncLog;
   tables: typeof tables;
   tokenApi: typeof tokenApi;
   user: typeof user;

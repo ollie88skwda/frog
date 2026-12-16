@@ -27,6 +27,7 @@ import {
   requireUser,
   type UidTable,
 } from "./lib";
+import { touch } from "./syncLog";
 import { FILE_FIELDS, FKS, IMMUTABLE, UNIQUES, withDefaults } from "./tables";
 
 type Row = Record<string, unknown>;
@@ -183,9 +184,11 @@ export async function insertRow(
       existing._id as never,
       { ...full, createdAt: existing.createdAt } as never,
     );
+    await touch(ctx, owner, table, rest.id);
     return { ...full, createdAt: existing.createdAt };
   }
   await ctx.db.insert(table, full as never);
+  await touch(ctx, owner, table, rest.id, true);
   return full;
 }
 
@@ -216,6 +219,7 @@ export async function updateRows(
     if (table === "exercises" && "name" in clean)
       delta.nameLower = next.nameLower;
     await ctx.db.patch(row._id as never, delta as never);
+    await touch(ctx, owner, table, row.id as string);
     result.push(next);
   }
   return result;

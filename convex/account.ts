@@ -52,6 +52,16 @@ export const eraseBatch = internalMutation({
       }
       if (n >= budget) return n;
     }
+    // Offline-sync change log: orphan entries must not outlive the account.
+    const logs = await ctx.db
+      .query("sync_log")
+      .withIndex("by_owner_ts", (q) => q.eq("ownerId", ownerId))
+      .take(budget - n);
+    for (const l of logs) {
+      await ctx.db.delete(l._id);
+      n++;
+    }
+    if (n >= budget) return n;
     const files = await ctx.db
       .query("files")
       .withIndex("by_owner", (q) => q.eq("ownerId", ownerId))

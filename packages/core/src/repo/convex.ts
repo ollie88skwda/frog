@@ -133,7 +133,9 @@ const MEASUREMENT_FIELDS = [
   "calfRCm",
 ];
 
-const IMPORT_BATCH = 20;
+// 10 not 20: each row write also stamps sync_log; 20 sessions measured 0.83 s
+// (>0.6 s budget) on a local backend, 10 measured 0.53 s.
+const IMPORT_BATCH = 10;
 const SLEEP_BATCH = 200;
 
 export class ConvexRepo implements Repo {
