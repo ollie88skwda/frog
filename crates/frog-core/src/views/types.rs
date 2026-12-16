@@ -99,6 +99,9 @@ pub struct Prefill {
     pub weight_kg: Option<f64>,
     pub reps: Option<f64>,
     pub rir: Option<f64>,
+    /// Where `rir` came from: "session" | "last" | "plan" | "history"; absent when rir is null.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rir_source: Option<String>,
     pub duration_sec: Option<f64>,
     pub distance_m: Option<f64>,
     pub source: String,

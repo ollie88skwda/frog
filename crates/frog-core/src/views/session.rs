@@ -173,6 +173,24 @@ fn latest_prior_block<'a>(src: &'a dyn ViewSource, exercise_id: &str, exclude: &
     })
 }
 
+/// Most recent RIR the user ever logged for this exercise (working sets, newest block first, last set first).
+fn history_rir(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str) -> Option<f64> {
+    let mut cands = src.blocks_of_exercise(exercise_id);
+    cands.sort_by(|a, b| b.created_at.cmp(&a.created_at).then(b.id.cmp(&a.id)));
+    cands.into_iter().filter(|b| b.id != exclude_block).find_map(|b| {
+        src.sets_of_block(&b.id).into_iter().rev().filter(|s| s.set_type != "warmup").find_map(|s| rir_of(s))
+    })
+}
+
+/// RIR is never blank when any history exists: session -> same set last time -> routine target -> exercise history.
+pub fn prefill_rir(session_prev: Option<f64>, ghost_rir: Option<f64>, plan_rir: Option<f64>, history: Option<f64>) -> (Option<f64>, Option<&'static str>) {
+    if let Some(r) = session_prev { return (Some(r), Some("session")); }
+    if let Some(r) = ghost_rir { return (Some(r), Some("last")); }
+    if let Some(r) = plan_rir { return (Some(r), Some("plan")); }
+    if let Some(r) = history { return (Some(r), Some("history")); }
+    (None, None)
+}
+
 pub fn ghost(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str, routine_id: Option<&str>) -> Vec<GhostSet> {
     let Some(b) = latest_prior_block(src, exercise_id, exclude_block, routine_id) else { return vec![] };
     let sets = src.sets_of_block(&b.id);
@@ -265,16 +283,23 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
     let nudge = drift_nudge(&working.iter().map(|s| (rir_of(s), s.planned_rir_min, s.planned_rir_max)).collect::<Vec<_>>());
     let prefill = {
         let next_no = sets_rows.iter().map(|s| s.set_no + 1).max().unwrap_or(0);
-        if let Some(l) = sets_rows.iter().rev().find(|s| s.set_type != "warmup").or(sets_rows.last()) {
-            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: l.weight_kg, reps: l.reps, rir: None, duration_sec: l.duration_sec, distance_m: l.distance_m, source: "last-set".into(), done, of: Some(of) }
+        let prev_working = sets_rows.iter().rev().find(|s| s.set_type != "warmup").or(sets_rows.last());
+        let g_rir = if ghost.is_empty() { None } else { ghost[(done as usize).min(ghost.len() - 1)].rir };
+        let plan_rir = planned.get(done as usize).and_then(|p| p.rir_min).or_else(|| plan.as_ref().and_then(|p| p.rir_min));
+        let hist = if prev_working.and_then(|l| rir_of(l)).or(g_rir).or(plan_rir).is_some() { None } else { history_rir(src, &b.exercise_id, &b.id) };
+        let (rir, rir_source) = prefill_rir(prev_working.and_then(|l| rir_of(l)), g_rir, plan_rir, hist);
+        let rir_source = rir_source.map(String::from);
+        let pf = if let Some(l) = prev_working {
+            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: l.weight_kg, reps: l.reps, rir, rir_source, duration_sec: l.duration_sec, distance_m: l.distance_m, source: "last-set".into(), done, of: Some(of) }
         } else if !ghost.is_empty() {
             let g = &ghost[(done as usize).min(ghost.len() - 1)];
-            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: g.weight_kg, reps: g.reps, rir: g.rir, duration_sec: g.duration_sec, distance_m: g.distance_m, source: "ghost".into(), done, of: Some(of) }
+            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: g.weight_kg, reps: g.reps, rir, rir_source, duration_sec: g.duration_sec, distance_m: g.distance_m, source: "ghost".into(), done, of: Some(of) }
         } else if let Some(p) = &plan {
-            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: p.load_kg, reps: p.reps_min, rir: None, duration_sec: None, distance_m: None, source: "plan".into(), done, of: Some(of) }
+            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: p.load_kg, reps: p.reps_min, rir, rir_source, duration_sec: None, distance_m: None, source: "plan".into(), done, of: Some(of) }
         } else {
-            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: None, reps: None, rir: None, duration_sec: None, distance_m: None, source: "none".into(), done, of: Some(of) }
-        }
+            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: None, reps: None, rir, rir_source, duration_sec: None, distance_m: None, source: "none".into(), done, of: Some(of) }
+        };
+        pf
     };
     let prescription = plan.as_ref().filter(|p| p.source == "snapshot").map(|p| {
         let n = frog_domain::jsmath::num_to_string;

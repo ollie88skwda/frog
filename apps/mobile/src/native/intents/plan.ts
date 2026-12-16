@@ -2,6 +2,10 @@
 // from the engine's SessionView. M7: the app writes it after each change; the extension only reads it.
 import type { SessionView, WeightUnit } from "../../engine/types";
 
+/** RIR range shared with the Swift AdjustSetIntent (clamp 0...5). */
+export const WIDGET_RIR_MAX = 5;
+const rirInt = (r: number | null | undefined): number | null => (r == null ? null : Math.min(WIDGET_RIR_MAX, Math.max(0, Math.round(r))));
+
 export type WidgetSlot = {
   seId: string; exercise: string; setNo: number; setIndex: number; setCount: number;
   weight: number | null; reps: number | null; rir: number | null;
@@ -46,7 +50,7 @@ export function buildWidgetPlan(view: SessionView, opts: { enabled: boolean; now
       const r = pre?.reps ?? planned?.repsMax ?? planned?.repsMin ?? g?.reps ?? null;
       slots.push({
         seId: b.id, exercise: b.exercise.name, setNo: i, setIndex: i + 1, setCount: total,
-        weight: w, reps: r, rir: pre?.rir ?? planned?.rirMin ?? null, hasWeight, hasReps, supported,
+        weight: w, reps: r, rir: rirInt(pre?.rir ?? planned?.rirMin ?? b.prefill.rir ?? g?.rir ?? null), hasWeight, hasReps, supported,
         setType: (pre?.setType ?? planned?.setType) === "warmup" ? "warmup" : "normal",
         last: g ? [lastW != null ? fmt(lastW) : null, g.reps != null ? String(g.reps) : null].filter(Boolean).join(" × ") || null : null,
       });

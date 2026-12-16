@@ -183,10 +183,13 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     const n = sets.length;
     const g0 = g[Math.min(n, g.length - 1)];
     const of = b.plannedSets;
+    const prevRir = last?.rir ?? last?.rirMin ?? null;
+    const rirSrc: [number | null | undefined, NonNullable<Prefill["rirSource"]>][] = [[prevRir, "session"], [g0?.rir, "last"], [b.plannedRirMin, "plan"]];
+    const hit = rirSrc.find(([r]) => r != null);
     return {
       setNo: n + 1, setType: "normal", side: null,
       weightKg: last?.weightKg ?? b.plannedLoadKg ?? g0?.weightKg ?? null, reps: last?.reps ?? b.plannedRepsMin ?? g0?.reps ?? null,
-      rir: null, durationSec: null, distanceM: null, source: last ? "last-set" : b.plannedLoadKg != null ? "plan" : g0 ? "ghost" : "none", done: n, of,
+      rir: hit ? (hit[0] as number) : null, rirSource: hit?.[1], durationSec: null, distanceM: null, source: last ? "last-set" : b.plannedLoadKg != null ? "plan" : g0 ? "ghost" : "none", done: n, of,
     };
   };
 

@@ -450,6 +450,8 @@ export type PlannedSet = {
 export type Prefill = {
   setNo: number; setType: SetType; side: SetSide | null;
   weightKg: number | null; reps: number | null; rir: number | null; durationSec: number | null; distanceM: number | null;
+  /** where `rir` came from (RIR is never blank when any history exists); absent when rir is null. */
+  rirSource?: "session" | "last" | "plan" | "history";
   /** where the numbers came from. */
   source: "last-set" | "plan" | "ghost" | "none";
   /** set-counter label parts, e.g. done=2 of=4. */

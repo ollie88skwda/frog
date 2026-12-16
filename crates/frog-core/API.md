@@ -180,7 +180,7 @@ W = write (one SQLite txn: row(s) + outbox op(s) + onChange); R = read; A = asyn
 ## 9. Open points for root review
 
 1. `session.finish` bundles end + title/notes + `routine.updateValues` + summary in one txn; web did these as separate calls. Say if screens need finer control (`session.end` + `routine.updateValues` remain available).
-2. View-model internals (`PrBaseline`, `Prefill`, nudge, `tier`, findings shapes) are the Rust-side contract; WP4 may widen optional fields but not rename. Parity target is the TS screen helper output on the same fixture.
+2. `Prefill.rir` is never blank when history exists; optional `Prefill.rirSource` = `session` (previous set this block) > `last` (same set no. last time) > `plan` (routine target, rirMin) > `history` (newest logged RIR for the exercise); omitted when `rir` is null. Widget `PendingLog` has an optional `rir` (single value, written as rir/rirMin/rirMax). View-model internals (`PrBaseline`, `Prefill`, nudge, `tier`, findings shapes) are the Rust-side contract; WP4 may widen optional fields but not rename. Parity target is the TS screen helper output on the same fixture.
 3. `import.sessions` is local in Rust (parse stays in TS/JS for now: JS parses file -> `ImportedSession[]`).
 4. `auth.signOut` unpushed-ops guard: see §3.
 5. No server-only calls (`findingsData`, `recordsData`, `exportAll` raw graphs) are exposed to JS; views replace them.
