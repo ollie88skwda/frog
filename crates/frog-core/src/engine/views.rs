@@ -352,7 +352,12 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
         if p.contains("..") || p.contains('/') {
             return Ok(Value::Null);
         }
-        let f = s_.dir.join("files").join(p);
+        // `local:<name>` = not uploaded yet; a storage id is served from the download/upload cache (`media.fetch` fills it).
+        let n = match p.strip_prefix("local:") {
+            Some(n) => n.to_string(),
+            None => format!("s_{}", p.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect::<String>()),
+        };
+        let f = s_.dir.join("files").join(n);
         Ok(if f.exists() { json!(format!("file://{}", f.display())) } else { Value::Null })
     });
     rows!(st, "token.list", |s_, _a| {

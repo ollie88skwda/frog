@@ -776,6 +776,8 @@ export interface EngineMethods {
   // online-only (callAsync)
   "media.put": M<{ target: "machine" | "machineSetting" | "exercise" | "progress"; id: Id; fileUri: string; kind?: "image" | "video" }, { path: string | null; queued: boolean }>;
   "media.putSessionPhoto": M<{ sessionId: Id; fileUri: string; position: number }, SessionMedia>;
+  /** Downloads a stored (server) photo into the local cache so `media.url` resolves it; no-op for local/cached paths. */
+  "media.fetch": M<{ path: string }, { cached: boolean }>;
   "token.create": M<{ name: string }, { token: string; row: ApiToken }>;
   "token.revoke": M<{ id: Id }, void>;
   "exercise.publish": M<{ id: Id }, Exercise>;
@@ -788,7 +790,7 @@ export type ResultOf<K extends MethodName> = EngineMethods[K]["result"];
 
 /** Methods that must use callAsync (network). All others are synchronous local calls. */
 export const ASYNC_METHODS = [
-  "media.put", "media.putSessionPhoto", "token.create", "token.revoke", "exercise.publish", "account.delete",
+  "media.put", "media.putSessionPhoto", "media.fetch", "token.create", "token.revoke", "exercise.publish", "account.delete",
 ] as const satisfies readonly MethodName[];
 
 /** Tables whose changes should refetch each view family (used by useEngine). */

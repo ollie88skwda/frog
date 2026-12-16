@@ -19,7 +19,7 @@ export function useEngineInstance(): Engine {
   return e;
 }
 
-type SyncMethod = Exclude<MethodName, "media.put" | "media.putSessionPhoto" | "token.create" | "token.revoke" | "exercise.publish" | "account.delete">;
+type SyncMethod = Exclude<MethodName, "media.put" | "media.putSessionPhoto" | "media.fetch" | "token.create" | "token.revoke" | "exercise.publish" | "account.delete">;
 
 /** Mutation helper: engine.call with the typed method map. Writes emit onChange; views refetch themselves. */
 export function useCall() {

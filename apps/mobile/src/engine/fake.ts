@@ -523,6 +523,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     "token.list": () => [],
 
     "media.put": () => ({ path: null, queued: false }),
+    "media.fetch": () => ({ cached: false }),
     "media.putSessionPhoto": ({ sessionId, position }) => ({ id: nid("md"), ...base(clock()), sessionId, path: "fake", position, mediaType: "photo" as const }),
     "token.create": ({ name }) => ({ token: "frog_fake_token", row: { id: nid("tk"), createdAt: clock(), lastUsedAt: null, revokedAt: null, name } }),
     "token.revoke": noop,
