@@ -436,9 +436,9 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     "session.getBlock": ({ sessionExerciseId }) => { const b = db.blocks.find((x) => x.id === sessionExerciseId && x.deletedAt == null); return b ? { exerciseId: b.exerciseId } : null; },
     "session.reorderBlocks": ({ sessionId, ids }) => {
       const mine = live(db.blocks).filter((b) => b.sessionId === sessionId).sort((a, b) => a.orderIndex - b.orderIndex);
-      const bad = ids.find((i) => !mine.some((b) => b.id === i));
+      const bad = ids.find((i: string) => !mine.some((b) => b.id === i));
       if (bad) fail("INVALID_ARGS", "session.reorderBlocks", `block ${bad} is not in session ${sessionId}`);
-      const order = [...new Set(ids), ...mine.map((b) => b.id).filter((i) => !ids.includes(i))];
+      const order = [...new Set(ids), ...mine.map((b) => b.id).filter((i: string) => !ids.includes(i))];
       order.forEach((id, n) => { const b = mine.find((x) => x.id === id)!; if (b.orderIndex !== n) { b.orderIndex = n; b.updatedAt = clock(); } });
       write(["session_exercises"]);
     },
@@ -446,7 +446,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
       if (!(workingWeightKg > 0) || role === "isolation") return [];
       const m = role === "later_main" ? [{ pct: 0.65, reps: 4 }] : method ?? [{ pct: 0.4, reps: 6 }, { pct: 0.8, reps: 3 }];
       const step = equipment === "dumbbell" ? 2 : 2.5;
-      return m.map((x) => ({ weightKg: Math.max(step, Math.round((workingWeightKg * x.pct) / step) * step), reps: x.reps }));
+      return m.map((x: { pct: number; reps: number }) => ({ weightKg: Math.max(step, Math.round((workingWeightKg * x.pct) / step) * step), reps: x.reps }));
     },
     "voice.parse": ({ text, defaultUnit }) => {
       const mt = /^(.*?)\s+(\d+(?:\.\d+)?)\s*(kg|kgs|kilos?|lbs?|pounds?)?\s*(?:for|x|times)?\s*(\d+)?\s*(?:reps?)?\s*$/i.exec(text.trim());
