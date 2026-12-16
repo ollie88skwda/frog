@@ -80,6 +80,9 @@ W = write (one SQLite txn: row(s) + outbox op(s) + onChange); R = read; A = asyn
 | `updateSet` | `set.update` | W | |
 | `deleteSet` | `set.delete` | W | |
 | `deleteSessionExercise` | `session.deleteBlock` | W | cascades sets locally |
+| (new) | `session.reorderBlocks` | W | `{sessionId, ids}`; writes orderIndex 0..n in one txn (unlisted live blocks follow, order kept); only changed rows patched; foreign id => INVALID_ARGS |
+| (new) | `warmup.plan` | R (pure) | `{workingWeightKg, role?, equipment?, method?}` -> `{weightKg,reps}[]`; wraps domain warmup_plan |
+| (new) | `voice.parse` | R (pure) | `{text, defaultUnit}` -> `{name, weightDisplay, unit, unitExplicit, reps}` or null; wraps parse_set_utterance |
 | `deleteExercise` | `exercise.delete` | W | |
 | `deleteMetric` | `metric.delete` | W | |
 | `deleteSession` | `session.delete` | W | cascades |
