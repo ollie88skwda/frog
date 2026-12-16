@@ -360,3 +360,36 @@ fn bench_log_set_21k() {
     assert!(cold.as_secs_f64() * 1000.0 < 16.0);
     assert!(v[475] < 4.0);
 }
+
+#[test]
+fn reorder_blocks_patches_only_changed_rows_and_rejects_foreign_ids() {
+    let s = signed("reorder", U);
+    let e = ex(&s);
+    let sid = s.call("session.start", &json!({})).unwrap()["id"].as_str().unwrap().to_string();
+    let other = s.call("session.start", &json!({})).unwrap()["id"].as_str().unwrap().to_string();
+    let b: Vec<String> = (0..3).map(|_| s.call("session.addExercise", &json!({"sessionId": sid, "exerciseId": e})).unwrap().as_str().unwrap().to_string()).collect();
+    let foreign = s.call("session.addExercise", &json!({"sessionId": other, "exerciseId": e})).unwrap();
+    let err = s.call("session.reorderBlocks", &json!({"sessionId": sid, "ids": [foreign]})).unwrap_err();
+    assert_eq!(err.code, "INVALID_ARGS");
+    // b2 first; b0,b1 unlisted keep relative order after it
+    s.call("session.reorderBlocks", &json!({"sessionId": sid, "ids": [b[2]]})).unwrap();
+    let order: Vec<String> = s.find(&RowQuery::table("session_exercises").eq("sessionId", sid.as_str()).asc("orderIndex")).unwrap().iter().map(|r| r["id"].as_str().unwrap().to_string()).collect();
+    assert_eq!(order, [b[2].clone(), b[0].clone(), b[1].clone()]);
+    // all three rows moved; replaying the same order is a no-op (no new outbox rows)
+    let n = outbox(&s).len();
+    s.call("session.reorderBlocks", &json!({"sessionId": sid, "ids": [b[2], b[0], b[1]]})).unwrap();
+    assert_eq!(outbox(&s).len(), n, "unchanged rows enqueue nothing");
+}
+
+#[test]
+fn set_log_fallback_prefill_mirrors_real_view_fields() {
+    let s = signed("pfsrc", U);
+    let e = ex(&s);
+    let sid = s.call("session.start", &json!({})).unwrap()["id"].as_str().unwrap().to_string();
+    let seid = s.call("session.addExercise", &json!({"sessionId": sid, "exerciseId": e})).unwrap();
+    let r = s.call("set.log", &json!({"id": "55555555-5555-4555-8555-555555555555", "sessionExerciseId": seid, "setNo": 0, "set": {"durationSec": 30, "rir": 2}})).unwrap();
+    let p = &r["block"]["prefill"];
+    assert_eq!(p["source"], "last-set", "a set was just logged, so it is the source");
+    assert_eq!(p["rirSource"], "session", "rir came from the set logged this session");
+    assert_eq!(p["durationSec"], 30.0);
+}

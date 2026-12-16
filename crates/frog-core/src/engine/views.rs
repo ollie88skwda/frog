@@ -279,6 +279,30 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
         Ok(json!({"block": j(&block)?, "pr": pr, "next": next}))
     });
 
+    // ── pure domain reads ──
+    rows!(st, "warmup.plan", |_s, a| {
+        use frog_domain::domain::warmup::{warmup_plan, WarmupRole, WarmupStep};
+        let w = a.get("workingWeightKg").and_then(Value::as_f64).ok_or_else(|| EngineError::invalid("workingWeightKg (number) is required").with_detail(json!({"arg": "workingWeightKg"})))?;
+        let role: WarmupRole = match a.get("role") {
+            None | Some(Value::Null) => WarmupRole::FirstHeavy,
+            Some(r) => serde_json::from_value(r.clone()).map_err(|_| EngineError::invalid("role must be first_heavy|later_main|isolation").with_detail(json!({"arg": "role"})))?,
+        };
+        let method: Option<Vec<WarmupStep>> = match a.get("method") {
+            None | Some(Value::Null) => None,
+            Some(m) => Some(serde_json::from_value(m.clone()).map_err(|_| EngineError::invalid("method must be [{pct,reps}]").with_detail(json!({"arg": "method"})))?),
+        };
+        j(warmup_plan(w, role, method.as_deref(), None, so(a, "equipment")))
+    });
+    rows!(st, "voice.parse", |_s, a| {
+        let text = a.get("text").and_then(Value::as_str).ok_or_else(|| EngineError::invalid("text (string) is required").with_detail(json!({"arg": "text"})))?;
+        let unit = match so(a, "defaultUnit") {
+            Some("kg") => frog_domain::domain::units::WeightUnit::Kg,
+            Some("lb") => frog_domain::domain::units::WeightUnit::Lb,
+            _ => return Err(EngineError::invalid("defaultUnit must be kg|lb").with_detail(json!({"arg": "defaultUnit"}))),
+        };
+        j(frog_domain::domain::voice_parse::parse_set_utterance(text, unit))
+    });
+
     // ── plain row reads ──
     rows!(st, "exercise.get", |s_, a| Ok(s_.get_live("exercises", s(a, "id")?)?.map_or(Value::Null, Value::Object)));
     rows!(st, "exercise.favorites", |s_, _a| Ok(Value::Array(s_.find(&RowQuery::table("exercise_favorites"))?.into_iter().map(Value::Object).collect())));
