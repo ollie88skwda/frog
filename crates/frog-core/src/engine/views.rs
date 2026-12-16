@@ -239,7 +239,7 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
             .collect();
         let next = t.suggestion.as_ref().map(|s| json!({"routineId": s.routine_id, "routineName": s.routine_name}));
         let overload: Vec<Value> = t.coach_cards.iter().filter_map(|c| Some(json!({"exerciseId": c.exercise_id.clone()?, "exerciseName": v.src.exercise(c.exercise_id.as_deref()?).map(|e| e.name.clone()).unwrap_or_default(), "suggestion": c.title, "ruleId": c.rule_id}))).collect();
-        Ok(json!({"program": prog, "folder": folder, "schedule": schedule, "next": next, "overload": overload, "alternatives": [], "routines": super::plan::trainer_routines(v)}))
+        Ok(json!({"program": prog, "folder": folder, "schedule": schedule, "next": next, "overload": overload, "alternatives": [], "routines": super::plan::trainer_routines(v), "report": prog.map(|p| progress_report(v, env, p.created_at))}))
     });
     reg!(st, hub, "share.card", |_s, a, v, env| {
         let kind = s(a, "kind")?;
@@ -391,4 +391,35 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
     });
     super::plan::register(store, &hub);
     hub
+}
+
+/// Web trainer "Progress report": totals since the program started, 8-week consistency, sets per region over the last 7 days,
+/// and per-exercise progressing/maintaining flags across the program's routines.
+fn progress_report(v: &ViewState, env: &ViewEnv, since: i64) -> Value {
+    use frog_domain::stats::aggregate::{distribution_between, weekly_consistency, StatsOptions, DAY};
+    let h = v.prog.hist(&v.src);
+    let o = StatsOptions { now: env.now, include_warmups: crate::views::common::include_warmups(&v.src), first_weekday: env.first_weekday };
+    let bw = crate::views::common::latest_bodyweight(&v.src);
+    let totals = distribution_between(&h.history, &h.muscles, since, env.now + 1, o, bw).totals;
+    let week = distribution_between(&h.history, &h.muscles, env.now - 7 * DAY, env.now + 1, o, bw);
+    let regions: Vec<Value> = week.region_sets.entries().iter().filter(|(_, n)| *n > 0.0)
+        .map(|(r, n)| json!({"region": serde_json::to_value(r).ok().and_then(|x| x.as_str().map(String::from)).unwrap_or_default(), "label": frog_domain::domain::anatomy::muscle_region_label(*r), "sets": n})).collect();
+    let consistency: Vec<Value> = weekly_consistency(&h.history, 8, o, &env.tz).into_iter().map(|w| json!({"weekStart": w.week_start, "sessions": w.sessions})).collect();
+    let rank = |s: &str| match s { "progressing" => 2, "maintaining" => 1, _ => 0 };
+    let mut flags: Vec<(String, String, String)> = vec![];
+    for r in super::plan::trainer_routines(v).as_array().into_iter().flatten() {
+        for e in r["exercises"].as_array().into_iter().flatten() {
+            let (id, st) = (e["exerciseId"].as_str().unwrap_or("").to_string(), e["status"].as_str().unwrap_or("no_data").to_string());
+            match flags.iter_mut().find(|f| f.0 == id) {
+                Some(f) => { if rank(&st) > rank(&f.2) { f.2 = st; } }
+                None => flags.push((id, e["name"].as_str().unwrap_or("").to_string(), st)),
+            }
+        }
+    }
+    flags.sort_by(|a, b| rank(&b.2).cmp(&rank(&a.2)));
+    json!({
+        "totals": {"workouts": totals.workouts, "durationMs": totals.duration_ms, "volumeKg": totals.volume_kg, "sets": totals.sets},
+        "consistency": consistency, "regionSets": regions,
+        "exerciseFlags": flags.into_iter().map(|(id, name, status)| json!({"exerciseId": id, "name": name, "status": status})).collect::<Vec<_>>(),
+    })
 }

@@ -113,7 +113,7 @@ export default function Measures() {
       </View>
       <Dialog visible={del != null} onClose={() => setDel(null)} title="Delete entry?" body={del ? `${formatDay(del.measuredOn)}${hasValues(del) ? "" : ""}` : ""} confirm="Delete" danger
         onConfirm={() => { if (del) { call("measure.delete", { id: del.id }); toast("Entry deleted"); } }} />
-      <Dialog visible={share} onClose={() => setShare(false)} title="Share this measurement?" body="Shares a text summary of your latest measurements." confirm="Share" onConfirm={doShare} />
+      <Dialog visible={share} onClose={() => setShare(false)} title="Share this measurement?" body="Your latest measurements turn into a shareable summary. Nothing is shared automatically, and this asks every time." confirm="Continue" onConfirm={doShare} />
       <Sheet visible={about} onClose={() => setAbout(false)} title="About measures">
         <Text tone="secondary">One entry per day. Progress photos stay private. Measure girths relaxed, at the same spot each time.</Text>
       </Sheet>

@@ -3,14 +3,17 @@ import { useRouter } from "expo-router";
 import { Plus, Trash, X } from "phosphor-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { useCall, useEngine, type MachineSetting } from "../../engine";
+import * as ImagePicker from "expo-image-picker";
+import { Image } from "expo-image";
+import { useCall, useEngine, useEngineInstance, type MachineSetting } from "../../engine";
 import { useTheme } from "../../theme";
 import { Button, Dialog, EmptyState, IconButton, Sheet, Text, TextField } from "../../ui";
 import { num } from "../plan/format";
 import { Page } from "../plan/Page";
 import { useAttempt } from "../plan/parts";
+import { useMediaUrl } from "../media/useMediaUrl";
 
-/** Machines list: tap to edit, plus button to add by name. Photos come later (needs byte upload). */
+/** Machines list: tap to edit, plus button to add by name. */
 export function MachinesScreen() {
   const { c } = useTheme();
   const router = useRouter();
@@ -54,6 +57,21 @@ export function MachineEditScreen({ id }: { id: string }) {
   const [settings, setSettings] = useState<{ label: string; value: string }[]>([]);
   const [seeded, setSeeded] = useState(false);
   const [del, setDel] = useState(false);
+  const eng = useEngineInstance();
+  const photo = useMediaUrl(m?.photoPath);
+  const [busy, setBusy] = useState(false);
+  const [photoErr, setPhotoErr] = useState<string | null>(null);
+  const [delPhoto, setDelPhoto] = useState(false);
+  const addPhoto = async () => {
+    setPhotoErr(null);
+    try {
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, allowsMultipleSelection: false });
+      if (r.canceled || !r.assets[0]) return;
+      setBusy(true);
+      await eng.callAsync("media.put", { target: "machine", id, fileUri: r.assets[0].uri, kind: "image" });
+    } catch (e) { setPhotoErr((e as { message?: string }).message ?? "Couldn't add the photo."); }
+    setBusy(false);
+  };
   useEffect(() => {
     if (!m || seeded) return;
     setSeeded(true); setName(m.name); setBrand(m.brand ?? ""); setNotes(m.notes ?? "");
@@ -67,6 +85,14 @@ export function MachineEditScreen({ id }: { id: string }) {
   return (
     <Page testID="machine-edit-screen" title={m.name} footer={<Button testID="machine-save" label="Save" kind="ink" full onPress={save} />}
       right={<IconButton testID="machine-delete" icon={Trash} label="Delete machine" onPress={() => setDel(true)} />}>
+      <View style={{ gap: 8 }}>
+        {m.photoPath && photo ? <Image testID="machine-photo" source={{ uri: photo }} accessibilityLabel={`${m.name} photo`} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 12 }} contentFit="cover" /> : m.photoPath ? <Text tone="secondary">Loading photo…</Text> : null}
+        {photoErr ? <Text testID="machine-photo-error" tone="danger">{photoErr}</Text> : null}
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Button testID="machine-photo-add" label={busy ? "Uploading…" : m.photoPath ? "Replace photo" : "Add photo"} kind="ghost" disabled={busy} onPress={addPhoto} />
+          {m.photoPath ? <Button testID="machine-photo-delete" label="Delete photo" kind="ghost" onPress={() => setDelPhoto(true)} /> : null}
+        </View>
+      </View>
       <TextField testID="machine-name" label="Name" value={name} onChangeText={setName} />
       <TextField testID="machine-brand" label="Brand" value={brand} onChangeText={setBrand} />
       <Text variant="label" tone="secondary" weight="semibold">Settings (seat, pad, pin...)</Text>
@@ -79,6 +105,8 @@ export function MachineEditScreen({ id }: { id: string }) {
       ))}
       <Button testID="machine-add-setting" label="Add setting" kind="ghost" onPress={() => setSettings((l) => [...l, { label: "", value: "" }])} />
       <TextField testID="machine-notes" label="Notes" value={notes} onChangeText={setNotes} multiline style={{ minHeight: 72, textAlignVertical: "top" }} />
+      <Dialog visible={delPhoto} onClose={() => setDelPhoto(false)} title="Delete this photo?" body="The machine stays." confirm="Delete" danger
+        onConfirm={() => { setDelPhoto(false); attempt(() => call("machine.update", { id, patch: { photoPath: null } }), "Couldn't delete the photo."); }} />
       <Dialog visible={del} onClose={() => setDel(false)} title="Delete this machine?" body="Exercises using it keep working without a machine." confirm="Delete" danger
         onConfirm={() => { if (attempt(() => (call("machine.delete", { id }), true))) router.back(); }} />
     </Page>

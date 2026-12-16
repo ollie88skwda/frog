@@ -126,7 +126,7 @@ export type SetSide = "left" | "right";
 export type SetType = "normal" | "warmup" | "failure" | "drop";
 export type WeightUnit = "kg" | "lb";
 
-export type MuscleTarget = { muscle: string; role: "primary" | "secondary"; weight?: number };
+export type MuscleTarget = { muscle: string; role: "primary" | "secondary"; weight?: number; tier?: "S" | "A" | "B" | "C" | null };
 
 export type Exercise = RowBase & {
   ownerId: string | null;
@@ -365,7 +365,7 @@ export type NewMachineInput = {
   settings?: MachineSetting[] | null;
   notes?: string | null;
 };
-export type MachinePatch = Partial<Omit<NewMachineInput, "id">>;
+export type MachinePatch = Partial<Omit<NewMachineInput, "id"> & { photoPath: string | null }>;
 export type NewMetricInput = { name: string; type: Metric["type"]; scope: Metric["scope"]; unit?: string | null };
 
 export type RoutineSetInput = {
@@ -660,6 +660,14 @@ export type TrainerView = {
   alternatives: ExerciseLite[];
   /** gap-plan optional: per-routine overload read model (program folder routines, program order). */
   routines?: TrainerRoutine[];
+  /** web "Progress report": totals since the program started, 8-week consistency, sets/region over 7 days, per-exercise flags. */
+  report?: TrainerReport | null;
+};
+export type TrainerReport = {
+  totals: { workouts: number; durationMs: number; volumeKg: number; sets: number };
+  consistency: { weekStart: Ms; sessions: number }[];
+  regionSets: { region: string; label: string; sets: number }[];
+  exerciseFlags: { exerciseId: Id; name: string; status: "progressing" | "maintaining" | "no_data" }[];
 };
 type Folder = RoutineFolder;
 
