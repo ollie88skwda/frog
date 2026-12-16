@@ -9,6 +9,7 @@ pub mod progress;
 pub mod reports;
 pub mod session;
 pub mod source;
+pub mod stats;
 pub mod today;
 pub mod types;
 

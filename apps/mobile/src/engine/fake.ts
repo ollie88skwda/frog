@@ -279,7 +279,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     };
   };
 
-  const progress = (segment: "overview" | "strength" | "lab", range: "4w" | "12w" | "6m" | "1y" | "all"): ProgressView => {
+  const progress = (segment: "overview" | "strength" | "lab", range: "4w" | "12w" | "6m" | "1y" | "all" | "block"): ProgressView => {
     if (segment === "overview") {
       const weekly: SeriesPoint[] = [];
       for (let w = 7; w >= 0; w--) {
@@ -294,7 +294,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
           { id: "volume", label: "Volume", value: `${Math.round(weekly[weekly.length - 1]!.v / 1000)} t`, delta: 5, deltaLabel: "vs last week", series: weekly },
         ],
         muscleSets: weekMuscles().map((m) => ({ ...m, target: [10, 20] as [number, number], band: (m.sets < 10 ? "low" : m.sets > 20 ? "high" : "ok") as "low" | "ok" | "high" })),
-        weeklyVolume: weekly, bodyweight: bwSeries(), rirCoverage: { coverage: 0.72, n: 130 },
+        weeklyVolume: weekly, bodyweight: bwSeries(), rirCoverage: { coverage: 0.72, n: 130 }, notCounted: { noRirSets: 6, unmapped: 2 },
       };
     }
     if (segment === "strength") {
@@ -363,11 +363,25 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
       const rows = db.exercises.slice(0, 4).map((e, i) => ({ exerciseId: e.id, exerciseName: e.name, kind: (["e1rm", "weight", "reps", "volume"] as const)[i % 4]!, valueKg: 80 + i * 10, reps: 5, at: clock() - (i + 2) * DAY, sessionId: finished()[i]?.id ?? "" }));
       return { records: rows, recent: rows.slice(0, 2), total: rows.length };
     },
+    "stats.get": ({ weekOffset = 0 }) => {
+      const ws = clock() - ((new Date(clock()).getDay() + 6) % 7) * DAY + weekOffset * 7 * DAY;
+      const m = (rows: [string, string, number][]) => rows.map(([muscle, label, sets]) => ({ muscle, label, sets }));
+      return {
+        consistency: Array.from({ length: 12 }, (_, i) => ({ weekStart: clock() - (11 - i) * 7 * DAY, sessions: [3, 4, 2, 3, 0, 4, 3, 3, 2, 4, 3, 1][i]! })),
+        weekOffset, weekStart: ws, weekEnd: ws + 7 * DAY,
+        weekMuscles: weekOffset < -3 ? [] : m([["pecs", "Pecs", 12 + weekOffset], ["lats", "Lats", 10], ["quads", "Quads", 9], ["biceps", "Biceps", 6]]),
+        last7: m([["pecs", "Pecs", 12], ["lats", "Lats", 10], ["quads", "Quads", 9], ["biceps", "Biceps", 6], ["side-delts", "Side delts", 5]]),
+        distribution: [["chest", "Chest", 40, 32], ["back", "Back", 44, 48], ["legs", "Legs", 30, 36], ["shoulders", "Shoulders", 18, 14], ["arms", "Arms", 20, 22]].map(([region, label, sets, prevSets]) => ({ region: region as string, label: label as string, sets: sets as number, prevSets: prevSets as number })),
+        favorites: db.exercises.slice(0, 5).map((e, i) => ({ exerciseId: e.id, name: e.name, sessions: 20 - i * 3 })),
+        sessionCount: finished().length,
+      };
+    },
     "report.monthly": ({ month }) => ({
       month, sessions: 12, sets: 140, volumeKg: 52000, prCount: 3,
       topExercises: db.exercises.slice(0, 4).map((e, i) => ({ exerciseId: e.id, name: e.name, sets: 24 - i * 4 })),
       muscleSets: [["chest", 28], ["lats", 24], ["quads", 22], ["front-delts", 14], ["biceps", 12], ["abs", 8]].map(([muscle, sets]) => ({ muscle: muscle as string, sets: sets as number })),
       narrative: ["12 sessions, 3 PRs.", "Chest volume is up 18% on last month."],
+      trend: Array.from({ length: 6 }, (_, i) => { const d = new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 - (5 - i), 1); return { month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, sessions: 8 + i, sets: 100 + i * 8, volumeKg: 40000 + i * 3000, durationMs: (9 + i) * 3_600_000 }; }),
       trainingDays: ["02", "04", "06", "09", "11", "13", "16", "18", "20", "23", "25", "27"].map((d) => `${month}-${d}`),
       prevMuscleSets: [["chest", 22], ["lats", 26], ["quads", 18], ["front-delts", 12], ["biceps", 10], ["abs", 9]].map(([muscle, sets]) => ({ muscle: muscle as string, sets: sets as number })),
     }),
@@ -518,7 +532,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     "measure.delete": ({ id }) => { const m = db.measurements.find((x) => x.id === id); if (m) { m.deletedAt = clock(); write(["measurements"]); } },
     "measure.latestBodyweight": () => bwSeries().slice(-1)[0]?.v ?? null,
 
-    "media.url": () => null, "media.sessionList": () => [], "media.recent": () => [], "media.deleteSession": noop, "media.clear": noop,
+    "media.url": () => null, "media.sessionList": () => [], "media.recent": () => [], "media.deleteSession": noop, "media.reorderSession": noop, "media.clear": noop,
     "export.all": () => ({ schemaVersion: 1, exportedAt: clock(), exercises: db.exercises, machines: db.machines, metrics: db.metrics, sessions: db.sessions, sessionExercises: db.blocks, setLogs: db.sets }),
     "token.list": () => [],
 

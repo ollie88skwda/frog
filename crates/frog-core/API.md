@@ -112,6 +112,8 @@ W = write (one SQLite txn: row(s) + outbox op(s) + onChange); R = read; A = asyn
 | `listSessionMedia` | `media.sessionList` (and `SessionView.media`) | R | |
 | `uploadSessionPhoto` | `media.putSessionPhoto` | A | |
 | `deleteSessionMedia` | `media.deleteSession` | W | |
+| (new) reorder photos | `media.reorderSession{sessionId,ids}` | W | positions rewritten 0..n; `history.detail.media` sorted by position |
+| (new) Statistics screen | `stats.get{weekOffset?}` | R | consistency, distribution vs prior 30 d, week-by-week muscles, favorites |
 | `sessionMediaUrl` | `media.url` | R | |
 | `listAllSessionMedia` | `media.recent` | R | |
 | `listExerciseFavorites` | `exercise.favorites` (and `ExerciseLite.favorite`) | R | |

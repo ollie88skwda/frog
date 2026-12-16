@@ -1,4 +1,4 @@
-import { Camera, CaretLeft, CaretLeft as Back, CaretRight, ShareNetwork, Trash } from "phosphor-react-native";
+import { Camera, CaretLeft, CaretLeft as Back, CaretRight, Info, ShareNetwork, Trash } from "phosphor-react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useEffect, useMemo, useState } from "react";
@@ -6,6 +6,7 @@ import { Pressable, ScrollView, Share, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useEngine, useEngineInstance, useCall, type Measurement } from "../../engine";
+import { DayPicker } from "../../features/measures/DayPicker";
 import { LineChart } from "../../features/charts/LineChart";
 import { addDays, formatDay, hasValues, localDate, METRICS, suffix, toDisp, toStore, type MetricDef } from "../../features/measures/defs";
 import { fontFamily, radius, useTheme } from "../../theme";
@@ -40,6 +41,12 @@ export default function Measures() {
   const [del, setDel] = useState<Measurement | null>(null);
   const [photo, setPhoto] = useState<Measurement | null>(null);
   const [share, setShare] = useState(false);
+  const [about, setAbout] = useState(false);
+  const [pickDate, setPickDate] = useState(false);
+  const [rmPhoto, setRmPhoto] = useState<Measurement | null>(null);
+  const [cmp, setCmp] = useState<"off" | "pick" | "show">("off");
+  const [other, setOther] = useState<Measurement | null>(null);
+  const closePhoto = () => { setPhoto(null); setCmp("off"); setOther(null); };
   const rows = useMemo(() => (list.data ?? []).filter((m) => m.deletedAt == null).sort((a, b) => b.measuredOn.localeCompare(a.measuredOn)), [list.data]);
   if (list.error) return <EmptyState title="Couldn't load measures" body={list.error.message} action="Retry" onAction={list.refetch} />;
   if (!units || !list.data) return null;
@@ -65,9 +72,9 @@ export default function Measures() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginLeft: -8 }}>
           <IconButton testID="measures-back" icon={Back} label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/progress"))} />
           <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>Measures</Text>
+          <IconButton testID="measures-about" icon={Info} label="About measures" onPress={() => setAbout(true)} />
           <IconButton testID="measures-share-btn" icon={ShareNetwork} label="Share measurements" onPress={() => setShare(true)} />
         </View>
-        <Text tone="secondary">Body weight, body fat, and girths, one entry per day. Progress photos stay private.</Text>
         {photos.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
             {photos.map((m) => <PhotoThumb key={m.id} m={m} onPress={() => setPhoto(m)} />)}
@@ -76,7 +83,7 @@ export default function Measures() {
         <Card style={{ gap: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <IconButton testID="measure-date-prev" icon={CaretLeft} label="Previous day" onPress={() => setDate(addDays(date, -1))} />
-            <Pressable testID="measure-date" accessibilityRole="button" accessibilityLabel={`Date ${formatDay(date)}, tap for today`} onPress={() => setDate(localDate())} style={{ minHeight: 44, justifyContent: "center" }}>
+            <Pressable testID="measure-date" accessibilityRole="button" accessibilityLabel={`Date ${formatDay(date)}, tap to pick a date`} onPress={() => setPickDate(true)} style={{ minHeight: 44, justifyContent: "center" }}>
               <Text variant="bodyStrong">{date === localDate() ? "Today" : formatDay(date)}</Text>
             </Pressable>
             <IconButton testID="measure-date-next" icon={CaretRight} label="Next day" onPress={() => date < localDate() && setDate(addDays(date, 1))} />
@@ -106,19 +113,46 @@ export default function Measures() {
       <Dialog visible={del != null} onClose={() => setDel(null)} title="Delete entry?" body={del ? `${formatDay(del.measuredOn)}${hasValues(del) ? "" : ""}` : ""} confirm="Delete" danger
         onConfirm={() => { if (del) { call("measure.delete", { id: del.id }); toast("Entry deleted"); } }} />
       <Dialog visible={share} onClose={() => setShare(false)} title="Share this measurement?" body="Shares a text summary of your latest measurements." confirm="Share" onConfirm={doShare} />
-      <Sheet visible={photo != null} onClose={() => setPhoto(null)} title={photo ? `Photo, ${formatDay(photo.measuredOn)}` : ""}>
-        {photo ? <PhotoThumb m={photo} big /> : null}
-        {photo ? <Button label="Remove photo" kind="danger" onPress={() => { call("media.clear", { target: "progress", id: photo.id }); setPhoto(null); }} /> : null}
-        <Button label="Close" kind="ghost" onPress={() => setPhoto(null)} />
+      <Sheet visible={about} onClose={() => setAbout(false)} title="About measures">
+        <Text tone="secondary">One entry per day. Progress photos stay private. Measure girths relaxed, at the same spot each time.</Text>
+      </Sheet>
+      <Sheet visible={pickDate} onClose={() => setPickDate(false)} title="Pick a date">
+        <View testID="measure-date-sheet"><DayPicker value={date} marked={new Set(rows.map((m) => m.measuredOn))} onPick={(d) => { setDate(d); setPickDate(false); }} /></View>
+      </Sheet>
+      <Dialog visible={rmPhoto != null} onClose={() => setRmPhoto(null)} title="Remove photo?" body={rmPhoto ? `${formatDay(rmPhoto.measuredOn)}. This can't be undone.` : ""} confirm="Remove" danger
+        onConfirm={() => { if (rmPhoto) { call("media.clear", { target: "progress", id: rmPhoto.id }); toast("Photo removed"); } setRmPhoto(null); closePhoto(); }} />
+      <Sheet visible={photo != null} onClose={closePhoto} title={!photo ? "" : cmp === "pick" ? "Compare with…" : cmp === "show" ? "Compare" : `Photo, ${formatDay(photo.measuredOn)}`}>
+        {photo && cmp === "off" ? <>
+          <PhotoThumb m={photo} big />
+          <Button label="Compare" kind="ghost" onPress={() => setCmp(photos.length > 1 ? "pick" : "off")} disabled={photos.length < 2} />
+          <Button label="Remove photo" kind="danger" onPress={() => setRmPhoto(photo)} />
+        </> : null}
+        {photo && cmp === "pick" ? <>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
+            {photos.filter((m) => m.id !== photo.id).map((m) => <PhotoThumb key={m.id} m={m} onPress={() => { setOther(m); setCmp("show"); }} />)}
+          </ScrollView>
+          <Button label="Back" kind="ghost" onPress={() => setCmp("off")} />
+        </> : null}
+        {photo && other && cmp === "show" ? <>
+          <View testID="photo-compare" style={{ flexDirection: "row", gap: 8, justifyContent: "center" }}>
+            {[photo, other].sort((a, b) => a.measuredOn.localeCompare(b.measuredOn)).map((m) => (
+              <View key={m.id} style={{ gap: 4, alignItems: "center" }}>
+                <PhotoThumb m={m} size={150} />
+                <Text variant="caption" tone="secondary">{formatDay(m.measuredOn)}</Text>
+              </View>
+            ))}
+          </View>
+          <Button label="Back" kind="ghost" onPress={() => { setCmp("off"); setOther(null); }} />
+        </> : null}
       </Sheet>
     </ScrollView>
   );
 }
 
-function PhotoThumb({ m, onPress, big }: { m: Measurement; onPress?: () => void; big?: boolean }) {
+function PhotoThumb({ m, onPress, big, size: sz }: { m: Measurement; onPress?: () => void; big?: boolean; size?: number }) {
   const { c } = useTheme();
   const url = useEngine("media.url", { path: m.photoPath ?? "" }).data;
-  const size = big ? 280 : 72;
+  const size = sz ?? (big ? 280 : 72);
   return (
     <Pressable testID={`photo-thumb-${m.measuredOn}`} accessibilityRole="button" accessibilityLabel={`Photo ${m.measuredOn}`} onPress={onPress} disabled={!onPress}
       style={{ width: size, height: size, minWidth: 44, minHeight: 44, borderRadius: radius.md, overflow: "hidden", backgroundColor: c.hover, alignSelf: big ? "center" : undefined }}>

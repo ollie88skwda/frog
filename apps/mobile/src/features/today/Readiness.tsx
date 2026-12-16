@@ -7,9 +7,10 @@ import { Button, Card, IconButton, Text, TextField } from "../../ui";
 export type ReadinessValues = Record<string, Json>;
 
 /** Step and bounds per condition: hours by 0.5, mg by 50, scales 1-10 by 1, others by 1. */
+const isSleep = (d: ConditionDef) => d.unit === "h" || /sleep/i.test(d.name);
 function stepOf(d: ConditionDef) {
   if (d.type === "scale") return { step: 1, min: 1, max: 10, start: 5 };
-  if (d.unit === "h") return { step: 0.5, min: 0, max: 14, start: 7.5 };
+  if (isSleep(d)) return { step: 0.5, min: 0, max: 14, start: 7.5 };
   if (d.unit === "mg") return { step: 50, min: 0, max: 1000, start: 0 };
   return { step: 1, min: 0, max: 9999, start: 0 };
 }
@@ -17,7 +18,7 @@ function stepOf(d: ConditionDef) {
 function Stepper({ def, value, onChange }: { def: ConditionDef; value: number | undefined; onChange: (v: number | undefined) => void }) {
   const s = stepOf(def);
   const nudge = (d: number) => onChange(Math.min(s.max, Math.max(s.min, (value ?? s.start) + d * s.step)));
-  const text = value == null ? "–" : def.type === "scale" ? `${value} / 10` : `${value}${def.unit ? ` ${def.unit}` : ""}`;
+  const text = value == null ? "–" : def.type === "scale" ? `${value} / 10` : `${value}${isSleep(def) ? " h" : def.unit ? ` ${def.unit}` : ""}`;
   const key = def.name.toLowerCase().replace(/\W+/g, "-");
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52 }}>
