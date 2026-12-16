@@ -163,6 +163,36 @@ pub fn register(st: &Store) {
             Ok(Value::Null)
         })
     });
+    w!("session.reorderBlocks", |st, a| {
+        st.write("local", |tx| {
+            let sid = s(a, "sessionId")?;
+            let want = ids(a, "ids")?;
+            let mut live = tx.find(&RowQuery::table("session_exercises").eq("sessionId", sid))?;
+            live.sort_by(|x, y| x["orderIndex"].as_f64().partial_cmp(&y["orderIndex"].as_f64()).unwrap_or(std::cmp::Ordering::Equal));
+            if let Some(bad) = want.iter().find(|i| !live.iter().any(|b| b["id"].as_str() == Some(i.as_str()))) {
+                return Err(EngineError::invalid(format!("block {bad} is not in session {sid}")).with_detail(json!({"arg": "ids", "id": bad})));
+            }
+            let mut order: Vec<String> = Vec::new();
+            for i in &want {
+                if !order.contains(i) {
+                    order.push(i.clone());
+                }
+            }
+            for b in &live {
+                let i = b["id"].as_str().unwrap_or_default().to_string();
+                if !order.contains(&i) {
+                    order.push(i);
+                }
+            }
+            for (n, id) in order.iter().enumerate() {
+                let cur = live.iter().find(|b| b["id"].as_str() == Some(id.as_str())).and_then(|b| b["orderIndex"].as_f64());
+                if cur != Some(n as f64) {
+                    tx.patch("session_exercises", id, row(&[("orderIndex", json!(n))]))?;
+                }
+            }
+            Ok(Value::Null)
+        })
+    });
     w!("session.getBlock", |st, a| {
         let r = st.get_live("session_exercises", s(a, "sessionExerciseId")?)?;
         Ok(r.map_or(Value::Null, |r| json!({"exerciseId": r["exerciseId"]})))
@@ -213,13 +243,15 @@ impl Store {
         let blk = self.get("session_exercises", seid)?.ok_or_else(|| EngineError::not_found("session_exercises", seid))?;
         let sets: Vec<Value> = self.find(&RowQuery::table("set_logs").eq("sessionExerciseId", seid).asc("setNo"))?.iter().map(logged).collect();
         let n = sets.len();
+        // same rule as views::session prefill: the set just logged is the "last-set" source; rir from it is "session"
+        let (source, rir_source) = if n > 0 { ("last-set", set["rir"].as_f64().map(|_| "session")) } else { ("none", None) };
         let ex = self.get("exercises", blk["exerciseId"].as_str().unwrap_or_default())?.unwrap_or_default();
         v["block"] = json!({
             "id": blk["id"], "orderIndex": blk["orderIndex"], "supersetGroup": blk["supersetGroup"], "restSec": blk["restSec"], "note": blk["note"],
             "routineExerciseId": blk["routineExerciseId"],
             "exercise": {"id": ex.get("id"), "name": ex.get("name"), "exerciseType": ex.get("exerciseType"), "laterality": ex.get("laterality").cloned().unwrap_or(json!("bilateral")), "muscleTargets": ex.get("muscleTargets").cloned().unwrap_or(json!([])), "machineId": ex.get("machineId"), "isCustom": ex.get("isCustom"), "favorite": false, "weightUnit": null, "mediaPath": ex.get("mediaPath")},
             "machine": null, "snapshot": {}, "planned": [], "sets": sets, "ghost": [], "lastNote": null,
-            "prefill": {"setNo": n + 1, "setType": "normal", "side": null, "weightKg": set["weightKg"], "reps": set["reps"], "rir": set["rir"], "durationSec": null, "distanceM": null, "source": "last-set", "done": n, "of": null},
+            "prefill": {"setNo": n + 1, "setType": "normal", "side": null, "weightKg": set["weightKg"], "reps": set["reps"], "rir": set["rir"], "rirSource": rir_source, "durationSec": set["durationSec"], "distanceM": set["distanceM"], "source": source, "done": n, "of": null},
             "pr": {"bestE1rmKg": null, "bestWeightKg": null, "bestRepsAtWeight": []}, "prescription": null, "nudge": null,
         });
         v["pr"] = json!([]);

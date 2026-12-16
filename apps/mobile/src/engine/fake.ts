@@ -434,6 +434,26 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     },
     "session.updateBlock": ({ sessionExerciseId, patch }) => { const b = db.blocks.find((x) => x.id === sessionExerciseId); if (!b) fail("NOT_FOUND", "session.updateBlock", sessionExerciseId); Object.assign(b, patch); touchRow(b); write(["session_exercises"]); },
     "session.getBlock": ({ sessionExerciseId }) => { const b = db.blocks.find((x) => x.id === sessionExerciseId && x.deletedAt == null); return b ? { exerciseId: b.exerciseId } : null; },
+    "session.reorderBlocks": ({ sessionId, ids }) => {
+      const mine = live(db.blocks).filter((b) => b.sessionId === sessionId).sort((a, b) => a.orderIndex - b.orderIndex);
+      const bad = ids.find((i) => !mine.some((b) => b.id === i));
+      if (bad) fail("INVALID_ARGS", "session.reorderBlocks", `block ${bad} is not in session ${sessionId}`);
+      const order = [...new Set(ids), ...mine.map((b) => b.id).filter((i) => !ids.includes(i))];
+      order.forEach((id, n) => { const b = mine.find((x) => x.id === id)!; if (b.orderIndex !== n) { b.orderIndex = n; b.updatedAt = clock(); } });
+      write(["session_exercises"]);
+    },
+    "warmup.plan": ({ workingWeightKg, role = "first_heavy", equipment, method }) => {
+      if (!(workingWeightKg > 0) || role === "isolation") return [];
+      const m = role === "later_main" ? [{ pct: 0.65, reps: 4 }] : method ?? [{ pct: 0.4, reps: 6 }, { pct: 0.8, reps: 3 }];
+      const step = equipment === "dumbbell" ? 2 : 2.5;
+      return m.map((x) => ({ weightKg: Math.max(step, Math.round((workingWeightKg * x.pct) / step) * step), reps: x.reps }));
+    },
+    "voice.parse": ({ text, defaultUnit }) => {
+      const mt = /^(.*?)\s+(\d+(?:\.\d+)?)\s*(kg|kgs|kilos?|lbs?|pounds?)?\s*(?:for|x|times)?\s*(\d+)?\s*(?:reps?)?\s*$/i.exec(text.trim());
+      if (!mt || !mt[1].trim()) return null;
+      const u = mt[3]?.toLowerCase();
+      return { name: mt[1].trim(), weightDisplay: Number(mt[2]), unit: u ? (u.startsWith("k") ? "kg" : "lb") : defaultUnit, unitExplicit: !!u, reps: mt[4] ? Number(mt[4]) : null };
+    },
     "session.deleteBlock": ({ sessionExerciseId }) => { const b = db.blocks.find((x) => x.id === sessionExerciseId); if (b) { b.deletedAt = clock(); db.sets.filter((s) => s.sessionExerciseId === b.id).forEach((s) => (s.deletedAt = clock())); write(["session_exercises", "set_logs"]); } },
     "set.log": ({ sessionExerciseId, set, id, setNo }) => {
       const b = db.blocks.find((x) => x.id === sessionExerciseId && x.deletedAt == null);
