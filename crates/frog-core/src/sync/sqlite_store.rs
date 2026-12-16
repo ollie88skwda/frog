@@ -146,7 +146,7 @@ impl SyncStore for SqliteSyncStore {
     fn next_ops(&self, after_seq: i64, limit: usize) -> StoreResult<Vec<OutboxOp>> {
         self.store
             .with_reader(|c| {
-                let mut st = c.prepare_cached("SELECT seq,opId,userId,kind,tbl,rowId,body,ts,attempts,status FROM outbox WHERE status!='dead' AND seq>?1 ORDER BY seq LIMIT ?2")?;
+                let mut st = c.prepare_cached("SELECT seq,opId,userId,kind,tbl,rowId,body,ts,attempts,status FROM outbox WHERE status!='dead' AND seq>?1 AND COALESCE(body,'') NOT LIKE '%ath\":\"local:%' ORDER BY seq LIMIT ?2")?;
                 let ops = st
                     .query_map(rusqlite::params![after_seq, limit as i64], |r| {
                         Ok(outbox::Op {

@@ -11,6 +11,8 @@ import { openSession } from "../history/nav";
 import { MuscleMeter } from "./MuscleMeter";
 import { Readiness, type ReadinessValues } from "./Readiness";
 import { SyncStatusCard } from "./SyncStatusCard";
+import { CoachNote, FindingsTeaser, ReportPromo } from "./Extras";
+import { ImportLink } from "../history/ImportLink";
 
 const errText = (e: unknown) => (e as EngineError | undefined)?.message ?? "Something went wrong. Try again.";
 
@@ -111,13 +113,8 @@ export function TodayScreen() {
       )}
       {t.activeSession && error ? <Text variant="label" tone="danger">{error}</Text> : null}
 
-      {t.coachCards.map((cc) => (
-        <Card key={cc.id} style={{ gap: 4 }} >
-          <Text variant="bodyStrong">{cc.title}</Text>
-          <Text tone="secondary">{cc.body}</Text>
-          {cc.evidence ? <DeltaChipLike text={cc.evidence} /> : null}
-        </Card>
-      ))}
+      <ReportPromo now={t.now} />
+      {t.coachCards.map((cc) => <CoachNote key={cc.id} card={cc} />)}
 
       <Card style={{ gap: 0 }}>
         <SectionHeader title="This week" action={<Pressable testID="today-all-muscles" accessibilityRole="button" accessibilityLabel="All muscles" onPress={() => router.push("/progress")} style={{ minHeight: 44, justifyContent: "center" }}><Text variant="label" tone="accent">All muscles</Text></Pressable>} />
@@ -138,7 +135,9 @@ export function TodayScreen() {
       ) : null}
       <NavRow testID="today-history" title="History" icon={<ClockCounterClockwise size={24} color={c.text2} />} right={`${t.sessionCount}`} onPress={() => router.push("/history")} />
       <NavRow testID="today-calendar" title="Calendar" icon={<CalendarBlank size={24} color={c.text2} />} onPress={() => router.push("/calendar")} />
+      <FindingsTeaser />
       {t.sessionCount === 0 && !snapshotting ? <EmptyState title="No sessions yet." body="Start one above and it will show up here." /> : null}
+      {t.sessionCount === 0 ? <ImportLink /> : null}
     </>
   );
 
@@ -154,11 +153,6 @@ export function TodayScreen() {
       </ScrollView>
     </View>
   );
-}
-
-function DeltaChipLike({ text }: { text: string }) {
-  const { c } = useTheme();
-  return <View style={{ alignSelf: "flex-start", paddingHorizontal: 8, minHeight: 24, justifyContent: "center", borderRadius: radius.xs, backgroundColor: c.accentSoft }}><Text variant="caption" tone="accent">{text}</Text></View>;
 }
 
 function NavRow({ title, right, icon, onPress, testID }: { title: string; right?: string; icon?: React.ReactNode; onPress: () => void; testID: string }) {

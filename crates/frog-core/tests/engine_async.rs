@@ -75,15 +75,6 @@ fn async_methods_over_transport() {
     let p = call("exercise.publish", json!({"id": ex["value"]["id"]}));
     assert_eq!(p["value"]["id"], "pub-1", "{p}");
 
-    // media.put keeps the file locally and reports queued
-    let f = dir.join("pic.jpg");
-    std::fs::write(&f, b"x").unwrap();
-    let m = call("media.put", json!({"target": "progress", "id": "m1", "fileUri": format!("file://{}", f.display())}));
-    assert_eq!(m["value"]["queued"], true, "{m}");
-    assert!(dir.join("files").read_dir().unwrap().count() == 1);
-    // session photo upload is not wired (binary transport): clear, actionable error
-    assert_eq!(call("media.putSessionPhoto", json!({"sessionId": "s", "fileUri": "file:///x", "position": 0}))["error"]["kind"], "invalid");
-
     // offline -> OFFLINE_ONLY (retry safe)
     *mock.offline.lock().unwrap() = true;
     let o = call("token.revoke", json!({"id": id}));

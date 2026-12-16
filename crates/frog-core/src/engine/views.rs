@@ -5,7 +5,7 @@ use crate::store::view_source::{ViewHub, ViewState};
 use crate::store::{EngineError, Store};
 use crate::views::source::{ViewEnv, ViewSource};
 use crate::views::types::{PrHit, ViewError};
-use crate::views::{exercise, history, progress, reports, session, today};
+use crate::views::{exercise, history, progress, reports, session, stats, today};
 use frog_domain::records::records::{compute_records, RecordsOptions};
 use frog_domain::records::types::{PrType, RecordsBlockInput, RecordsSessionInput};
 use serde::Serialize;
@@ -159,6 +159,7 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
     reg!(st, hub, "progress.get", |_s, a, v, env| j(progress::get_with(&v.prog, &v.src, env, s(a, "segment")?, so(a, "range").unwrap_or("12w")).map_err(ve)?));
     reg!(st, hub, "findings.get", |_s, _a, v, env| j(progress::findings_with(&v.prog, &v.src, env).map_err(ve)?));
     reg!(st, hub, "records.get", |_s, a, v, env| j(progress::records_with(&v.prog, &v.src, env, a.get("limit").and_then(Value::as_u64).map(|n| n as usize)).map_err(ve)?));
+    reg!(st, hub, "stats.get", |_s, a, v, env| j(stats::get(&v.prog, &v.src, env, a.get("weekOffset").and_then(Value::as_i64).unwrap_or(0)).map_err(ve)?));
     reg!(st, hub, "report.monthly", |_s, a, v, env| j(reports::monthly_with(&v.prog, &v.src, env, s(a, "month")?).map_err(ve)?));
     reg!(st, hub, "report.year", |_s, a, v, env| {
         let y = a.get("year").and_then(Value::as_i64).ok_or_else(|| EngineError::invalid("year (number) is required"))?;
@@ -352,7 +353,12 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
         if p.contains("..") || p.contains('/') {
             return Ok(Value::Null);
         }
-        let f = s_.dir.join("files").join(p);
+        // `local:<name>` = not uploaded yet; a storage id is served from the download/upload cache (`media.fetch` fills it).
+        let n = match p.strip_prefix("local:") {
+            Some(n) => n.to_string(),
+            None => format!("s_{}", p.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect::<String>()),
+        };
+        let f = s_.dir.join("files").join(n);
         Ok(if f.exists() { json!(format!("file://{}", f.display())) } else { Value::Null })
     });
     rows!(st, "token.list", |s_, _a| {

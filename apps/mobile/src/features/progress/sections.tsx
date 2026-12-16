@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
+import { Info } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { useEngine, type FindingsView, type Finding, type ProgressRange, type ProgressView, type Units } from "../../engine";
+import { useEngine, type FindingsView, type Finding, type LiftVerdict, type ProgressRange, type ProgressView, type Units } from "../../engine";
 import { radius, useTheme } from "../../theme";
 import { Button, Card, Chip, DeltaChip, EmptyState, Row, Sheet, SparkRow, StatTile, Text } from "../../ui";
 import { BarChart } from "../charts/BarChart";
@@ -12,7 +13,7 @@ import { fmtSets, fmtWeight, shortDate, values } from "./format";
 type Over = Extract<ProgressView, { segment: "overview" }>;
 type Str = Extract<ProgressView, { segment: "strength" }>;
 export const RANGES: { value: ProgressRange; label: string }[] = [
-  { value: "4w", label: "4 weeks" }, { value: "12w", label: "12 weeks" }, { value: "6m", label: "6 months" }, { value: "1y", label: "1 year" }, { value: "all", label: "All" },
+  { value: "4w", label: "4 weeks" }, { value: "12w", label: "12 weeks" }, { value: "6m", label: "6 months" }, { value: "1y", label: "1 year" }, { value: "all", label: "All" }, { value: "block", label: "This block" },
 ];
 const REGION: Record<string, Region> = {
   quads: "legs", hamstrings: "legs", glutes: "legs", adductors: "legs", "glute-med": "legs", calves: "legs", "hip-flexors": "legs", pecs: "chest", "upper-pecs": "chest", chest: "chest",
@@ -24,6 +25,14 @@ export const regionSetsOf = (rows: { muscle: string; sets: number }[]): Record<R
   for (const r of rows) { const g = REGION[r.muscle]; if (g) out[g] += r.sets; }
   return out;
 };
+export function Section({ title, testID, children }: { title: string; testID?: string; children: React.ReactNode }) {
+  return (
+    <View testID={testID}><Card style={{ gap: 12 }}>
+      <Text variant="label" tone="secondary" weight="semibold" style={{ textTransform: "uppercase", letterSpacing: 0.6 }}>{title}</Text>
+      {children}
+    </Card></View>
+  );
+}
 const name = (m: string) => m.replace(/-/g, " ").replace(/^./, (x) => x.toUpperCase());
 
 export function useProgress<S extends "overview" | "strength" | "lab">(segment: S, range: ProgressRange) {
@@ -50,16 +59,40 @@ export function Strength({ range }: { range: ProgressRange }) {
   const { data } = useProgress("strength", range);
   const router = useRouter();
   const units = useEngine("today.get", {}).data?.units;
+  const [why, setWhy] = useState<{ name: string; id: string; v: LiftVerdict } | null>(null);
   if (!data || !units) return null;
   if (!data.lifts.length) return <EmptyState title="No lifts in this range" body="Log a weighted exercise twice to see its first strength read." />;
   return (
-    <Card padded={false} style={{ paddingHorizontal: 16 }}>
-      {data.lifts.map((l, i) => (
-        <SparkRow key={l.exerciseId} title={l.name} sub={l.bestE1rmKg == null ? "needs 10 or fewer total reps" : l.stalled ? "stalled" : "best e1RM"} points={values(l.series)}
-          value={`${fmtWeight(l.bestE1rmKg, units.weight)} ${units.weight}`} delta={l.deltaKg != null ? <DeltaChip delta={l.deltaKg} noise={1} unit={` ${units.weight}`} basis="over range" /> : undefined}
-          onPress={() => router.push(`/exercises/${l.exerciseId}` as never)} />
-      ))}
-    </Card>
+    <>
+      <Card padded={false} style={{ paddingHorizontal: 16 }}>
+        {data.lifts.map((l) => (
+          <SparkRow key={l.exerciseId} title={l.name} sub={l.bestE1rmKg == null ? "needs 10 or fewer total reps" : l.stalled ? "stalled" : "best e1RM"} points={values(l.series)}
+            value={`${fmtWeight(l.bestE1rmKg, units.weight)} ${units.weight}`} delta={l.deltaKg != null ? <DeltaChip delta={l.deltaKg} noise={1} unit={` ${units.weight}`} basis="over range" /> : undefined}
+            glyph={l.verdict?.scorePct != null ? <ConfidencePill pct={l.verdict.scorePct} low={l.verdict.scoreLevel === "low"} onPress={() => setWhy({ name: l.name, id: l.exerciseId, v: l.verdict! })} /> : undefined}
+            onPress={() => router.push(`/exercises/${l.exerciseId}` as never)} />
+        ))}
+      </Card>
+      <Sheet visible={why != null} onClose={() => setWhy(null)} title={why ? `How sure is this about ${why.name}?` : ""}>
+        {why ? <View testID="evidence-sheet" style={{ gap: 10 }}>
+          <Text>{why.v.word}: {why.v.scorePct}% confident{why.v.scoreLevel === "low" ? ", so take it as a first guess" : ""}.</Text>
+          {why.v.scoreBasis ? <Text tone="secondary">{why.v.scoreBasis}</Text> : null}
+          {why.v.scoreRaise ? <><Text variant="label" tone="secondary" weight="semibold">WHAT WOULD RAISE IT</Text><Text>{why.v.scoreRaise}</Text></> : null}
+          {why.v.scoreFormula ? <Text variant="caption" tone="secondary">{why.v.scoreFormula}</Text> : null}
+          <Text variant="caption" tone="secondary">An e1RM with RIR is an estimate, about ±1 rep. The percentage is a statistic on your own data, not a promise. A change under 10% reads as normal swing.</Text>
+        </View> : null}
+        <Button label="Close" kind="ghost" onPress={() => setWhy(null)} />
+      </Sheet>
+    </>
+  );
+}
+
+function ConfidencePill({ pct, low, onPress }: { pct: number; low: boolean; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable testID="confidence-badge" accessibilityRole="button" accessibilityLabel={`${pct}% confident${low ? ", tentative" : ""}. Tap for evidence.`} onPress={onPress} hitSlop={6}
+      style={{ minHeight: 24, paddingHorizontal: 8, justifyContent: "center", borderRadius: radius.xs, backgroundColor: low ? c.attnSoft : c.accentSoft }}>
+      <Text variant="caption" weight="semibold" style={{ color: low ? c.attn : c.accentText, fontVariant: ["tabular-nums"] }}>{pct}%</Text>
+    </Pressable>
   );
 }
 
@@ -68,6 +101,7 @@ export function Volume({ range }: { range: ProgressRange }) {
   const { c } = useTheme();
   const [heat, setHeat] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [note, setNote] = useState(false);
   if (!data) return null;
   const sel = data.muscleSets.find((m) => m.muscle === open);
   return (
@@ -76,6 +110,11 @@ export function Volume({ range }: { range: ProgressRange }) {
         <Text variant="label" tone="secondary" style={{ marginBottom: 8 }}>Weekly volume</Text>
         <BarChart testID="progress-chart-1" label="Weekly volume" bars={data.weeklyVolume.map((p) => ({ key: String(p.t), v: p.v, label: `Week of ${shortDate(p.t)}` }))} format={(v) => `${Math.round(v / 100) / 10}k`} />
       </Card>
+      {data.notCounted && (data.notCounted.noRirSets > 0 || data.notCounted.unmapped > 0) ? (
+        <Pressable testID="volume-note" accessibilityRole="button" accessibilityLabel="Some sets are not fully counted. Tap for details." onPress={() => setNote(true)} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Info size={20} color={c.text2} /><Text variant="label" tone="secondary">Some sets not fully counted</Text>
+        </Pressable>
+      ) : null}
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Chip label="List" selected={!heat} onPress={() => setHeat(false)} />
         <Chip label="Body map" selected={heat} onPress={() => setHeat(true)} />
@@ -96,6 +135,11 @@ export function Volume({ range }: { range: ProgressRange }) {
           ))}
         </Card>
       )}
+      <Sheet visible={note} onClose={() => setNote(false)} title="Sets not fully counted">
+        {data.notCounted && data.notCounted.noRirSets > 0 ? <Text>{Math.round(data.notCounted.noRirSets)} sets without RIR counted as hard.</Text> : null}
+        {data.notCounted && data.notCounted.unmapped > 0 ? <Text>{Math.round(data.notCounted.unmapped)} sets on exercises with no muscle map are not shown.</Text> : null}
+        <Button label="Close" kind="ghost" onPress={() => setNote(false)} />
+      </Sheet>
       <Sheet visible={sel != null} onClose={() => setOpen(null)} title={sel ? name(sel.label) : ""}>
         {sel ? <>
           <Text>{fmtSets(sel.sets)} hard sets in this window.</Text>
@@ -190,19 +234,48 @@ export function Lab() {
       )}
       {f.recommendations.map((r) => <Card key={r.id}><Text>{r.text}</Text></Card>)}
       <Card padded={false} style={{ paddingHorizontal: 16 }}>
+        <Row title="Statistics" onPress={() => router.push("/stats" as never)} />
+        <Row title="Records" onPress={() => router.push("/records" as never)} />
         <Row title="Consistency calendar" onPress={() => router.push("/calendar" as never)} />
         <Row title="Monthly report" onPress={() => router.push("/reports/monthly")} />
         <Row title="Year in review" onPress={() => router.push("/reports/year")} />
       </Card>
       <Sheet visible={open != null} onClose={() => setOpen(null)} title={open?.title}>
-        {open ? <>
-          <Text testID="findings-sheet">{open.body}</Text>
-          <Text tone="secondary">Confidence: {open.confidence}{open.evidenceLabel ? ` · ${open.evidenceLabel}` : ""} · n={open.sampleSize}</Text>
-          <Text variant="caption" tone="secondary">Correlation, not causation: this only shows how your top sets lined up with a condition.</Text>
-        </> : null}
+        {open ? <ConditionDetail f={open} /> : null}
         <Button label="Close" kind="ghost" onPress={() => setOpen(null)} />
       </Sheet>
     </View>
   );
+}
+
+type CondDetail = { conditionName?: string; highMean?: number; lowMean?: number; pctDiff?: number; n?: { high: number; low: number }; split?: { cutoff?: number } };
+const r1 = (n: number) => Math.round(n * 10) / 10;
+/** Lab finding drill-down: what was compared (high vs low days), the two means, the sample, and the caveat. */
+function ConditionDetail({ f }: { f: Finding }) {
+  const d = f.detail as unknown as CondDetail;
+  const isCond = f.kind === "condition" && d.highMean != null && d.lowMean != null;
+  const max = Math.max(d.highMean ?? 0, d.lowMean ?? 0, 1);
+  return (
+    <View testID="findings-sheet" style={{ gap: 10 }}>
+      <Text>{f.body}</Text>
+      {isCond ? (
+        <View testID="lab-condition-detail" style={{ gap: 8 }}>
+          {([[`High ${d.conditionName}`, d.highMean!, d.n?.high], [`Low ${d.conditionName}`, d.lowMean!, d.n?.low]] as const).map(([label, v, n]) => (
+            <View key={label} style={{ gap: 4 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text>{label}{n != null ? ` · ${n} sessions` : ""}</Text><Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{r1(v)}</Text></View>
+              <Bar frac={v / max} />
+            </View>
+          ))}
+          {d.split?.cutoff != null ? <Text variant="caption" tone="secondary">Split at {r1(d.split.cutoff)}: days above count as high.</Text> : null}
+        </View>
+      ) : null}
+      <Text tone="secondary">Confidence: {f.confidence}{f.evidenceLabel ? ` · ${f.evidenceLabel}` : ""} · n={f.sampleSize}</Text>
+      <Text variant="caption" tone="secondary">Correlation, not causation: this only shows how your top sets lined up with a condition.</Text>
+    </View>
+  );
+}
+function Bar({ frac }: { frac: number }) {
+  const { c } = useTheme();
+  return <View style={{ height: 8, borderRadius: radius.full, backgroundColor: c.hover }}><View style={{ height: 8, width: `${Math.max(2, frac * 100)}%`, borderRadius: radius.full, backgroundColor: c.chartMark }} /></View>;
 }
 void useMemo;

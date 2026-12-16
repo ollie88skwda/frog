@@ -398,7 +398,9 @@ export type SessionPatch = Partial<{
   pausedMs: number;
   conditionValues: Record<string, Json>;
 }>;
-export type BlockPatch = Partial<{ supersetGroup: number | null; restSec: number | null; note: string | null; exerciseId: Id }>;
+export type BlockPatch = Partial<{ supersetGroup: number | null; restSec: number | null; note: string | null; exerciseId: Id;
+  /** optional: planned targets (Copy workout seed). */
+  plannedSets: number | null; plannedLoadKg: number | null; plannedRepsMin: number | null; plannedRepsMax: number | null }>;
 
 export type ImportedSet = {
   weightKg: number | null; reps: number | null; durationSec?: number | null; distanceM?: number | null;
@@ -450,6 +452,8 @@ export type PlannedSet = {
 export type Prefill = {
   setNo: number; setType: SetType; side: SetSide | null;
   weightKg: number | null; reps: number | null; rir: number | null; durationSec: number | null; distanceM: number | null;
+  /** where `rir` came from (RIR is never blank when any history exists); absent when rir is null. */
+  rirSource?: "session" | "last" | "plan" | "history";
   /** where the numbers came from. */
   source: "last-set" | "plan" | "ghost" | "none";
   /** set-counter label parts, e.g. done=2 of=4. */
@@ -547,7 +551,7 @@ export type HistoryPage = { rows: HistoryRow[]; nextCursor: string | null; total
 export type HistoryDetailView = {
   session: Session;
   routine: { id: Id; name: string } | null;
-  blocks: Array<{ id: Id; exercise: ExerciseLite; supersetGroup: number | null; note: string | null; sets: LoggedSet[]; prs: PrHit[]; bestE1rmKg: number | null }>;
+  blocks: Array<{ id: Id; restSec?: number | null; exercise: ExerciseLite; supersetGroup: number | null; note: string | null; sets: LoggedSet[]; prs: PrHit[]; bestE1rmKg: number | null }>;
   totals: { durationMs: number; setCount: number; volumeKg: number; prCount: number };
   conditions: Array<{ metricId: Id; name: string; unit: string | null; value: Json }>;
   media: SessionMedia[];
@@ -586,7 +590,7 @@ export type RoutineDetail = {
 };
 
 export type ProgressSegment = "overview" | "strength" | "lab";
-export type ProgressRange = "4w" | "12w" | "6m" | "1y" | "all";
+export type ProgressRange = "4w" | "12w" | "6m" | "1y" | "all" | "block";
 export type SeriesPoint = { t: Ms; v: number };
 export type ProgressView =
   | {
@@ -597,14 +601,25 @@ export type ProgressView =
       bodyweight: SeriesPoint[];
       /** WP9 optional: share of working sets with RIR logged (Effort segment). */
       rirCoverage?: { coverage: number | null; n: number };
+      /** optional: last-7-day sets not fully counted (no RIR counted as hard; exercises without a muscle map). */
+      notCounted?: { noRirSets: number; unmapped: number };
     }
   | {
       segment: "strength"; range: ProgressRange;
       lifts: { exerciseId: Id; name: string; bestE1rmKg: number | null; deltaKg: number | null; stalled: boolean; series: SeriesPoint[];
         /** WP9 optional: last set's RIR per recent session, oldest to newest (null = not logged). */
-        lastRirs?: (number | null)[] }[];
+        lastRirs?: (number | null)[];
+        /** optional: confidence verdict for the evidence sheet. */
+        verdict?: LiftVerdict }[];
     }
   | { segment: "lab"; range: ProgressRange; findings: Finding[]; teaser: string | null };
+
+export type LiftVerdict = {
+  kind: string; word: string; state: string | null; rough: boolean; n: number; deltaPct: number | null;
+  scorePct: number | null; scoreLevel: "low" | "medium" | "high" | null; claim: string | null; note: string | null;
+  sessionsLogged: number; noRirSets: number;
+  scoreN?: number; scoreBasis?: string; scoreRaise?: string; scoreFormula?: string;
+};
 
 export type Finding = {
   id: string; kind: string; title: string; body: string;
@@ -618,10 +633,23 @@ export type RecordsView = { records: RecordRow[]; recent: RecordRow[]; total: nu
 
 export type MonthlyReport = { month: string; sessions: number; sets: number; volumeKg: number; prCount: number; topExercises: { exerciseId: Id; name: string; sets: number }[]; muscleSets: { muscle: string; sets: number }[]; narrative: string[];
   /** WP9 optional: local dates trained this month, and prior month's muscle sets for the split comparison. */
-  trainingDays?: LocalDate[]; prevMuscleSets?: { muscle: string; sets: number }[] };
+  trainingDays?: LocalDate[]; prevMuscleSets?: { muscle: string; sets: number }[];
+  /** optional: trailing 6 months, oldest first, this month last (Monthly trend chart). */
+  trend?: { month: string; sessions: number; sets: number; volumeKg: number; durationMs: number }[] };
 export type YearReview = { year: number; sessions: number; sets: number; volumeKg: number; hoursTrained: number; prCount: number; bestMonth: string | null; topExercises: { exerciseId: Id; name: string; sets: number }[]; streakWeeks: number;
   /** WP9 optional: sets per coarse region (Top muscle regions slide). */
   regionSets?: { muscle: string; sets: number }[] };
+
+export type StatsMuscle = { muscle: string; label: string; sets: number };
+/** stats.get: Statistics screen. weekOffset 0 = this week, -1 = last week, ... */
+export type StatsView = {
+  consistency: { weekStart: Ms; sessions: number }[];
+  weekOffset: number; weekStart: Ms; weekEnd: Ms;
+  weekMuscles: StatsMuscle[]; last7: StatsMuscle[];
+  distribution: { region: string; label: string; sets: number; prevSets: number }[];
+  favorites: { exerciseId: Id; name: string; sessions: number }[];
+  sessionCount: number;
+};
 
 export type TrainerView = {
   program: Program | null;
@@ -717,6 +745,7 @@ export interface EngineMethods {
   "progress.get": M<{ segment: ProgressSegment; range: ProgressRange }, ProgressView>;
   "findings.get": M<Void, FindingsView>;
   "records.get": M<{ limit?: number }, RecordsView>;
+  "stats.get": M<{ weekOffset?: number }, StatsView>;
   "report.monthly": M<{ month: string }, MonthlyReport>;
   "report.year": M<{ year: number }, YearReview>;
   "trainer.get": M<Void, TrainerView>;
@@ -814,6 +843,8 @@ export interface EngineMethods {
   "media.sessionList": M<{ sessionId: Id }, SessionMedia[]>;
   "media.recent": M<{ limit?: number }, SessionMedia[]>;
   "media.deleteSession": M<{ id: Id }, void>;
+  /** `ids` = a session's media ids in the new order (positions rewritten 0..n). */
+  "media.reorderSession": M<{ sessionId: Id; ids: Id[] }, void>;
   "media.clear": M<{ target: "exercise" | "progress"; id: Id }, void>;
 
   // export
@@ -823,6 +854,8 @@ export interface EngineMethods {
   // online-only (callAsync)
   "media.put": M<{ target: "machine" | "machineSetting" | "exercise" | "progress"; id: Id; fileUri: string; kind?: "image" | "video" }, { path: string | null; queued: boolean }>;
   "media.putSessionPhoto": M<{ sessionId: Id; fileUri: string; position: number }, SessionMedia>;
+  /** Downloads a stored (server) photo into the local cache so `media.url` resolves it; no-op for local/cached paths. */
+  "media.fetch": M<{ path: string }, { cached: boolean }>;
   "token.create": M<{ name: string }, { token: string; row: ApiToken }>;
   "token.revoke": M<{ id: Id }, void>;
   "exercise.publish": M<{ id: Id }, Exercise>;
@@ -835,11 +868,12 @@ export type ResultOf<K extends MethodName> = EngineMethods[K]["result"];
 
 /** Methods that must use callAsync (network). All others are synchronous local calls. */
 export const ASYNC_METHODS = [
-  "media.put", "media.putSessionPhoto", "token.create", "token.revoke", "exercise.publish", "account.delete",
+  "media.put", "media.putSessionPhoto", "media.fetch", "token.create", "token.revoke", "exercise.publish", "account.delete",
 ] as const satisfies readonly MethodName[];
 
 /** Tables whose changes should refetch each view family (used by useEngine). */
 export const VIEW_TABLES: Record<string, string[]> = {
+  "stats.get": ["sessions", "session_exercises", "set_logs", "exercises", "user_prefs"],
   "today.get": ["sessions", "session_exercises", "set_logs", "routines", "routine_exercises", "routine_sets", "user_prefs", "tracked_conditions", "metrics", "coach_events", "programs"],
   "session.get": ["sessions", "session_exercises", "set_logs", "exercises", "machines", "user_prefs", "session_media"],
   "history.page": ["sessions", "session_exercises", "set_logs"],

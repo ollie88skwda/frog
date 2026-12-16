@@ -360,7 +360,7 @@ pub fn detail(src: &dyn ViewSource, idx: &HistoryIndex, session_id: &str) -> VRe
             top_load_kg: work.iter().filter_map(|x| x.weight_kg).fold(None, |a: Option<f64>, w| Some(a.map_or(w, |m| m.max(w)))),
         });
         blocks.push(HistoryBlock {
-            id: b.id.clone(), exercise: exercise_lite(src, ex), superset_group: b.superset_group, note: b.note.clone(),
+            id: b.id.clone(), rest_sec: b.rest_sec, exercise: exercise_lite(src, ex), superset_group: b.superset_group, note: b.note.clone(),
             best_e1rm_kg: work_sets_best_e1rm(&sets), sets: sets.iter().map(|x| logged_set(x)).collect(), prs,
         });
     }
@@ -368,7 +368,9 @@ pub fn detail(src: &dyn ViewSource, idx: &HistoryIndex, session_id: &str) -> VRe
         let met = metric_name(src, k)?;
         Some(ConditionValueOut { metric_id: k.clone(), name: met.name.clone(), unit: met.unit.clone(), value: v.clone() })
     }).collect()).unwrap_or_default();
-    let media = src.session_media().iter().filter(|m| m.session_id == session_id).map(|m| SessionMediaOut {
+    let mut media_rows: Vec<_> = src.session_media().iter().filter(|m| m.session_id == session_id).collect();
+    media_rows.sort_by_key(|m| m.position);
+    let media = media_rows.into_iter().map(|m| SessionMediaOut {
         id: m.id.clone(), session_id: m.session_id.clone(), path: m.path.clone(), position: m.position, media_type: m.media_type.clone(),
         created_at: m.created_at, updated_at: m.updated_at, deleted_at: m.deleted_at }).collect();
     let dur = match s.ended_at { Some(e) => (e - s.started_at - s.paused_ms).max(0), None => 0 };

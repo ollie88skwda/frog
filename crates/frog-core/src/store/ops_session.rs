@@ -158,7 +158,7 @@ pub fn register(st: &Store) {
     });
     w!("session.updateBlock", |st, a| {
         st.write("local", |tx| {
-            let p = pick(&Value::Object(obj(a, "patch")?.clone()), &["supersetGroup", "restSec", "note", "exerciseId"]);
+            let p = pick(&Value::Object(obj(a, "patch")?.clone()), &["supersetGroup", "restSec", "note", "exerciseId", "plannedSets", "plannedLoadKg", "plannedRepsMin", "plannedRepsMax"]);
             tx.patch("session_exercises", s(a, "sessionExerciseId")?, p)?;
             Ok(Value::Null)
         })

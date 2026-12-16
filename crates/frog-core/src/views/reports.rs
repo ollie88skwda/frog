@@ -58,6 +58,14 @@ pub fn monthly_with(cache: &Cache, src: &dyn ViewSource, env: &ViewEnv, month: &
     Ok(MonthlyReport {
         month: month.into(), sessions: r.totals.workouts, sets: r.totals.sets, volume_kg: r.totals.volume_kg, pr_count: r.pr_events.len() as i64,
         top_exercises: top_with_sets(&h, &ids, from, to, o.include_warmups), muscle_sets: ms, narrative,
+        training_days: Some(r.workout_days.clone()),
+        prev_muscle_sets: Some(r.previous.muscle_sets.iter().map(|(k, v)| MuscleSetsPair { muscle: k.clone(), sets: *v }).collect()),
+        trend: Some((0..6).rev().map(|i| {
+            let mi = m - 1 - i; // 0-based month index relative to year y
+            let (ty, tm) = (y + mi.div_euclid(12), mi.rem_euclid(12));
+            let d = frog_domain::stats::aggregate::distribution_between(&h.history, &h.muscles, month_start(ty, tm, &env.tz), month_start(ty, tm + 1, &env.tz), o, latest_bodyweight(src));
+            MonthTrend { month: format!("{ty}-{:02}", tm + 1), sessions: d.totals.workouts, sets: d.totals.sets, volume_kg: d.totals.volume_kg, duration_ms: d.totals.duration_ms }
+        }).collect()),
         detail: serde_json::to_value(&r).ok(),
     })
 }
@@ -79,7 +87,9 @@ pub fn year_with(cache: &Cache, src: &dyn ViewSource, env: &ViewEnv, year: i64) 
     let out = YearReview {
         year, sessions: r.workouts, sets: r.sets, volume_kg: r.volume_kg, hours_trained: r.active_ms as f64 / 3_600_000.0, pr_count: r.pr_events.len() as i64,
         best_month: r.most_productive_month.as_ref().map(|m| format!("{year}-{:02}", m.month + 1)),
-        top_exercises: top_with_sets(&h, &ids, from, to, o.include_warmups), streak_weeks: r.longest_streak_weeks, detail: serde_json::to_value(&r).ok(),
+        top_exercises: top_with_sets(&h, &ids, from, to, o.include_warmups), streak_weeks: r.longest_streak_weeks,
+        region_sets: Some(r.top_regions.iter().filter_map(|t| serde_json::to_value(t.region).ok().and_then(|v| v.as_str().map(|s| MuscleSetsPair { muscle: s.to_string(), sets: t.sets }))).collect()),
+        detail: serde_json::to_value(&r).ok(),
     };
     h.year_out.borrow_mut().insert(year, out.clone());
     Ok(out)

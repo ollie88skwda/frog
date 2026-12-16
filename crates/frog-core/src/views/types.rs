@@ -99,6 +99,9 @@ pub struct Prefill {
     pub weight_kg: Option<f64>,
     pub reps: Option<f64>,
     pub rir: Option<f64>,
+    /// Where `rir` came from: "session" | "last" | "plan" | "history"; absent when rir is null.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rir_source: Option<String>,
     pub duration_sec: Option<f64>,
     pub distance_m: Option<f64>,
     pub source: String,
@@ -413,6 +416,7 @@ pub struct HistoryPage {
 #[serde(rename_all = "camelCase")]
 pub struct HistoryBlock {
     pub id: String,
+    pub rest_sec: Option<f64>,
     pub exercise: ExerciseLite,
     pub superset_group: Option<i64>,
     pub note: Option<String>,
@@ -582,7 +586,22 @@ pub struct LiftRow {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct NotCounted {
+    pub no_rir_sets: f64,
+    pub unmapped: f64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct LiftVerdictOut {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub score_n: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub score_basis: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub score_raise: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub score_formula: Option<String>,
     pub kind: String,
     pub word: String,
     pub state: Option<String>,
@@ -618,7 +637,10 @@ pub struct Finding {
 #[serde(tag = "segment", rename_all = "camelCase")]
 pub enum ProgressView {
     #[serde(rename = "overview", rename_all = "camelCase")]
-    Overview { range: String, tiles: Vec<Tile>, muscle_sets: Vec<MuscleSetsRow>, weekly_volume: Vec<SeriesPoint>, bodyweight: Vec<SeriesPoint> },
+    Overview { range: String, tiles: Vec<Tile>, muscle_sets: Vec<MuscleSetsRow>, weekly_volume: Vec<SeriesPoint>, bodyweight: Vec<SeriesPoint>,
+        /// optional: sets in the last 7 days that are not fully counted (no RIR counted as hard, unmapped exercises).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        not_counted: Option<NotCounted> },
     #[serde(rename = "strength", rename_all = "camelCase")]
     Strength { range: String, lifts: Vec<LiftRow> },
     #[serde(rename = "lab", rename_all = "camelCase")]
@@ -695,6 +717,15 @@ pub struct MonthlyReport {
     pub top_exercises: Vec<TopExercise>,
     pub muscle_sets: Vec<MuscleSetsPair>,
     pub narrative: Vec<String>,
+    /// local dates trained this month.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub training_days: Option<Vec<String>>,
+    /// prior month's muscle sets (split comparison).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prev_muscle_sets: Option<Vec<MuscleSetsPair>>,
+    /// trailing months (oldest first, this month last) for the trend chart.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trend: Option<Vec<MonthTrend>>,
     /// widening: the full domain report (stats/monthly-report.ts shape) for report screens.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<Json>,
@@ -712,6 +743,9 @@ pub struct YearReview {
     pub best_month: Option<String>,
     pub top_exercises: Vec<TopExercise>,
     pub streak_weeks: i64,
+    /// sets per muscle over the year (Top muscle regions slide).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub region_sets: Option<Vec<MuscleSetsPair>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<Json>,
 }
@@ -730,3 +764,56 @@ impl std::fmt::Display for ViewError {
 }
 impl std::error::Error for ViewError {}
 pub type VResult<T> = Result<T, ViewError>;
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MonthTrend {
+    pub month: String,
+    pub sessions: i64,
+    pub sets: i64,
+    pub volume_kg: f64,
+    pub duration_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StatsMuscle {
+    pub muscle: String,
+    pub label: String,
+    pub sets: f64,
+}
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StatsRegion {
+    pub region: String,
+    pub label: String,
+    pub sets: f64,
+    pub prev_sets: f64,
+}
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StatsWeek {
+    pub week_start: i64,
+    pub sessions: i64,
+}
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StatsFavorite {
+    pub exercise_id: String,
+    pub name: String,
+    pub sessions: i64,
+}
+/// `stats.get`: the Statistics screen (consistency, distribution, sets per muscle, body view by week, favorites).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StatsView {
+    pub consistency: Vec<StatsWeek>,
+    pub week_offset: i64,
+    pub week_start: i64,
+    pub week_end: i64,
+    pub week_muscles: Vec<StatsMuscle>,
+    pub last7: Vec<StatsMuscle>,
+    pub distribution: Vec<StatsRegion>,
+    pub favorites: Vec<StatsFavorite>,
+    pub session_count: i64,
+}

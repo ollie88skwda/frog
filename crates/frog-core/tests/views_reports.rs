@@ -55,3 +55,23 @@ fn reports_parity() {
     assert!(frog_core::views::reports::monthly(&src, &env, "2026-13").is_err());
     eprintln!("reports parity cases: {n}");
 }
+
+#[test]
+fn stats_get_and_monthly_trend() {
+    let fx = load("reports.json");
+    let now = fx["now"].as_i64().unwrap();
+    let src = MemSource::from_json(&load("demo.UTC.json")).unwrap();
+    let env = ViewEnv { now, tz: Tz::utc(), first_weekday: 0 };
+    let cache = frog_core::views::progress::Cache::new();
+    let s = frog_core::views::stats::get(&cache, &src, &env, 0).unwrap();
+    assert_eq!(s.consistency.len(), 12);
+    assert!(s.session_count > 0 && !s.favorites.is_empty());
+    let prev = frog_core::views::stats::get(&cache, &src, &env, -1).unwrap();
+    assert_eq!(prev.week_end, s.week_start);
+    let m = fx["months"][0]["month"].as_str().unwrap();
+    let r = frog_core::views::reports::monthly_with(&cache, &src, &env, m).unwrap();
+    let t = r.trend.unwrap();
+    assert_eq!(t.len(), 6);
+    assert_eq!(t[5].month, m);
+    assert_eq!(t[5].sessions, r.sessions);
+}

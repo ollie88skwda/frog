@@ -46,7 +46,7 @@ Every failure is an `EngineError{code, op, message, kind, retrySafe, detail?, ca
 
 ## 6. Online-only methods (`callAsync`)
 
-`media.put`, `media.putSessionPhoto`, `token.create`, `token.revoke`, `exercise.publish`, `account.delete` need the network/Clerk-minted token (file upload, plaintext token, publishing, account delete). Offline they fail with `OFFLINE_ONLY` (retrySafe). Decision M6: offline `exercise.create` always makes a **private** row; `exercise.publish` is a later online step. `media.put` may return `{queued:true}` where the file is kept locally and uploaded on next sync (photos metadata-only in sync v1; blob fetch is lazy via `media.url`).
+`media.put`, `media.putSessionPhoto`, `token.create`, `token.revoke`, `exercise.publish`, `account.delete` need the network/Clerk-minted token (file upload, plaintext token, publishing, account delete). Offline they fail with `OFFLINE_ONLY` (retrySafe). Decision M6: offline `exercise.create` always makes a **private** row; `exercise.publish` is a later online step. `media.put` / `media.putSessionPhoto` are local-first: the file is copied into the engine file cache, the row gets `local:<name>` (shown immediately via `media.url`, works offline), and the push of that row is held until the upload succeeds. Upload = `files:generateUploadUrl` -> POST bytes (HttpTransport `bodyFile`) -> `files:claim` -> row patched to the storage id; tried right away when a token is known, else retried on every `syncRun` (idempotent). Returns `{queued:true}` while pending. `media.fetch{path}` (callAsync) downloads a server photo from another device into the cache (`GET <site>/files/<id>`, `saveTo`); `media.url` then resolves it. `HttpRequest` gained optional `bodyFile`/`saveTo` (Swift URLSession uploadTask/downloadTask). `machineSetting` photos have no row to hold, so they upload immediately (online only).
 
 ## 7. Mapping: inventory §4 Repo methods -> engine calls (100%)
 
@@ -112,6 +112,8 @@ W = write (one SQLite txn: row(s) + outbox op(s) + onChange); R = read; A = asyn
 | `listSessionMedia` | `media.sessionList` (and `SessionView.media`) | R | |
 | `uploadSessionPhoto` | `media.putSessionPhoto` | A | |
 | `deleteSessionMedia` | `media.deleteSession` | W | |
+| (new) reorder photos | `media.reorderSession{sessionId,ids}` | W | positions rewritten 0..n; `history.detail.media` sorted by position |
+| (new) Statistics screen | `stats.get{weekOffset?}` | R | consistency, distribution vs prior 30 d, week-by-week muscles, favorites |
 | `sessionMediaUrl` | `media.url` | R | |
 | `listAllSessionMedia` | `media.recent` | R | |
 | `listExerciseFavorites` | `exercise.favorites` (and `ExerciseLite.favorite`) | R | |
@@ -180,7 +182,7 @@ W = write (one SQLite txn: row(s) + outbox op(s) + onChange); R = read; A = asyn
 ## 9. Open points for root review
 
 1. `session.finish` bundles end + title/notes + `routine.updateValues` + summary in one txn; web did these as separate calls. Say if screens need finer control (`session.end` + `routine.updateValues` remain available).
-2. View-model internals (`PrBaseline`, `Prefill`, nudge, `tier`, findings shapes) are the Rust-side contract; WP4 may widen optional fields but not rename. Parity target is the TS screen helper output on the same fixture.
+2. `Prefill.rir` is never blank when history exists; optional `Prefill.rirSource` = `session` (previous set this block) > `last` (same set no. last time) > `plan` (routine target, rirMin) > `history` (newest logged RIR for the exercise); omitted when `rir` is null. Widget `PendingLog` has an optional `rir` (single value, written as rir/rirMin/rirMax). View-model internals (`PrBaseline`, `Prefill`, nudge, `tier`, findings shapes) are the Rust-side contract; WP4 may widen optional fields but not rename. Parity target is the TS screen helper output on the same fixture.
 3. `import.sessions` is local in Rust (parse stays in TS/JS for now: JS parses file -> `ImportedSession[]`).
 4. `auth.signOut` unpushed-ops guard: see §3.
 5. No server-only calls (`findingsData`, `recordsData`, `exportAll` raw graphs) are exposed to JS; views replace them.

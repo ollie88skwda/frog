@@ -73,7 +73,7 @@ struct WidgetPlan: Codable {
 }
 
 /// A set logged while the engine could not take the write. Matches `Pending` in sync/widget.rs exactly:
-/// camelCase, `weight` in the display `unit`, no RIR, `loggedAt` ms.
+/// camelCase, `weight` in the display `unit`, optional `rir` (omitted when nil), `loggedAt` ms.
 struct PendingLog: Codable {
   var id: String
   var sessionId: String
@@ -81,6 +81,7 @@ struct PendingLog: Codable {
   var setNo: Int
   var weight: Double?
   var reps: Double?
+  var rir: Int?
   var unit: String
   var setType: String
   var loggedAt: Double
@@ -256,7 +257,7 @@ actor WidgetGate {
     if !taken {
       WidgetStore.appendPending(PendingLog(
         id: id, sessionId: plan.sessionId!, seId: s.seId, setNo: setNo,
-        weight: s.hasWeight ? s.weight : nil, reps: s.hasReps ? s.reps.map(Double.init) : nil,
+        weight: s.hasWeight ? s.weight : nil, reps: s.hasReps ? s.reps.map(Double.init) : nil, rir: s.rir,
         unit: plan.unit, setType: s.setType, loggedAt: now))
     }
     plan.cursor += 1
@@ -277,6 +278,9 @@ actor WidgetGate {
       s.weight = (min(max, Swift.max(0, next.rounded() * grid)) * 100).rounded() / 100
     } else if field == "reps", s.hasReps {
       s.reps = min(100, Swift.max(0, (s.reps ?? 0) + direction))
+    } else if field == "rir" {
+      // Same range as the app's RIR control; blank starts from 2 (the usual working RIR).
+      s.rir = min(5, Swift.max(0, (s.rir ?? 2) + direction))
     } else { return }
     plan.slots[plan.cursor] = s
     plan.updatedAt = Date().timeIntervalSince1970 * 1000
@@ -299,7 +303,7 @@ actor WidgetGate {
        let pf = b["prefill"] as? [String: Any], let n = pf["setNo"] as? Int { setNo = n }
     var set: [String: Any] = ["weightKg": kg.map { $0 as Any } ?? NSNull(),
                               "reps": (s.hasReps ? s.reps.map { $0 as Any } : nil) ?? NSNull(), "setType": s.setType]
-    if let r = s.rir { set["rir"] = r }
+    if let r = s.rir { set["rir"] = r; set["rirMin"] = r; set["rirMax"] = r }
     guard let r = call("set.log", ["sessionExerciseId": s.seId, "set": set, "id": id, "setNo": setNo]),
           r["ok"] as? Bool == true else { return (false, setNo) }
     return (true, setNo)

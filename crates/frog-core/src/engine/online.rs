@@ -5,7 +5,7 @@
 //! from here (no Clerk in Rust): it fails `AUTH_REQUIRED` with a hint to run `syncRun` (which refreshes the token).
 use super::{ServerUrlTransport, BASE};
 use crate::store::db::{meta_get, meta_set};
-use crate::store::{EngineError, Store};
+use crate::store::{EngineError, RowSource, Store};
 use crate::sync::transport::{HttpTransport, TransportErrorKind};
 use serde_json::{json, Value};
 use std::sync::Mutex;
@@ -209,37 +209,237 @@ fn account_delete(st: &Store, a: &Value) -> R<Value> {
     Ok(json!({"deleted": true}))
 }
 
-/// Binary upload needs a byte transport; the sync transport only carries JSON strings. Keep the file locally
-/// (`<db dir>/files/<name>`) and report `queued:true` (API.md §6); `media.url` serves it from there.
-fn media_put(st: &Store, a: &Value) -> R<Value> {
-    let target = arg(a, "target")?;
-    if !matches!(target, "machine" | "machineSetting" | "exercise" | "progress") {
-        return Err(EngineError::invalid("target must be machine|machineSetting|exercise|progress").with_detail(json!({"arg": "target"})));
-    }
-    let uri = arg(a, "fileUri")?;
-    let src = std::path::PathBuf::from(uri.strip_prefix("file://").unwrap_or(uri));
-    let name = format!("{}-{}", arg(a, "id")?, src.file_name().and_then(|n| n.to_str()).unwrap_or("file"));
+// ── media: local-first, byte upload via the transport's `send_file` ──
+// A photo is copied to `<db dir>/files/<id>-<name>`, the row stores `local:<name>` (so thumbnails work offline) and a
+// pending-upload record is kept in sync_meta `pendingUploads`. The sync push holds any outbox op whose body still has a
+// `local:` path (sqlite_store::next_ops), so the server never sees it. `drain_uploads` (run on every syncRun and right
+// after media.put) does generateUploadUrl -> POST bytes -> claim -> patch the row to the storage id; the held op is
+// released with the real id. Retried each sync; idempotent (a record is removed only after the row patch commits, and
+// `claim` returns the same id when repeated).
+use crate::sync::transport::FileRequest;
+
+static DRAIN: Mutex<()> = Mutex::new(());
+
+fn file_dir(st: &Store) -> R<std::path::PathBuf> {
     let dir = st.dir.join("files");
     std::fs::create_dir_all(&dir).map_err(|e| {
         let mut x = EngineError::new("DB_ERROR", "cannot create the file cache");
         x.cause = Some(e.to_string());
         x
     })?;
-    std::fs::copy(&src, dir.join(&name)).map_err(|e| {
+    Ok(dir)
+}
+
+fn content_type(name: &str) -> &'static str {
+    match name.rsplit('.').next().map(str::to_ascii_lowercase).as_deref() {
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("png") => "image/png",
+        Some("heic") => "image/heic",
+        Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
+        Some("mp4") => "video/mp4",
+        Some("mov") => "video/quicktime",
+        _ => "application/octet-stream",
+    }
+}
+
+fn pending(st: &Store) -> R<Vec<Value>> {
+    Ok(st.with_reader(|c| meta_get(c, "pendingUploads"))?.and_then(|s| serde_json::from_str::<Vec<Value>>(&s).ok()).unwrap_or_default())
+}
+fn set_pending(st: &Store, v: &[Value]) -> R<()> {
+    st.with_writer(|c| meta_set(c, "pendingUploads", &serde_json::to_string(v).unwrap_or_else(|_| "[]".into())))
+}
+
+fn file_err(op: &str, e: crate::sync::transport::TransportError) -> EngineError {
+    match e.kind {
+        TransportErrorKind::Offline => {
+            let mut x = EngineError::new("OFFLINE_ONLY", format!("{op} needs the network")).with_op(op);
+            x.cause = Some(e.message);
+            x
+        }
+        TransportErrorKind::Other => {
+            let mut x = EngineError::new("NETWORK", format!("{op}: file transfer failed")).with_op(op);
+            x.cause = Some(e.message);
+            x.next = Some("check the transport (engineSetTransport) and the file path".into());
+            x
+        }
+    }
+}
+
+/// Uploads one local file to Convex storage; returns the claimed storage id.
+fn upload_file(path: &std::path::Path, ct: &str, jwt: &str, op: &str) -> R<String> {
+    let url = convex("mutation", "files:generateUploadUrl", json!({}), jwt, op)?;
+    let url = url.as_str().ok_or_else(|| EngineError::new("SERVER_REJECTED", "generateUploadUrl returned no url").with_op(op))?;
+    let req = FileRequest { method: "POST".into(), url: url.into(), bearer: String::new(), content_type: ct.into(), upload_file: Some(path.display().to_string()), save_to: None, timeout_ms: 120_000 };
+    let resp = ServerUrlTransport.send_file(&req).map_err(|e| file_err(op, e))?;
+    let parsed: Option<Value> = serde_json::from_str(&resp.body).ok();
+    let sid = parsed.as_ref().and_then(|v| v.get("storageId")).and_then(Value::as_str);
+    let Some(sid) = (if resp.status / 100 == 2 { sid } else { None }) else {
+        let mut x = EngineError::new("NETWORK", format!("{op}: upload failed with http {}", resp.status)).with_op(op);
+        x.cause = Some(resp.body.chars().take(200).collect());
+        x.kind = if resp.status == 429 || resp.status >= 500 { "transient" } else { "unknown" }.into();
+        x.next = Some("retry on the next sync; the upload URL is single-use".into());
+        return Err(x);
+    };
+    let claimed = convex("mutation", "files:claim", json!({"storageId": sid}), jwt, op)?;
+    claimed.as_str().map(String::from).ok_or_else(|| {
+        let mut x = EngineError::new("SERVER_REJECTED", "the file is over the 50 MB limit").with_op(op);
+        x.kind = "invalid".into();
+        x.retry_safe = false;
+        x
+    })
+}
+
+fn cache_name(storage_id: &str) -> String {
+    format!("s_{}", storage_id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect::<String>())
+}
+
+/// Uploads every pending record. Returns (done, still pending). Stops at the first offline/auth failure; a record the
+/// server rejects permanently is dropped (the row keeps its local path, held from sync, and the error is reported).
+pub fn drain_uploads(st: &Store, jwt: &str) -> R<(usize, usize)> {
+    let _g = DRAIN.lock().unwrap();
+    let mut list = pending(st)?;
+    let mut done = 0;
+    let mut i = 0;
+    while i < list.len() {
+        let r = list[i].clone();
+        let (table, id, col, name) = (r["table"].as_str().unwrap_or(""), r["id"].as_str().unwrap_or(""), r["col"].as_str().unwrap_or(""), r["name"].as_str().unwrap_or(""));
+        let file = file_dir(st)?.join(name);
+        if !file.exists() || st.get_live(table, id)?.is_none() {
+            list.remove(i);
+            set_pending(st, &list)?;
+            continue;
+        }
+        let sid = upload_file(&file, content_type(name), jwt, "media.upload")?;
+        let cache = file_dir(st)?.join(cache_name(&sid));
+        let _ = std::fs::rename(&file, &cache);
+        st.write("local", |tx| {
+            let mut f = crate::store::Row::new();
+            f.insert(col.into(), json!(sid));
+            tx.patch(table, id, f).map(|_| ())
+        })?;
+        list.remove(i);
+        set_pending(st, &list)?;
+        done += 1;
+    }
+    Ok((done, list.len()))
+}
+
+fn media_put(st: &Store, a: &Value) -> R<Value> {
+    let target = arg(a, "target")?;
+    let (table, col) = match target {
+        "machine" => ("machines", "photoPath"),
+        "exercise" => ("exercises", "mediaPath"),
+        "progress" => ("measurements", "photoPath"),
+        "machineSetting" => ("", ""),
+        _ => return Err(EngineError::invalid("target must be machine|machineSetting|exercise|progress").with_detail(json!({"arg": "target"}))),
+    };
+    let id = arg(a, "id")?;
+    let uri = arg(a, "fileUri")?;
+    let src = std::path::PathBuf::from(uri.strip_prefix("file://").unwrap_or(uri));
+    let base = src.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let name = format!("{id}-{}-{base}", st.now());
+    let dst = file_dir(st)?.join(&name);
+    std::fs::copy(&src, &dst).map_err(|e| {
         let mut x = EngineError::invalid("cannot read the file to store");
         x.cause = Some(e.to_string());
         x.detail = Some(json!({"fileUri": uri}));
         x
     })?;
-    Ok(json!({"path": null, "queued": true}))
+    if target == "machineSetting" {
+        // The path lives inside the machine's settings JSON, so there is no row to hold: upload now (needs the network).
+        let jwt = jwt_for(a)?;
+        let sid = upload_file(&dst, content_type(&name), &jwt, "media.put")?;
+        let _ = std::fs::rename(&dst, file_dir(st)?.join(cache_name(&sid)));
+        return Ok(json!({"path": sid, "queued": false}));
+    }
+    let local = format!("local:{name}");
+    st.write("local", |tx| {
+        let mut f = crate::store::Row::new();
+        f.insert(col.into(), json!(local));
+        if target == "exercise" {
+            f.insert("mediaType".into(), json!(a.get("kind").and_then(Value::as_str).unwrap_or("image")));
+        }
+        tx.patch(table, id, f).map(|_| ())
+    })?;
+    let mut list = pending(st)?;
+    list.retain(|r| !(r["table"] == table && r["id"] == id && r["col"] == col)); // newest replaces an unsent older one
+    list.push(json!({"table": table, "id": id, "col": col, "name": name}));
+    set_pending(st, &list)?;
+    Ok(finish_upload(st, a, table, id, col, &local))
 }
 
-fn not_supported(op: &str) -> EngineError {
-    let mut x = EngineError::new("INTERNAL", format!("{op}: binary upload is not available in this engine build"));
-    x.kind = "invalid".into();
-    x.retry_safe = true;
-    x.next = Some("the Swift transport must carry raw bytes (a PUT/POST of the file) before photos can upload; use media.put to keep the file locally".into());
-    x
+/// Best-effort immediate upload; offline or no token leaves the record queued for the next sync.
+fn finish_upload(st: &Store, a: &Value, table: &str, id: &str, col: &str, local: &str) -> Value {
+    let jwt = match jwt_for(a) {
+        Ok(j) => j,
+        Err(_) => return json!({"path": local, "queued": true}),
+    };
+    match drain_uploads(st, &jwt) {
+        Ok((_, 0)) => {
+            let path = st.get_live(table, id).ok().flatten().and_then(|r| r.get(col).cloned()).unwrap_or(Value::Null);
+            json!({"path": path, "queued": false})
+        }
+        _ => json!({"path": local, "queued": true}),
+    }
+}
+
+fn media_put_session_photo(st: &Store, a: &Value) -> R<Value> {
+    let sid = arg(a, "sessionId")?;
+    let uri = arg(a, "fileUri")?;
+    let position = a.get("position").and_then(Value::as_i64).unwrap_or(0);
+    let src = std::path::PathBuf::from(uri.strip_prefix("file://").unwrap_or(uri));
+    let id = st.with_reader(|c| crate::store::db::new_uuid(c))?;
+    let base = src.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let name = format!("{id}-{base}");
+    std::fs::copy(&src, file_dir(st)?.join(&name)).map_err(|e| {
+        let mut x = EngineError::invalid("cannot read the file to store");
+        x.cause = Some(e.to_string());
+        x.detail = Some(json!({"fileUri": uri}));
+        x
+    })?;
+    let local = format!("local:{name}");
+    st.write("local", |tx| {
+        let mut f = crate::store::Row::new();
+        f.insert("id".into(), json!(id));
+        f.insert("sessionId".into(), json!(sid));
+        f.insert("path".into(), json!(local));
+        f.insert("position".into(), json!(position));
+        f.insert("mediaType".into(), json!("photo"));
+        tx.put("session_media", f).map(|_| ())
+    })?;
+    let mut list = pending(st)?;
+    list.push(json!({"table": "session_media", "id": id, "col": "path", "name": name}));
+    set_pending(st, &list)?;
+    let _ = finish_upload(st, a, "session_media", &id, "path", &local);
+    st.get_live("session_media", &id)?.map(Value::Object).ok_or_else(|| EngineError::not_found("session_media", &id))
+}
+
+/// Downloads a stored file into the cache so `media.url` can serve it (other-device photos). Needs the network.
+fn media_fetch(st: &Store, a: &Value) -> R<Value> {
+    let path = arg(a, "path")?;
+    if path.starts_with("local:") || path.contains('/') || path.contains("..") {
+        return Ok(json!({"cached": path.starts_with("local:")}));
+    }
+    let dst = file_dir(st)?.join(cache_name(path));
+    if dst.exists() {
+        return Ok(json!({"cached": true}));
+    }
+    let jwt = jwt_for(a)?;
+    let tmp = dst.with_extension("part");
+    let req = FileRequest { method: "GET".into(), url: format!("{BASE}/files/{path}"), bearer: jwt, content_type: String::new(), upload_file: None, save_to: Some(tmp.display().to_string()), timeout_ms: 60_000 };
+    let resp = ServerUrlTransport.send_file(&req).map_err(|e| file_err("media.fetch", e))?;
+    if resp.status / 100 != 2 {
+        let _ = std::fs::remove_file(&tmp);
+        let code = if resp.status == 401 { "AUTH_REQUIRED" } else { "NETWORK" };
+        return Err(EngineError::new(code, format!("media.fetch: http {}", resp.status)).with_op("media.fetch"));
+    }
+    std::fs::rename(&tmp, &dst).map_err(|e| {
+        let mut x = EngineError::new("DB_ERROR", "cannot cache the downloaded file");
+        x.cause = Some(e.to_string());
+        x
+    })?;
+    Ok(json!({"cached": true}))
 }
 
 pub fn call(st: &Store, method: &str, a: &Value) -> R<Value> {
@@ -249,7 +449,8 @@ pub fn call(st: &Store, method: &str, a: &Value) -> R<Value> {
         "exercise.publish" => exercise_publish(st, a),
         "account.delete" => account_delete(st, a),
         "media.put" => media_put(st, a),
-        "media.putSessionPhoto" => Err(not_supported(method)),
+        "media.putSessionPhoto" => media_put_session_photo(st, a),
+        "media.fetch" => media_fetch(st, a),
         _ => Err(EngineError::new("UNKNOWN_METHOD", format!("no online-only method {method}"))),
     }
 }

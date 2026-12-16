@@ -42,6 +42,16 @@ impl HttpTransport for ServerUrlTransport {
         let real = url.replacen(BASE, base.trim_end_matches('/'), 1);
         t.post(&real, bearer, body, timeout_ms)
     }
+    fn send_file(&self, req: &crate::sync::transport::FileRequest) -> Result<HttpResponse, TransportError> {
+        let t = wiring().transport.lock().unwrap().clone().ok_or_else(|| TransportError { kind: TransportErrorKind::Other, message: "no transport set (engineSetTransport)".into() })?;
+        let mut r = req.clone();
+        if r.url.starts_with(BASE) {
+            // `GET <site>/files/<id>` lives on the .convex.site HTTP origin, not .convex.cloud.
+            let base = wiring().server_url.lock().unwrap().clone().filter(|u| !u.is_empty()).ok_or_else(|| TransportError { kind: TransportErrorKind::Other, message: "no server url set".into() })?;
+            r.url = r.url.replacen(BASE, &base.trim_end_matches('/').replace(".convex.cloud", ".convex.site"), 1);
+        }
+        t.send_file(&r)
+    }
 }
 
 pub struct Engine {
@@ -213,6 +223,9 @@ pub fn call_async(method: &str, args_json: &str) -> String {
 }
 pub fn sync_run(jwt: &str) -> String {
     online::remember_jwt(jwt);
+    if let Some(e) = get() {
+        let _ = online::drain_uploads(&e.store, jwt);
+    }
     match get() {
         Some(e) => envelope_ok(e.sync_run(jwt)),
         None => envelope_err(EngineError::new("NOT_BOOTED", "engine not booted"), "sync.run"),

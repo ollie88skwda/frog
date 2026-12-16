@@ -19,6 +19,9 @@ struct Pending {
     set_no: i64,
     weight: Option<f64>,
     reps: Option<f64>,
+    /// Optional (older queues have none): single-value RIR, stored as rir/rirMin/rirMax like the app does.
+    #[serde(default)]
+    rir: Option<f64>,
     unit: String,
     set_type: String,
     logged_at: f64,
@@ -69,7 +72,7 @@ pub fn import_pending(store: &dyn SyncStore, pending_json: &str) -> Result<Impor
             let row = json!({
                 "id": p.id, "sessionExerciseId": p.se_id, "setNo": p.set_no,
                 "setType": if p.set_type == "warmup" { "warmup" } else { "normal" },
-                "weightKg": w, "reps": p.reps, "completed": true, "side": null,
+                "weightKg": w, "reps": p.reps, "rir": p.rir, "rirMin": p.rir, "rirMax": p.rir, "completed": true, "side": null,
                 "createdAt": at, "updatedAt": at, "deletedAt": null,
             });
             tx.upsert_row("set_logs", &row)?;
@@ -88,4 +91,30 @@ pub fn import_pending(store: &dyn SyncStore, pending_json: &str) -> Result<Impor
     }
     rep.remaining_json = serde_json::to_string(&keep).unwrap();
     Ok(rep)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sync::memstore::{uuid, MemStore};
+
+    #[test]
+    fn import_pending_round_trips_rir_and_accepts_old_entries() {
+        let store = MemStore::new(Some("u1"));
+        store.meta_set("snapshotDone", "1").unwrap();
+        store.meta_set("userId", "u1").unwrap();
+        store.put_row("session_exercises", json!({"id": "b1", "deletedAt": null}));
+        let (with, without) = (uuid(), uuid());
+        let q = json!([
+            {"id": with, "sessionId": "s", "seId": "b1", "setNo": 0, "weight": 60.0, "reps": 5, "rir": 2, "unit": "kg", "setType": "normal", "loggedAt": 1_700_000_000_000f64},
+            {"id": without, "sessionId": "s", "seId": "b1", "setNo": 1, "weight": 60.0, "reps": 5, "unit": "kg", "setType": "normal", "loggedAt": 1_700_000_000_000f64},
+        ]);
+        let r = import_pending(&store, &q.to_string()).unwrap();
+        assert_eq!((r.imported, r.orphaned), (2, 0));
+        let row = store.row("set_logs", &with).unwrap();
+        assert_eq!((row["rir"].as_f64(), row["rirMin"].as_f64(), row["rirMax"].as_f64()), (Some(2.0), Some(2.0), Some(2.0)));
+        assert!(store.row("set_logs", &without).unwrap()["rir"].is_null());
+        let queued = store.outbox().into_iter().find(|o| o.row_id == with).unwrap();
+        assert_eq!(queued.row.unwrap()["rir"].as_f64(), Some(2.0));
+    }
 }

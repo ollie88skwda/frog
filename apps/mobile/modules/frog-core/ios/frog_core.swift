@@ -1225,15 +1225,31 @@ public struct HttpRequest: Equatable, Hashable {
     public var headers: [HttpHeader]
     public var body: String?
     public var timeoutMs: UInt32
+    /**
+     * Upload this local file as the raw request body (instead of `body`).
+     */
+    public var bodyFile: String?
+    /**
+     * Write the response body to this local file (response `body` is then empty).
+     */
+    public var saveTo: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(method: String, url: String, headers: [HttpHeader], body: String?, timeoutMs: UInt32) {
+    public init(method: String, url: String, headers: [HttpHeader], body: String?, timeoutMs: UInt32, 
+        /**
+         * Upload this local file as the raw request body (instead of `body`).
+         */bodyFile: String?, 
+        /**
+         * Write the response body to this local file (response `body` is then empty).
+         */saveTo: String?) {
         self.method = method
         self.url = url
         self.headers = headers
         self.body = body
         self.timeoutMs = timeoutMs
+        self.bodyFile = bodyFile
+        self.saveTo = saveTo
     }
 
     
@@ -1256,7 +1272,9 @@ public struct FfiConverterTypeHttpRequest: FfiConverterRustBuffer {
                 url: FfiConverterString.read(from: &buf), 
                 headers: FfiConverterSequenceTypeHttpHeader.read(from: &buf), 
                 body: FfiConverterOptionString.read(from: &buf), 
-                timeoutMs: FfiConverterUInt32.read(from: &buf)
+                timeoutMs: FfiConverterUInt32.read(from: &buf), 
+                bodyFile: FfiConverterOptionString.read(from: &buf), 
+                saveTo: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -1266,6 +1284,8 @@ public struct FfiConverterTypeHttpRequest: FfiConverterRustBuffer {
         FfiConverterSequenceTypeHttpHeader.write(value.headers, into: &buf)
         FfiConverterOptionString.write(value.body, into: &buf)
         FfiConverterUInt32.write(value.timeoutMs, into: &buf)
+        FfiConverterOptionString.write(value.bodyFile, into: &buf)
+        FfiConverterOptionString.write(value.saveTo, into: &buf)
     }
 }
 
