@@ -1,5 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import { BarChart } from "../charts/BarChart";
 import { useEngine, type MonthlyReport, type YearReview } from "../../engine";
 import { radius, useTheme } from "../../theme";
 import { Card, Text } from "../../ui";
@@ -72,6 +73,7 @@ export function MonthlyBody({ month, units }: { month: string; units: "kg" | "lb
         </View>
         {r.narrative.map((n) => <Text key={n} tone="secondary">{n}</Text>)}
       </Slide>
+      {r.trend && r.trend.length > 1 ? <Trend trend={r.trend} units={units} /> : null}
       <Slide title="Personal records" testID="monthly-prs">
         <Text testID="monthly-pr-count" variant="heading">{r.prCount === 0 ? "No PRs this month." : `${r.prCount} new PR${r.prCount === 1 ? "" : "s"}`}</Text>
       </Slide>
@@ -92,6 +94,17 @@ export function MonthlyBody({ month, units }: { month: string; units: "kg" | "lb
         {r.topExercises.length ? <HBars rows={r.topExercises.map((e) => ({ key: e.exerciseId, label: e.name, v: e.sets }))} format={(v) => `${v} sets`} /> : <Text tone="secondary">No exercises logged this month.</Text>}
       </Slide>
     </View>
+  );
+}
+function Trend({ trend, units }: { trend: NonNullable<MonthlyReport["trend"]>; units: "kg" | "lb" }) {
+  const [m, setM] = useState<"sets" | "volume" | "time">("volume");
+  const val = (x: (typeof trend)[number]) => (m === "sets" ? x.sets : m === "time" ? x.durationMs : x.volumeKg);
+  const fmt = (v: number) => (m === "sets" ? `${Math.round(v)} sets` : m === "time" ? `${Math.round(v / 360_000) / 10} h` : fmtVolume(v, units));
+  return (
+    <Slide title="Monthly trend" testID="monthly-trend">
+      <PickerRow tid="monthly-metric" items={[{ key: "volume" as const, label: "Volume" }, { key: "sets" as const, label: "Sets" }, { key: "time" as const, label: "Time" }]} value={m} onChange={setM} />
+      <BarChart testID="monthly-trend-chart" label={`Monthly ${m}`} height={110} format={fmt} bars={trend.map((x) => ({ key: x.month, v: val(x), label: monthLabel(x.month) }))} />
+    </Slide>
   );
 }
 function TrainCell({ day, on }: { day: number; on: boolean }) {

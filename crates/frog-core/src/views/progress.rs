@@ -265,6 +265,10 @@ fn enum_str<T: serde::Serialize>(t: &T) -> Option<String> {
 
 fn verdict_out(v: &Verdict, sessions_logged: i64, no_rir: i64) -> LiftVerdictOut {
     LiftVerdictOut {
+        score_n: v.score.as_ref().map(|s| s.n),
+        score_basis: v.score.as_ref().map(|s| s.basis.clone()),
+        score_raise: v.score.as_ref().map(|s| s.raise.clone()),
+        score_formula: v.score.as_ref().map(|s| s.formula.clone()),
         kind: v.kind.into(),
         word: verdict_word(v).into(),
         state: v.state.and_then(|s| enum_str(&s)),
@@ -459,6 +463,7 @@ fn range_days(range: &str) -> Option<i64> {
         "12w" => Some(84),
         "6m" => Some(182),
         "1y" => Some(365),
+        s if s.ends_with('d') => s[..s.len() - 1].parse().ok(),
         _ => None,
     }
 }
@@ -504,6 +509,13 @@ pub fn get_with(cache: &Cache, src: &dyn ViewSource, env: &ViewEnv, segment: &st
     let h = cache.hist(src);
     let now = env.now;
     let range_s = range.to_string();
+    // "block" scope: since the active program started (else the last 6 weeks), as a day count.
+    let block;
+    let range = if range == "block" {
+        let start = src.programs().iter().filter(|p| p.deleted_at.is_none() && p.active).map(|p| p.created_at).max().unwrap_or(now - 42 * DAY);
+        block = format!("{}d", ((now - start) / DAY).clamp(14, 365));
+        block.as_str()
+    } else { range };
     match segment {
         "overview" => Ok(overview(src, env, &h, range)),
         "strength" => {
@@ -613,6 +625,7 @@ fn overview(src: &dyn ViewSource, env: &ViewEnv, h: &Hist, range: &str) -> Progr
         "12w" => 12,
         "6m" => 26,
         "1y" => 52,
+        s if s.ends_with('d') => (s[..s.len() - 1].parse::<i64>().unwrap_or(84) + 6) / 7,
         _ => 104,
     };
     let first = h.history.iter().fold(now, |m, s| m.min(s.started_at));
@@ -679,7 +692,7 @@ fn overview(src: &dyn ViewSource, env: &ViewEnv, h: &Hist, range: &str) -> Progr
             .into(),
         })
         .collect();
-    ProgressView::Overview { range: range.into(), tiles, muscle_sets, weekly_volume: weekly, bodyweight: bw_series }
+    ProgressView::Overview { range: range.into(), tiles, muscle_sets, weekly_volume: weekly, bodyweight: bw_series, not_counted: Some(NotCounted { no_rir_sets: vol.no_rir_sets, unmapped: vol.unmapped }) }
 }
 
 // ───────────────────────────── coach input ─────────────────────────────

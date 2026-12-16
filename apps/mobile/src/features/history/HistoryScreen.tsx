@@ -7,6 +7,7 @@ import { radius, useTheme } from "../../theme";
 import { Button, EmptyState, Text } from "../../ui";
 import { fmtDate, fmtDuration, fmtVolume } from "./format";
 import { openHistory } from "./nav";
+import { ImportLink } from "./ImportLink";
 import { Page } from "./Page";
 
 const PAGE = 30;
@@ -22,7 +23,7 @@ export function HistoryScreen() {
   return (
     <Page id="screen-history" title="History" back>
       {data && rows.length === 0 ? (
-        <EmptyState title="No sessions yet." body="Start one from Today and it will show up here." />
+        <View style={{ gap: 8 }}><EmptyState title="No sessions yet." body="Start one from Today and it will show up here." /><ImportLink /></View>
       ) : (
         <View style={{ gap: 8 }}>
           {rows.map((s) => {

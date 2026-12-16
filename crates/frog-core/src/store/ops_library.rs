@@ -183,5 +183,14 @@ pub fn register(st: &Store) {
             Ok(Value::Null)
         })
     });
+    // Reorder a session's photos: `ids` = media ids in the new order; positions become 0..n.
+    w!("media.reorderSession", |st, a| {
+        st.write("local", |tx| {
+            for (i, id) in ids(a, "ids")?.iter().enumerate() {
+                tx.patch("session_media", id, row(&[("position", json!(i))]))?;
+            }
+            Ok(Value::Null)
+        })
+    });
     w!("media.deleteSession", |st, a| st.write("local", |tx| tx.soft_delete("session_media", s(a, "id")?).map(|_| Value::Null)));
 }
