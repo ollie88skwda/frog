@@ -16,6 +16,10 @@ pub struct HttpRequest {
     pub headers: Vec<HttpHeader>,
     pub body: Option<String>,
     pub timeout_ms: u32,
+    /// Upload this local file as the raw request body (instead of `body`).
+    pub body_file: Option<String>,
+    /// Write the response body to this local file (response `body` is then empty).
+    pub save_to: Option<String>,
 }
 #[derive(uniffi::Record)]
 pub struct HttpResponse {
@@ -46,12 +50,27 @@ pub trait EngineListener: Send + Sync {
 
 struct Adapter(Arc<dyn HttpTransport>);
 impl SyncTransport for Adapter {
+    fn send_file(&self, r: &crate::sync::transport::FileRequest) -> Result<SyncResponse, SyncError> {
+        let mut headers = vec![];
+        if !r.content_type.is_empty() {
+            headers.push(HttpHeader { name: "Content-Type".into(), value: r.content_type.clone() });
+        }
+        if !r.bearer.is_empty() {
+            headers.push(HttpHeader { name: "Authorization".into(), value: format!("Bearer {}", r.bearer) });
+        }
+        let req = HttpRequest { method: r.method.clone(), url: r.url.clone(), headers, body: None, timeout_ms: r.timeout_ms.min(u32::MAX as u64) as u32, body_file: r.upload_file.clone(), save_to: r.save_to.clone() };
+        match self.0.send(req) {
+            Ok(x) => Ok(SyncResponse { status: x.status, body: x.body }),
+            Err(TransportError::Offline { msg }) | Err(TransportError::Timeout { msg }) => Err(SyncError { kind: TransportErrorKind::Offline, message: msg }),
+            Err(TransportError::Failed { msg }) => Err(SyncError { kind: TransportErrorKind::Other, message: msg }),
+        }
+    }
     fn post(&self, url: &str, bearer: &str, body: &str, timeout_ms: u64) -> Result<SyncResponse, SyncError> {
         let mut headers = vec![HttpHeader { name: "Content-Type".into(), value: "application/json".into() }];
         if !bearer.is_empty() {
             headers.push(HttpHeader { name: "Authorization".into(), value: format!("Bearer {bearer}") });
         }
-        let req = HttpRequest { method: "POST".into(), url: url.into(), headers, body: Some(body.into()), timeout_ms: timeout_ms.min(u32::MAX as u64) as u32 };
+        let req = HttpRequest { method: "POST".into(), url: url.into(), headers, body: Some(body.into()), timeout_ms: timeout_ms.min(u32::MAX as u64) as u32, body_file: None, save_to: None };
         match self.0.send(req) {
             Ok(r) => Ok(SyncResponse { status: r.status, body: r.body }),
             Err(TransportError::Offline { msg }) | Err(TransportError::Timeout { msg }) => Err(SyncError { kind: TransportErrorKind::Offline, message: msg }),

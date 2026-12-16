@@ -79,7 +79,10 @@ final class URLSessionTransport: HttpTransport {
     r.httpBody = req.body?.data(using: .utf8)
     let sem = DispatchSemaphore(value: 0)
     var out: Result<HttpResponse, TransportError> = .failure(.Failed(msg: "no response"))
-    session.dataTask(with: r) { data, resp, error in
+    // Byte transfers: upload a local file as the raw body (streamed from disk) and/or save the response to a file.
+    let upload: URL? = req.bodyFile.map { URL(fileURLWithPath: $0.hasPrefix("file://") ? String($0.dropFirst(7)) : $0) }
+    let saveTo: URL? = req.saveTo.map { URL(fileURLWithPath: $0) }
+    let done: (Data?, URLResponse?, Error?) -> Void = { data, resp, error in
       defer { sem.signal() }
       if let e = error as? URLError {
         switch e.code {
@@ -93,7 +96,22 @@ final class URLSessionTransport: HttpTransport {
       if let error { out = .failure(.Failed(msg: error.localizedDescription)); return }
       let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
       out = .success(HttpResponse(status: UInt16(status), body: String(data: data ?? Data(), encoding: .utf8) ?? ""))
-    }.resume()
+    }
+    if let upload {
+      guard FileManager.default.fileExists(atPath: upload.path) else { throw TransportError.Failed(msg: "upload file missing: \(upload.lastPathComponent)") }
+      session.uploadTask(with: r, fromFile: upload, completionHandler: done).resume()
+    } else if let saveTo {
+      session.downloadTask(with: r) { tmp, resp, error in
+        var status = 0
+        if let tmp, let http = resp as? HTTPURLResponse {
+          status = http.statusCode
+          if (200..<300).contains(status) { try? FileManager.default.removeItem(at: saveTo); try? FileManager.default.moveItem(at: tmp, to: saveTo) }
+        }
+        done(Data(), status == 0 ? nil : resp, error)
+      }.resume()
+    } else {
+      session.dataTask(with: r, completionHandler: done).resume()
+    }
     sem.wait()
     return try out.get()
   }

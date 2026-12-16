@@ -1,4 +1,5 @@
 import { Camera, CaretLeft, CaretLeft as Back, CaretRight, ShareNetwork, Trash } from "phosphor-react-native";
+import { useMediaUrl } from "../../features/media/useMediaUrl";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useEffect, useMemo, useState } from "react";
@@ -117,7 +118,7 @@ export default function Measures() {
 
 function PhotoThumb({ m, onPress, big }: { m: Measurement; onPress?: () => void; big?: boolean }) {
   const { c } = useTheme();
-  const url = useEngine("media.url", { path: m.photoPath ?? "" }).data;
+  const url = useMediaUrl(m.photoPath);
   const size = big ? 280 : 72;
   return (
     <Pressable testID={`photo-thumb-${m.measuredOn}`} accessibilityRole="button" accessibilityLabel={`Photo ${m.measuredOn}`} onPress={onPress} disabled={!onPress}

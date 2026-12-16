@@ -8,6 +8,7 @@ import { useCall, useEngine, useEngineInstance, type EngineError, type HistoryDe
 import { radius, useTheme } from "../../theme";
 import { Button, Card, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
 import { displayWeight, fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, unitLabel } from "./format";
+import { useMediaUrl } from "../media/useMediaUrl";
 import { openSession } from "./nav";
 import { Page } from "./Page";
 import { PostSaveSummary } from "./PostSaveSummary";
@@ -201,10 +202,9 @@ function Photos({ d }: { d: HistoryDetailView }) {
     <View style={{ gap: 8 }}>
       <View testID="history-photos" style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         {d.media.map((m, i) => {
-          const uri = call("media.url", { path: m.path });
           return (
             <View key={m.id} style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: c.hover, overflow: "hidden" }}>
-              {uri ? <Image source={{ uri }} style={{ width: 104, height: 104 }} accessibilityLabel={`Workout photo ${i + 1}`} /> : <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Camera size={28} color={c.text2} /></View>}
+              <PhotoImg path={m.path} i={i} />
               <Pressable testID={`photo-delete-${i}`} accessibilityRole="button" accessibilityLabel={`Delete photo ${i + 1}`} onPress={() => call("media.deleteSession", { id: m.id })}
                 style={{ position: "absolute", top: 0, right: 0, width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
                 <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c.bg, alignItems: "center", justifyContent: "center" }}><X size={16} color={c.text} /></View>
@@ -222,4 +222,10 @@ function Photos({ d }: { d: HistoryDetailView }) {
       {err ? <Text variant="label" tone="danger">{err}</Text> : null}
     </View>
   );
+}
+
+function PhotoImg({ path, i }: { path: string; i: number }) {
+  const { c } = useTheme();
+  const uri = useMediaUrl(path);
+  return uri ? <Image source={{ uri }} style={{ width: 104, height: 104 }} accessibilityLabel={`Workout photo ${i + 1}`} /> : <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Camera size={28} color={c.text2} /></View>;
 }
