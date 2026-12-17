@@ -17,9 +17,9 @@ export function Clock({ startedAt, pausedMs, pausedAt, onPress }: { startedAt: n
   const sec = Math.max(0, (now - startedAt - pausedMs - (pausedAt ? now - pausedAt : 0)) / 1000);
   return (
     <Pressable testID="session-timer" accessibilityRole="button" accessibilityLabel={`Session ${fmtClock(sec)}${pausedAt ? ", paused" : ""}. Workout details`} onPress={onPress}
-      style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 8 }}>
+      style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 8, flexShrink: 1 }}>
       <ClockClockwise size={22} color={c.text2} />
-      <Text variant="bodyStrong" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{width < 390 ? "" : "Session "}{fmtClock(sec)}{pausedAt ? (width < 390 ? " ⏸" : " · paused") : ""}</Text>
+      <Text variant="bodyStrong" tone="secondary" numberOfLines={1} style={{ fontVariant: ["tabular-nums"], flexShrink: 1 }}>{width < 390 || sec >= 36000 ? "" : "Session "}{fmtClock(sec)}{pausedAt ? (width < 390 ? " ⏸" : " · paused") : ""}</Text>
     </Pressable>
   );
 }
