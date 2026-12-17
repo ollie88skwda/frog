@@ -4,6 +4,7 @@ import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { motion, radius, useTheme } from "../theme";
 import { Button } from "./Button";
+import { useModalGate } from "./modalGate";
 import { Glass } from "./Glass";
 import { Text } from "./Text";
 
@@ -15,6 +16,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
   const { height } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
+  const gated = useModalGate(mounted);
   const y = useSharedValue(height);
   useEffect(() => {
     if (visible) { setMounted(true); y.value = withTiming(0, { duration: motion.sheetIn, easing: ease }); }
@@ -23,7 +25,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
   const a = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   const s = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, y.value / height) }));
   return (
-    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={gated} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: "flex-end" }}>
         <Animated.View style={[{ position: "absolute", inset: 0, backgroundColor: c.scrim }, s]}>
           <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
@@ -42,8 +44,9 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
 
 export function Dialog({ visible, onClose, title, body, confirm, onConfirm, danger }: { visible: boolean; onClose: () => void; title: string; body?: string; confirm: string; onConfirm: () => void; danger?: boolean }) {
   const { c } = useTheme();
+  const gated = useModalGate(visible);
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={gated} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center", padding: 24 }} accessibilityViewIsModal>
         <Glass tone="bg" style={{ width: "100%", maxWidth: 400, borderRadius: radius.xl, padding: 24, gap: 12 }}>
           <Text variant="heading" accessibilityRole="header">{title}</Text>

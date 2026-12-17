@@ -4,7 +4,7 @@ import { Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type Id } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, Card, IconButton, Text } from "../../ui";
+import { Button, Card, IconButton, Text, useModalGate } from "../../ui";
 import { fmtDate, fmtDuration, fmtVolume } from "./format";
 import { SharePanel } from "./SharePanel";
 
@@ -13,6 +13,7 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
   const { c } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const gated = useModalGate(true);
   const { data: sum } = useEngine("session.summary", { sessionId });
   const { data: detail } = useEngine("history.detail", { sessionId });
   const { data: page } = useEngine("history.page", { limit: 1 });
@@ -26,7 +27,7 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
   useEffect(() => { if (active >= slides.length) setActive(0); }, [slides.length, active]);
 
   return (
-    <Modal visible animationType="slide" onRequestClose={onDismiss}>
+    <Modal visible={gated} animationType="slide" onRequestClose={onDismiss}>
       <View testID="post-save-summary" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top, paddingBottom: bottom }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, minHeight: 56 }}>
           <Text variant="heading">Nice work</Text>

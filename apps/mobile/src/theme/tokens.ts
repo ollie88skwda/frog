@@ -26,3 +26,6 @@ export const type: Record<Variant, TextStyle & { font: Font }> = {
   num: { fontSize: 22, lineHeight: 28, font: "semibold", fontVariant: ["tabular-nums"] },
   numLg: { fontSize: 34, lineHeight: 40, font: "bold", fontVariant: ["tabular-nums"] },
 };
+
+/** Clearance under tab-screen content for the floating glass tab bar (bar top sits ~80pt above the bottom safe edge). */
+export const TAB_BAR_CLEAR = 84;

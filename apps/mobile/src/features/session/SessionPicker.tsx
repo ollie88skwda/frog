@@ -5,7 +5,7 @@ import { FlatList, Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type ExerciseListItem } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, EmptyState, Text } from "../../ui";
+import { Button, EmptyState, Text, useModalGate } from "../../ui";
 import { buildItems, FilterBar, useExerciseFilter } from "../library/LibraryList";
 import { equipLabel, muscleLabel } from "../library/taxonomy";
 
@@ -13,8 +13,9 @@ import { equipLabel, muscleLabel } from "../library/taxonomy";
 export function SessionPicker({ visible, title, exclude, onPick, onCreate, onClose }: {
   visible: boolean; title: string; exclude?: string[]; onPick: (e: ExerciseListItem) => void; onCreate: (name: string) => void; onClose: () => void;
 }) {
+  const gated = useModalGate(visible);
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
+    <Modal visible={gated} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       {visible ? <Inner {...{ title, exclude, onPick, onCreate, onClose }} /> : null}
     </Modal>
   );

@@ -4,7 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall, useEngine, useEngineInstance, type EngineError, type Id, type SessionView } from "../../engine";
 import { hit, radius, useTheme } from "../../theme";
-import { Button, Text, TextField } from "../../ui";
+import { Button, Text, TextField, useModalGate } from "../../ui";
 import { structureInput, templateChanges } from "./routineDiff";
 import { fmtDuration, fmtTime, fmtVolume } from "../history/format";
 
@@ -28,6 +28,7 @@ function Stepper({ label, onMinus, onPlus }: { label: string; onMinus: () => voi
 export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { visible: boolean; view: SessionView; onClose: () => void; onSaved: (sessionId: Id) => void; onDiscarded: () => void }) {
   const { c } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
+  const gated = useModalGate(visible);
   const call = useCall();
   const engine = useEngineInstance();
   const s = view.session;
@@ -91,7 +92,7 @@ export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { 
   const row = { minHeight: 48, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: "space-between" as const, gap: 12 };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={gated} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: c.scrim, paddingTop: top + 12 }}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 20, paddingRight: 8, minHeight: 52 }}>
