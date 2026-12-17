@@ -12,7 +12,7 @@ import { motion, radius, useTheme } from "../../theme";
 import { Button, Dialog, EmptyState, Glass, Sheet, Skeleton, Text, useToast } from "../../ui";
 import { MachineAttachSheet } from "../machines/MachineAttach";
 import { openSummary } from "../history/nav";
-import { PREF, getPref, getWarmupMethod } from "../settings/device-prefs";
+import { PREF, getPref, getWarmupMethod, usePref } from "../settings/device-prefs";
 import { DetailsSheet } from "./DetailsSheet";
 import { ExerciseMenuSheet, type ExerciseMenuAction } from "./ExerciseMenuSheet";
 import { FinishSheet } from "./FinishSheet";
@@ -33,6 +33,7 @@ import { cancelRestReminder, endWidgetPlan, scheduleRestReminder, useKeepAwakePr
 import { blockUnit, fmtNum, fmtW, kgToUnit } from "./units";
 import { useSetupNote } from "./useSetupNote";
 import { useVoiceLog } from "./useVoiceLog";
+import { compareToLast, structureInput, templateChanges } from "./routineDiff";
 
 const errMsg = (e: unknown) => (e as EngineError | undefined)?.message ?? "Something went wrong. Try again.";
 
@@ -91,6 +92,7 @@ function Session({ view }: { view: SessionView }) {
 
   const nSets = block?.sets.length ?? 0;
   useLayoutEffect(() => { markRowVisible(); }, [nSets]);
+  const [firstPref, setFirstPref] = usePref(PREF.firstSide, "left");
   const menuBlock = blocks.find((b) => b.id === menuBlockId) ?? block;
   const editing = useMemo(() => (block && editId ? block.sets.find((s) => s.id === editId) ?? null : null), [block, editId]);
   useEffect(() => { if (editId && !editing) setEditId(null); }, [editId, editing]);
@@ -158,7 +160,9 @@ function Session({ view }: { view: SessionView }) {
   const done = workDone(block);
   const total = workSetTotal(block, extra[block.id] ?? 0);
   const lastWork = groups.filter((g) => !g.warm).at(-1);
-  const half = !!lastWork && lastWork.sets.length === 1 && lastWork.sets[0]!.side === "left" && uni;
+  const first: "left" | "right" = firstPref === "right" ? "right" : "left";
+  const other = first === "left" ? "right" : "left";
+  const half = !!lastWork && lastWork.sets.length === 1 && lastWork.sets[0]!.side === first && uni;
   const allDone = done >= total && !half && warmQueue.length === 0;
   const ghost = block.ghost[Math.min(done, Math.max(0, block.ghost.length - 1))];
   const plan = planText(block, done);
@@ -221,6 +225,7 @@ function Session({ view }: { view: SessionView }) {
         case "warmup": swapSheet("warmup"); return;
         case "plates": swapSheet("plates"); return;
         case "rest": swapSheet("rest"); return;
+        case "firstSide": setFirstPref(firstPref === "right" ? "left" : "right"); close(); return;
         case "sides": call("exercise.update", { id: b.exercise.id, patch: { laterality: b.exercise.laterality === "unilateral" ? "bilateral" : "unilateral" } }); close(); return;
         case "unit": call("exercise.setUnit", { exerciseId: b.exercise.id, unit: (b.exercise.weightUnit ?? view.units.weight) === "lb" ? "kg" : "lb" }); close(); return;
         case "superset": {
@@ -268,9 +273,19 @@ function Session({ view }: { view: SessionView }) {
     return [done >= 1 && block.nudge ? block.nudge : null, e ? `est. 1RM ${fmtNum(kgToUnit(e, unit))}` : null, ar ? `avg rest ${Math.floor(ar / 60)}:${String(ar % 60).padStart(2, "0")}` : null].filter(Boolean).join(" · ") || null;
   })();
 
+  const lastG = groups.filter((g) => !g.warm).at(-1);
+  const gh = block.ghost[Math.max(0, Math.min(done - 1, block.ghost.length - 1))];
+  const beat = (() => {
+    const s = lastG?.sets[lastG.sets.length - 1];
+    if (!s || !gh) return null;
+    const w = compareToLast(s.weightKg != null ? kgToUnit(s.weightKg, unit) : null, gh.weightKg != null ? kgToUnit(gh.weightKg, unit) : null, unit);
+    const r = compareToLast(s.reps, gh.reps ?? null, "");
+    const up = [w, r].filter((x) => x.state === "up");
+    return up.length ? `${up.map((x) => x.text).join(" · ")} · beat last time` : null;
+  })();
   const leftG = groups.filter((g) => !g.warm).at(-1);
-  const sideNow: "left" | "right" = half ? "right" : "left";
-  const sideSum = (side: "left" | "right") => { const g = leftG && (leftG.sets.length > 1 || leftG.sets[0]!.side) && !(side === "right" && half) ? leftG : null; const s = g?.sets.find((x) => x.side === side); return s ? `${fmtNum(kgToUnit(s.weightKg, unit))} × ${s.reps ?? "–"}` : null; };
+  const sideNow: "left" | "right" = half ? other : first;
+  const sideSum = (side: "left" | "right") => { const g = leftG && (leftG.sets.length > 1 || leftG.sets[0]!.side) && !(side === other && half) ? leftG : null; const s = g?.sets.find((x) => x.side === side); return s ? `${fmtNum(kgToUnit(s.weightKg, unit))} × ${s.reps ?? "–"}` : null; };
 
   return (
     <View testID="screen-session" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top }}>
@@ -299,9 +314,10 @@ function Session({ view }: { view: SessionView }) {
             {pr ? <PrBar text={pr} onClose={() => setPr(null)} /> : null}
             {saveErr ? <ErrorBar text={saveErr.message} onRetry={saveErr.retry} /> : null}
             <SetRow chips={chips} onAdd={() => setExtra((x) => ({ ...x, [block.id]: (x[block.id] ?? 0) + 1 }))} />
-            {uni && !warmHead ? <SideBar left={sideSum("left")} right={half ? null : sideSum("right")} now={sideNow} onLeft={() => leftG && setEditId(leftG.sets.find((s) => s.side === "left")?.id ?? null)} onRight={() => { const r = leftG?.sets.find((s) => s.side === "right"); if (r) setEditId(r.id); }} /> : null}
+            {uni && !warmHead ? <SideBar left={half && other === "left" ? null : sideSum("left")} right={half && other === "right" ? null : sideSum("right")} now={sideNow} first={first} onLeft={() => leftG && setEditId(leftG.sets.find((s) => s.side === "left")?.id ?? null)} onRight={() => { const r = leftG?.sets.find((s) => s.side === "right"); if (r) setEditId(r.id); }} /> : null}
             {warmHead ? <LastTime label="Plan" plan text={`${fmtNum(kgToUnit(warmHead.weightKg, unit))} ${unit} × ${warmHead.reps}`} onUse={null} /> : lastText ? <LastTime label="Last time" text={lastText} onUse={editing ? null : useLast} /> : <LastTime label="Last time" text="No last data" onUse={null} />}
             {groups.map((g, gi) => { const first = g.sets[0]!; const n = g.warm ? 0 : groups.slice(0, gi + 1).filter((x) => !x.warm).length; return <LoggedRow key={first.id} n={n} g={g} text={setText(g, unit, du, block.exercise.exerciseType)} rir={rirText(g)} pr={false} selected={g.sets.some((s) => s.id === editId)} onPress={() => setEditId(first.id)} onDelete={() => deleteSet(first)} />; })}
+            {beat ? <Text testID="session-beat-last" variant="label" weight="semibold" style={{ color: c.accentText }}>{beat}</Text> : null}
             {stats ? <Text variant="label" tone="secondary">{stats}</Text> : null}
             {routineNote ? <Text variant="label" tone="secondary">Routine note: {routineNote}</Text> : null}
             <NoteField value={block.note ?? ""} placeholder={block.lastNote ? `Last time: ${block.lastNote}` : "Add a note for this exercise"} onFocus={() => setKbd(true)} onBlur={() => setKbd(false)}

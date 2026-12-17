@@ -8,6 +8,7 @@ import { loadDrafts, saveDrafts, type Drafts } from "./draft";
 import { baseValues, fieldsOf, groupSets, nextSide, planRir, rirOf, setInput, valuesOfSet, validate, workDone, type WarmSet } from "./model";
 import { mark, markLogStart } from "./perf";
 import { blockUnit } from "./units";
+import { PREF, usePref } from "../settings/device-prefs";
 
 export type Logged = { result: SetLogResult; setId: string; warm: boolean; side: "left" | "right" | null; text: string };
 
@@ -31,7 +32,9 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   const unit = blockUnit(blk, view.units.weight);
   const du = view.units.distance;
   const uni = blk.exercise.laterality === "unilateral";
-  const { side, setNo: sideNo } = edit ? { side: edit.side, setNo: edit.setNo } : warmHead ? { side: null, setNo: null } : nextSide(blk, uni);
+  const [firstPref] = usePref(PREF.firstSide, "left");
+  const firstSide = firstPref === "right" ? "right" : "left";
+  const { side, setNo: sideNo } = edit ? { side: edit.side, setNo: edit.setNo } : warmHead ? { side: null, setNo: null } : nextSide(blk, uni, firstSide);
   const warm = edit ? edit.setType === "warmup" : !!warmHead;
   const fields = useMemo(() => fieldsOf(blk.exercise.exerciseType, warm), [blk.exercise.exerciseType, warm]);
   const setNo = edit ? edit.setNo : sideNo ?? blk.prefill.setNo;
@@ -110,7 +113,7 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   };
 
   const w = warm;
-  const setLabel = edit ? `Edit set ${edit.setNo + 1}${edit.side ? ` · ${edit.side === "left" ? "L" : "R"}` : ""}` : w ? `Warm-up ${groupSets(blk.sets).filter((g) => g.warm).length + 1}` : `Set ${workDone(blk) + (side === "right" ? 0 : 1)}`;
+  const setLabel = edit ? `Edit set ${edit.setNo + 1}${edit.side ? ` · ${edit.side === "left" ? "L" : "R"}` : ""}` : w ? `Warm-up ${groupSets(blk.sets).filter((g) => g.warm).length + 1}` : `Set ${workDone(blk) + (side != null && side !== firstSide ? 0 : 1)}`;
   const rirP = (() => { const p = planRir(blk, workDone(blk)); return p ? p : null; })();
   return (
     <Logger

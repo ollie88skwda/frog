@@ -85,7 +85,7 @@ export function SetRow({ chips, onAdd }: { chips: Chip[]; onAdd: () => void }) {
   );
 }
 
-export function SideBar({ left, right, now, onLeft, onRight }: { left: string | null; right: string | null; now: "left" | "right"; onLeft: () => void; onRight: () => void }) {
+export function SideBar({ left, right, now, first = "left", onLeft, onRight }: { left: string | null; right: string | null; now: "left" | "right"; first?: "left" | "right"; onLeft: () => void; onRight: () => void }) {
   const { c } = useTheme();
   const half = (label: string, sum: string | null, on: boolean, press: () => void) => (
     <Pressable testID={`session-side-${label.toLowerCase()}`} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${label}${sum ? `, ${sum}` : ""}`} onPress={press}
@@ -94,7 +94,8 @@ export function SideBar({ left, right, now, onLeft, onRight }: { left: string | 
       <Text variant="label" weight="semibold" numberOfLines={1} style={{ color: on ? c.onAccent : c.text }}>{sum ? `${label} · ${sum}` : label}</Text>
     </Pressable>
   );
-  return <View style={{ flexDirection: "row", gap: 8 }}>{half("Left", left, now === "left", onLeft)}{half("Right", right, now === "right", onRight)}</View>;
+  const L = half("Left", left, now === "left", onLeft), R = half("Right", right, now === "right", onRight);
+  return <View style={{ flexDirection: "row", gap: 8 }}>{first === "right" ? <>{R}{L}</> : <>{L}{R}</>}</View>;
 }
 
 export function LastTime({ label, text, plan, onUse }: { label: string; text: string; plan?: boolean; onUse: (() => void) | null }) {

@@ -36,6 +36,7 @@ export const PREF = {
   keepAwake: "keepAwake", // default off
   warmupMethod: "warmupMethod", // JSON [{pct,reps}]
   changelogLastSeen: "changelogLastSeen",
+  firstSide: "firstSide", // left | right (default left), which side a one-sided set starts on
 } as const;
 
 export type WarmupStep = { pct: number; reps: number };

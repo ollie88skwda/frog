@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useCall, useEngineInstance, type EngineError, type Id, type SessionView } from "../../engine";
+import { useCall, useEngine, useEngineInstance, type EngineError, type Id, type SessionView } from "../../engine";
 import { hit, radius, useTheme } from "../../theme";
 import { Button, Text, TextField } from "../../ui";
+import { structureInput, templateChanges } from "./routineDiff";
 import { fmtDuration, fmtTime, fmtVolume } from "../history/format";
 
 const MAX_PHOTOS = 3;
@@ -33,6 +34,9 @@ export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { 
   const [title, setTitle] = useState(s.title ?? "");
   const [notes, setNotes] = useState(s.notes ?? "");
   const [update, setUpdate] = useState(true);
+  const [updateStructure, setUpdateStructure] = useState(false);
+  const { data: detail } = useEngine("routine.detail", { routineId: (s.routineId ?? "") as Id });
+  const changes = s.routineId && detail ? templateChanges(view.blocks, detail) : [];
   const [editStart, setEditStart] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,6 +74,7 @@ export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { 
     setBusy(true); setError(null);
     try {
       call("session.finish", { sessionId: s.id, input: { title: title.trim() || null, notes: notes.trim() || null, updateRoutineValues: s.routineId ? update : false } });
+      if (s.routineId && updateStructure && detail && changes.length) call("routine.update", { routineId: s.routineId, input: structureInput(view.blocks, detail) });
       onSaved(s.id);
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
@@ -145,6 +150,16 @@ export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { 
                   <Text variant="caption" tone="secondary">Use today's sets as the new targets.</Text>
                 </View>
                 <Switch testID="finish-update-routine" accessibilityLabel="Update routine values" value={update} onValueChange={setUpdate} trackColor={{ true: c.accent, false: c.field }} />
+              </View>
+            ) : null}
+            {changes.length ? (
+              <View testID="finish-template-changes" style={{ gap: 8, borderRadius: radius.md, backgroundColor: c.subtle, padding: 12 }}>
+                <Text variant="bodyStrong">Save these changes to the routine?</Text>
+                {changes.map((x) => <Text key={x} variant="label" tone="secondary">• {x}</Text>)}
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <Button testID="finish-update-structure" label="Yes, update routine" kind={updateStructure ? "ink" : "ghost"} onPress={() => setUpdateStructure(true)} style={{ flex: 1 }} />
+                  <Button testID="finish-keep-original" label="No, just today" kind={updateStructure ? "ghost" : "ink"} onPress={() => setUpdateStructure(false)} style={{ flex: 1 }} />
+                </View>
               </View>
             ) : null}
             {error ? <Text variant="label" tone="danger" accessibilityLiveRegion="polite">{error}</Text> : null}

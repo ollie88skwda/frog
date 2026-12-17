@@ -74,11 +74,11 @@ export function workSetTotal(b: SessionBlockView, extra: number): number {
 export const workDone = (b: SessionBlockView) => groupSets(b.sets).filter((g) => !g.warm).length;
 
 /** Current side to log for a unilateral block: right when the last working group has only a left set. */
-export function nextSide(b: SessionBlockView, unilateral: boolean): { side: SetSide | null; setNo: number | null } {
+export function nextSide(b: SessionBlockView, unilateral: boolean, first: "left" | "right" = "left"): { side: SetSide | null; setNo: number | null } {
   if (!unilateral) return { side: null, setNo: null };
   const g = groupSets(b.sets.filter((s) => s.setType !== "warmup")).at(-1);
-  if (g && g.sets.length === 1 && g.sets[0]!.side === "left") return { side: "right", setNo: g.no };
-  return { side: "left", setNo: null };
+  if (g && g.sets.length === 1 && g.sets[0]!.side === first) return { side: first === "left" ? "right" : "left", setNo: g.no };
+  return { side: first, setNo: null };
 }
 
 /** Display values for the next set: warm-up head, else engine prefill (RIR source included). */
