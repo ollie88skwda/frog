@@ -110,7 +110,7 @@ export function CalendarScreen() {
 function SessionRow({ id, onPress }: { id: string; onPress: () => void }) {
   const { c } = useTheme();
   const { data } = useEngine("history.detail", { sessionId: id });
-  return <Row title={data?.session.title ?? "Workout"} sub={data ? fmtTime(data.session.startedAt) : ""} onPress={onPress} right={<CaretRight size={20} color={c.text2} />} />;
+  return <Row title={data?.session.title ?? "Workout"} sub={data ? `${fmtTime(data.session.startedAt)} · ${data.session.endedAt != null ? "Done" : "In progress"}` : ""} onPress={onPress} right={<CaretRight size={20} color={c.text2} />} />;
 }
 
 function YearGrid({ year, onPick }: { year: number; onPick: (m0: number) => void }) {

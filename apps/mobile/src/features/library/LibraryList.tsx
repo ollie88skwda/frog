@@ -8,6 +8,7 @@ import { fontFamily, radius, useTheme } from "../../theme";
 import { Button, Chip, EmptyState, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
 import { DotsThree } from "phosphor-react-native";
 import { useCall } from "../../engine";
+import { InfoTip } from "../lessons/InfoTip";
 import { MenuRow, useAttempt } from "../plan/parts";
 import { equipLabel, EQUIPMENT, MUSCLES, muscleLabel, REGIONS } from "./taxonomy";
 
@@ -59,6 +60,7 @@ export function FilterBar({ f, searchID = "library-search", autoFocus }: { f: Ex
           selectionColor={c.accentText} style={{ flex: 1, minHeight: 48, fontSize: 17, fontFamily: fontFamily.regular, color: c.text }} />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <View style={{ justifyContent: "center" }}><InfoTip id="quality" /></View>
         <Chip label="Favorites" selected={f.favoritesOnly} onPress={() => f.setFav(!f.favoritesOnly)} />
         <Chip label="Custom" selected={f.customOnly} onPress={() => f.setCustom(!f.customOnly)} />
         {REGIONS.map((r) => <Chip key={r.key} label={r.label} selected={f.region === r.key} onPress={() => { f.setRegion(f.region === r.key ? null : r.key); f.setMuscle(null); }} />)}

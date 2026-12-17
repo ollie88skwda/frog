@@ -43,6 +43,9 @@ fn trainer_routines_apply_progression_parse_and_meter() {
     let a = json!({"answers": answers(json!([1, 3, 5]))});
     let b = store.call("program.build", &a).unwrap();
     let t = store.call("trainer.get", &json!({})).unwrap();
+    let rep = &t["report"];
+    assert!(rep["totals"]["workouts"].is_number() && rep["consistency"].as_array().unwrap().len() == 8, "trainer.get carries the web progress report");
+    assert!(rep["exerciseFlags"].as_array().unwrap().len() > 0);
     let routines = t["routines"].as_array().unwrap();
     assert_eq!(routines.len(), b["routineIds"].as_array().unwrap().len());
     let rid = routines[0]["routineId"].as_str().unwrap();

@@ -3,7 +3,8 @@ import { useRouter } from "expo-router";
 import { DotsThree } from "phosphor-react-native";
 import { useState } from "react";
 import { View } from "react-native";
-import { useCall, useEngine, type SwapOption, type TrainerExercise, type TrainerRoutine } from "../../engine";
+import { useCall, useEngine, type SwapOption, type TrainerExercise, type TrainerReport, type TrainerRoutine } from "../../engine";
+import { useTheme } from "../../theme";
 import { Button, Dialog, EmptyState, IconButton, Sheet, Text, useToast } from "../../ui";
 import { fmtWeight, useWeightUnit } from "./format";
 import { Page } from "./Page";
@@ -11,6 +12,7 @@ import { Block as Box, MenuRow, Pill, useAttempt } from "./parts";
 
 const Block = ({ testID, children }: { testID?: string; children: React.ReactNode }) => <View testID={testID}><Box>{children}</Box></View>;
 import { useStartRoutine } from "./RoutinesList";
+import { ProgramSettingsSheet } from "./ProgramSettings";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -27,6 +29,7 @@ export function TrainerScreen() {
   const [menu, setMenu] = useState(false);
   const [rm, setRm] = useState(false);
   const [regen, setRegen] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [replace, setReplace] = useState<{ routineId: string; ex: TrainerExercise } | null>(null);
   const [alts, setAlts] = useState<SwapOption[]>([]);
   const p = t?.program ?? null;
@@ -93,6 +96,7 @@ export function TrainerScreen() {
               ))}
             </>
           ) : <Text tone="secondary">Flexible: train when you can, the trainer picks the neglected session.</Text>}
+          {t.report ? <ProgressReport r={t.report} u={u} /> : null}
           {bw.length > 1 ? (
             <Block testID="trainer-bodyweight">
               <Text variant="caption" tone="secondary">BODYWEIGHT</Text>
@@ -115,10 +119,12 @@ export function TrainerScreen() {
         </>
       )}
       <Sheet visible={menu} onClose={() => setMenu(false)} title="Program">
+        <MenuRow testID="trainer-settings" label="Program settings" sub="Schedule, goal, equipment, time" onPress={() => { setMenu(false); setTimeout(() => setSettings(true), 350); }} />
         <MenuRow testID="trainer-edit" label="Edit program" sub="Slots, sets, deload" onPress={() => { setMenu(false); router.push({ pathname: "/programs/build", params: { edit: "1" } }); }} />
         <MenuRow testID="trainer-rebuild" label="Regenerate program" sub="Rebuild from new answers" onPress={() => { setMenu(false); setRegen(true); }} />
         <MenuRow testID="trainer-remove" label="Remove this program" danger onPress={() => { setMenu(false); setRm(true); }} />
       </Sheet>
+      {p ? <ProgramSettingsSheet visible={settings} program={p} onClose={() => setSettings(false)} /> : null}
       <Sheet visible={!!replace} onClose={() => setReplace(null)} title={replace ? `Replace ${replace.ex.name}` : undefined}>
         {alts.length === 0 ? <Text tone="secondary">No alternatives found.</Text> : alts.map((o) => <MenuRow key={o.exerciseId} testID={`replace-${o.exerciseId}`} label={o.name} sub={o.equipment ?? undefined} onPress={() => doReplace(o)} />)}
       </Sheet>
@@ -156,6 +162,46 @@ function RoutineCard({ r, u, primary, onStart, onApply, onReplace, onExclude }: 
         <MenuRow testID="trainer-ex-replace" label="Replace exercise" onPress={() => { const e = open!; setOpen(null); setTimeout(() => onReplace(e), 350); }} />
         <MenuRow testID="trainer-ex-exclude" label="Don't recommend again" onPress={() => { const e = open!; setOpen(null); onExclude(e); }} />
       </Sheet>
+    </Block>
+  );
+}
+
+function ProgressReport({ r, u }: { r: TrainerReport; u: "kg" | "lb" }) {
+  const { c } = useTheme();
+  const maxS = Math.max(1, ...r.consistency.map((w) => w.sessions));
+  const stat = (label: string, value: string) => (
+    <View key={label} style={{ flex: 1, minWidth: 120, gap: 2 }}><Text variant="caption" tone="secondary">{label.toUpperCase()}</Text><Text variant="bodyStrong">{value}</Text></View>
+  );
+  const flagTone = (s: string) => (s === "progressing" ? "accent" : s === "maintaining" ? "neutral" : "attn") as "accent" | "neutral" | "attn";
+  return (
+    <Block testID="progress-report">
+      <Text variant="caption" tone="secondary">PROGRESS REPORT</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+        {stat("Workouts", String(r.totals.workouts))}
+        {stat("Time", `${Math.round(r.totals.durationMs / 3_600_000)}h`)}
+        {stat("Volume", fmtWeight(r.totals.volumeKg, u))}
+        {stat("Sets", String(Math.round(r.totals.sets)))}
+      </View>
+      <Text variant="label" tone="secondary">Weekly consistency (8 weeks)</Text>
+      <View testID="consistency-bars" accessibilityLabel={`Sessions per week, last 8 weeks: ${r.consistency.map((w) => w.sessions).join(", ")}`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 4, height: 56 }}>
+        {r.consistency.map((w, i) => <View key={i} style={{ flex: 1, height: Math.max(4, (w.sessions / maxS) * 52), borderRadius: 3, backgroundColor: w.sessions ? c.accent : c.hover }} />)}
+      </View>
+      {r.regionSets.length ? (<>
+        <Text variant="label" tone="secondary">Sets per region, last 7 days (aim 10-20)</Text>
+        {r.regionSets.map((x) => (
+          <View key={x.region} testID={`trainer-region-${x.region}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 }}>
+            <Text variant="label" style={{ width: 84 }} numberOfLines={1}>{x.label}</Text>
+            <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: c.hover }}><View style={{ width: `${Math.min(1, x.sets / 20) * 100}%`, height: 6, borderRadius: 3, backgroundColor: x.sets >= 10 && x.sets <= 20 ? c.accent : c.field }} /></View>
+            <Text variant="label" tone="secondary" style={{ width: 36, textAlign: "right", fontVariant: ["tabular-nums"] }}>{Math.round(x.sets * 10) / 10}</Text>
+          </View>
+        ))}
+      </>) : null}
+      {r.exerciseFlags.length ? (<>
+        <Text variant="label" tone="secondary">Exercise progression</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {r.exerciseFlags.map((f) => <Pill key={f.exerciseId} label={`${f.name} · ${f.status === "no_data" ? "no data" : f.status}`} tone={flagTone(f.status)} />)}
+        </View>
+      </>) : null}
     </Block>
   );
 }

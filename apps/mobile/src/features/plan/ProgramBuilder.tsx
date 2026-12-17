@@ -13,7 +13,7 @@ import { SegBar } from "./SegBar";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const GYM = ["barbell", "ez_bar", "dumbbell", "machine", "cable", "bodyweight", "plate", "other"];
-const DEFAULT: BuilderAnswers = { schedule: { kind: "interval", everyDays: 2 }, goal: "muscle", status: "intermediate", equipment: GYM, minutes: 60 };
+export const DEFAULT: BuilderAnswers = { schedule: { kind: "interval", everyDays: 2 }, goal: "muscle", status: "intermediate", equipment: GYM, minutes: 60 };
 const SCHEDULES: { id: string; label: string; hint: string; schedule: BuilderAnswers["schedule"] }[] = [
   { id: "eod", label: "Every other day", hint: "About 3-4 a week. Oliver's method.", schedule: { kind: "interval", everyDays: 2 } },
   { id: "3", label: "3 fixed days", hint: "Mon, Wed, Fri", schedule: { kind: "weekdays", days: [1, 3, 5] } },
@@ -39,7 +39,7 @@ const EQUIP: { id: string; label: string; hint: string; equipment: string[] }[] 
   { id: "bodyweight", label: "Bodyweight", hint: "No equipment", equipment: ["bodyweight"] },
 ];
 const MINUTES = [30, 45, 60, 75, 90];
-const STEPS = ["Schedule", "Goal", "Experience", "Equipment", "Time"];
+export const STEPS = ["Schedule", "Goal", "Experience", "Equipment", "Time"];
 const REP_PRESETS: { label: string; reps: [number, number] }[] = [{ label: "Compound 4-8", reps: [4, 8] }, { label: "Heaviest 4-7", reps: [4, 7] }, { label: "Isolation 10-15", reps: [10, 15] }];
 const RIR_PRESETS: { label: string; rir: [number, number] }[] = [{ label: "1-3 (default)", rir: [1, 3] }, { label: "0-1 (last set)", rir: [0, 1] }, { label: "3-4 (deload)", rir: [3, 4] }];
 
@@ -252,7 +252,7 @@ function Option({ label, hint, on, onPress, testID }: { label: string; hint?: st
   );
 }
 
-function Wizard({ step, a, set }: { step: number; a: BuilderAnswers; set: (a: BuilderAnswers) => void }) {
+export function Wizard({ step, a, set }: { step: number; a: BuilderAnswers; set: (a: BuilderAnswers) => void }) {
   if (step === 0) {
     const id = scheduleId(a.schedule);
     return (

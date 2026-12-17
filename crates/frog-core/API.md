@@ -201,6 +201,6 @@ All in `crates/frog-core/src/engine/plan.rs`; logic stays in `frog-domain` (gene
 | `program.swapOptions {...same, session, slot}` | R | ranked swap candidates for a slot (frog-domain `rank_swaps`) |
 | `trainer.alternatives {routineExerciseId}` | R | ranked replacements |
 | `trainer.applyProgression {routineId}` | W | writes overload next weights into `routine_sets.targetWeightKg` |
-| `trainer.get` | R | now also returns optional `routines[]` (per program routine overload read model) |
+| `trainer.get` | R | now also returns optional `routines[]` (per program routine overload read model) and `report` (web Progress report: `totals{workouts,durationMs,volumeKg,sets}`, 8-week `consistency`, 7-day `regionSets`, `exerciseFlags`) |
 | `routine.parse {text}` | R | `parse_routine_text` + confident/untied name match, 50 exercise / 20 set caps |
 | `routine.meter {folderId, routineId?, draft}` | R | weekly-sets meter for a routine draft vs its program folder siblings |

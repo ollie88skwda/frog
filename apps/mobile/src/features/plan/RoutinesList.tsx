@@ -5,6 +5,7 @@ import { useMemo, useState, type ReactElement } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useCall, useEngine, type Id, type RoutineFolder, type RoutineListItem } from "../../engine";
 import { useTheme } from "../../theme";
+import { ImportLink } from "../history/ImportLink";
 import { Button, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
 import { DragList } from "./DragList";
 import { ago } from "./format";
@@ -101,7 +102,10 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
           </View>
         ) : null}
         {!reorder && routines.length === 0 && folders.length === 0 ? (
+          <>
           <EmptyState title="No routines yet" body="Build one to make every session start pre-filled." action="Build a routine" onAction={() => router.push("/routines/new")} />
+          <ImportLink />
+          </>
         ) : null}
         {!reorder ? folders.map((f) => {
           const list = byFolder.get(f.id) ?? [];

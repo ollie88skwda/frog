@@ -14,6 +14,7 @@ import { DeleteAccountSection, SignOutSection } from "../auth/AccountSections";
 import { LEGAL } from "../auth/legal-links";
 import { ExportSection } from "../export/ExportSection";
 import { errMsg } from "../plan/parts";
+import { SyncRetryRow } from "./SyncRetryRow";
 import { TokensSection } from "../tokens/TokensSection";
 import { CHANGELOG_LATEST } from "./changelog-latest";
 import { PREF, getPref, setPref, useBoolPref, usePref, useWarmupMethod } from "./device-prefs";
@@ -87,6 +88,7 @@ export function SettingsScreen() {
       </Group>
 
       <Group title="Data">
+        <SyncRetryRow />
         <NotificationsSection />
         <ExportSection />
         <Section title="Import" hint="Bring workouts from Hevy, Strong, Fitbod, a Frog export, or pasted text.">

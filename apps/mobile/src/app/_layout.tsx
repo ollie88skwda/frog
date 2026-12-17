@@ -20,7 +20,7 @@ function Shell() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="session" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom", gestureEnabled: false }} />
         <Stack.Screen name="settings" />
-        <Stack.Screen name="dev/kit" />
+        {__DEV__ ? <Stack.Screen name="dev/kit" /> : null}
       </Stack>
     </>
   );

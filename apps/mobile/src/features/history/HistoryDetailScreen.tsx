@@ -1,3 +1,4 @@
+import { InfoTip } from "../lessons/InfoTip";
 import { useRouter } from "expo-router";
 import { ArrowLeft, ArrowRight, Camera, CalendarBlank, Copy, DotsThree, ListPlus, Minus, PencilSimple, Plus, ShareNetwork, Trash, X } from "phosphor-react-native";
 import { randomUUID } from "expo-crypto";
@@ -317,7 +318,7 @@ function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { se
       <View style={{ flexDirection: "row", gap: 12 }}>
         <View style={{ flex: 1 }}><TextField testID="set-edit-weight" label={`Weight (${unitLabel(units)})`} value={w} onChangeText={setW} keyboardType="decimal-pad" selectTextOnFocus /></View>
         <View style={{ flex: 1 }}><TextField testID="set-edit-reps" label="Reps" value={r} onChangeText={setR} keyboardType="number-pad" selectTextOnFocus /></View>
-        <View style={{ flex: 1 }}><TextField testID="set-edit-rir" label="RIR" value={rir} onChangeText={setRir} keyboardType="decimal-pad" selectTextOnFocus /></View>
+        <View style={{ flex: 1 }}><View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}><InfoTip id="rir" /></View><TextField testID="set-edit-rir" label="RIR" value={rir} onChangeText={setRir} keyboardType="decimal-pad" selectTextOnFocus /></View>
       </View>
       <Button testID="set-edit-save" full label="Save" kind="ink" onPress={() => { const wv = parseNum(w); onSave({ weightKg: wv == null ? null : units === "lb" ? wv * KG_PER_LB : wv, reps: parseNum(r), rir: parseNum(rir) }); }} />
       <Button testID="set-edit-delete" full label="Delete set" kind="ghost" onPress={onDelete} />

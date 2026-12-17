@@ -15,6 +15,8 @@ import { DragList } from "./DragList";
 import type { PasteLine, RoutineMeter } from "../../engine";
 import { Block, MenuRow, NumField, Pill, useAttempt } from "./parts";
 import { Page } from "./Page";
+import { AdjustField, REPS_DELTAS, REPS_DELTAS_COMPACT, WEIGHT_DELTAS } from "./Adjust";
+import { InfoTip } from "../lessons/InfoTip";
 
 type Menu = { kind: "ex"; key: string } | { kind: "set"; key: string; set: string } | null;
 type Unmatched = { id: string; name: string; sets: number; reps: number; repsMax: number | null };
@@ -293,20 +295,30 @@ function ExCard({ e, i, u, patchSet, patchEx, onMenu }: { e: DEx; i: number; u: 
               <View style={{ flex: 1 }} />
               <IconButton testID={`routine-ex-${i}-set-${si}-menu`} icon={DotsThree} label="Set options" onPress={() => onMenu({ kind: "set", key: e.key, set: s.key })} />
             </View>
-            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-              {f.weight ? <NumField testID={`routine-ex-${i}-set-${si}-weight`} label={`Weight (${u})${uni ? " · both sides" : ""}`} value={s.weight} onChange={(v) => patchSet(e.key, s.key, { weight: v })} flex={2} /> : null}
-              {f.reps && !uni ? <NumField testID={`routine-ex-${i}-set-${si}-reps`} label="Reps" value={s.reps} onChange={(v) => patchSet(e.key, s.key, { reps: v })} keyboard="number-pad" /> : null}
-              {f.reps && uni ? <>
-                <NumField testID={`routine-ex-${i}-set-${si}-reps-l`} label="Left reps" value={s.reps} onChange={(v) => patchSet(e.key, s.key, { reps: v })} keyboard="number-pad" />
-                <NumField testID={`routine-ex-${i}-set-${si}-reps-r`} label="Right reps" value={s.reps} onChange={(v) => patchSet(e.key, s.key, { reps: v })} keyboard="number-pad" />
-              </> : null}
-              {f.reps ? <NumField testID={`routine-ex-${i}-set-${si}-reps-max`} label="Reps max" placeholder="opt." value={s.repsMax} onChange={(v) => patchSet(e.key, s.key, { repsMax: v })} keyboard="number-pad" /> : null}
-              {f.duration ? <NumField testID={`routine-ex-${i}-set-${si}-time`} label="Time (mm:ss)" value={s.dur} onChange={(v) => patchSet(e.key, s.key, { dur: v })} keyboard="default" /> : null}
-              {f.distance ? <NumField testID={`routine-ex-${i}-set-${si}-dist`} label={u === "lb" ? "Miles" : "Km"} value={s.dist} onChange={(v) => patchSet(e.key, s.key, { dist: v })} /> : null}
-              {f.reps ? <NumField testID={`routine-ex-${i}-set-${si}-rir-min`} label="RIR min" value={s.rirMin} onChange={(v) => patchSet(e.key, s.key, { rirMin: v })} keyboard="number-pad" /> : null}
-              {f.reps ? <NumField testID={`routine-ex-${i}-set-${si}-rir-max`} label="RIR max" value={s.rirMax} onChange={(v) => patchSet(e.key, s.key, { rirMax: v })} keyboard="number-pad" /> : null}
+            <View style={{ gap: 8 }}>
+              {f.weight ? <AdjustField testID={`routine-ex-${i}-set-${si}-weight`} label={`Weight (${u})${uni ? " · both sides" : ""}`} value={s.weight} onChange={(v) => patchSet(e.key, s.key, { weight: v })} deltas={WEIGHT_DELTAS} /> : null}
+              {f.reps && !uni ? <AdjustField testID={`routine-ex-${i}-set-${si}-reps`} label="Reps" integer value={s.reps} onChange={(v) => patchSet(e.key, s.key, { reps: v })} deltas={REPS_DELTAS} /> : null}
+              {f.reps && uni ? <View style={{ gap: 4 }}>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <Text testID={`routine-ex-${i}-set-${si}-side-l`} variant="caption" tone="secondary" weight="semibold" style={{ flex: 1 }}>LEFT</Text>
+                  <Text testID={`routine-ex-${i}-set-${si}-side-r`} variant="caption" tone="secondary" weight="semibold" style={{ flex: 1 }}>RIGHT</Text>
+                </View>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <AdjustField compact integer testID={`routine-ex-${i}-set-${si}-reps-l`} label="Reps" value={s.reps} onChange={(v) => patchSet(e.key, s.key, { reps: v })} deltas={REPS_DELTAS_COMPACT} />
+                  <AdjustField compact integer testID={`routine-ex-${i}-set-${si}-reps-r`} label="Reps" value={s.reps} onChange={(v) => patchSet(e.key, s.key, { reps: v })} deltas={REPS_DELTAS_COMPACT} />
+                </View>
+              </View> : null}
+              <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+                {f.reps ? <NumField testID={`routine-ex-${i}-set-${si}-reps-max`} label="Reps max (optional)" placeholder="opt." value={s.repsMax} onChange={(v) => patchSet(e.key, s.key, { repsMax: v })} keyboard="number-pad" /> : null}
+                {f.duration ? <NumField testID={`routine-ex-${i}-set-${si}-time`} label="Time (mm:ss)" value={s.dur} onChange={(v) => patchSet(e.key, s.key, { dur: v })} keyboard="default" /> : null}
+                {f.distance ? <NumField testID={`routine-ex-${i}-set-${si}-dist`} label={u === "lb" ? "Miles" : "Km"} value={s.dist} onChange={(v) => patchSet(e.key, s.key, { dist: v })} /> : null}
+              </View>
+              {f.reps ? <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
+                <View style={{ justifyContent: "flex-end", minHeight: 48 }}><View style={{ flexDirection: "row", alignItems: "center" }}><Text variant="caption" tone="secondary">RIR</Text><InfoTip id="rir" /></View></View>
+                <NumField testID={`routine-ex-${i}-set-${si}-rir-min`} label="Min" value={s.rirMin} onChange={(v) => patchSet(e.key, s.key, { rirMin: v })} keyboard="number-pad" />
+                <NumField testID={`routine-ex-${i}-set-${si}-rir-max`} label="Max" value={s.rirMax} onChange={(v) => patchSet(e.key, s.key, { rirMax: v })} keyboard="number-pad" />
+              </View> : null}
             </View>
-            {uni ? <Text variant="caption" tone="secondary">Same target both sides (one reps target per set). Log a different result per side in the session.</Text> : null}
             {prev && f.weight && s.weight !== "" && s.weight === prev.weight ? <Text variant="caption" tone="secondary">same as set {si}</Text> : null}
           </View>
         );
