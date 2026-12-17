@@ -52,8 +52,8 @@ export function Logger(p: LoggerProps) {
         <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
           <Pressable testID="session-logger-peek" accessibilityRole="button" accessibilityLabel={`${sum}${rirTxt}. Open logger`} onPress={() => p.onState("open")}
             style={{ flex: 1, minHeight: 52, borderRadius: radius.lg, backgroundColor: c.subtle, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 8 }}>
-            <Text variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 0, fontVariant: ["tabular-nums"] }}>{sum}</Text>
-            {rirTxt ? <Text variant="label" tone="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>{rirTxt.replace(" · ", "")}</Text> : null}
+            <Text variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontVariant: ["tabular-nums"] }}>{sum}</Text>
+            {rirTxt ? <Text variant="label" tone="secondary" numberOfLines={1} style={{ flexShrink: 0 }}>{rirTxt.replace(" · ", "")}</Text> : null}
             <View style={{ flex: 1 }} />
             {rirTxt ? null : <CaretUp size={22} color={c.text2} weight="bold" />}
           </Pressable>
