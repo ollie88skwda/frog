@@ -104,8 +104,8 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
         <MenuRow testID="exercise-duplicate" label={e.isCustom && e.ownerId === null ? "Make a private copy" : e.isCustom ? "Duplicate exercise" : "Customise this exercise"} onPress={dup} />
         <Switch2 testID="exercise-excluded" label="Keep out of generated programs" value={d.prefs.generatorExcluded} onChange={(v) => attempt(() => call("exercise.setExcluded", { exerciseId: e.id, excluded: v }))} />
         <MenuRow label={`Weight unit: ${d.prefs.weightUnit ?? "default"}`} sub="Tap to cycle default, kg, lb" onPress={() => attempt(() => call("exercise.setUnit", { exerciseId: e.id, unit: d.prefs.weightUnit == null ? "kg" : d.prefs.weightUnit === "kg" ? "lb" : null }))} />
-        {own && !d.hasLoggedSets ? <MenuRow testID="exercise-archive" label="Archive" danger onPress={() => { setMenu(false); setDel(true); }} /> : null}
-        {own && d.hasLoggedSets ? <MenuRow testID="exercise-archive" label="Archive" danger onPress={() => { setMenu(false); setDel(true); }} /> : null}
+        {own && !d.hasLoggedSets ? <MenuRow testID="exercise-archive" label="Archive" danger onPress={() => { setMenu(false); setTimeout(() => setDel(true), 350); }} /> : null}
+        {own && d.hasLoggedSets ? <MenuRow testID="exercise-archive" label="Archive" danger onPress={() => { setMenu(false); setTimeout(() => setDel(true), 350); }} /> : null}
       </Sheet>
       <Dialog visible={del} onClose={() => setDel(false)} title="Archive this exercise?" body="It leaves your library and pickers. Past sessions keep it." confirm="Archive" danger
         onConfirm={() => { if (attempt(() => call("exercise.delete", { id: e.id }))) { toast("Archived"); router.back(); } }} />
