@@ -9,7 +9,7 @@ import { runOnJS } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall, useEngine, type EngineError, type ExerciseListItem, type Id, type LoggedSet, type SessionBlockView, type SessionView } from "../../engine";
 import { motion, radius, useTheme } from "../../theme";
-import { Button, Dialog, EmptyState, Sheet, Skeleton, Text, useToast } from "../../ui";
+import { Button, Dialog, EmptyState, Glass, Sheet, Skeleton, Text, useToast } from "../../ui";
 import { MachineAttachSheet } from "../machines/MachineAttach";
 import { openSummary } from "../history/nav";
 import { PREF, getPref, getWarmupMethod } from "../settings/device-prefs";
@@ -275,7 +275,7 @@ function Session({ view }: { view: SessionView }) {
   return (
     <View testID="screen-session" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <Pressable testID="session-close" accessibilityRole="button" accessibilityLabel="Close workout view, keeps it running" onPress={() => router.back()} style={{ width: 44, height: 44, marginLeft: 8, alignItems: "center", justifyContent: "center" }}><CaretDown size={24} color={c.text} weight="bold" /></Pressable>
+        <Glass tone="surface" solid="transparent" interactive style={{ width: 44, height: 44, marginLeft: 8, borderRadius: 22, overflow: "hidden" }}><Pressable testID="session-close" accessibilityRole="button" accessibilityLabel="Close workout view, keeps it running" onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><CaretDown size={24} color={c.text} weight="bold" /></Pressable></Glass>
         <View style={{ flex: 1 }}>
           <TopBar clock={<Clock startedAt={view.session.startedAt} pausedMs={view.session.pausedMs} pausedAt={pausedAt} onPress={() => setSheet("details")} />}
             position={`${i + 1} of ${blocks.length}`} listening={false} onOverview={() => setSheet("overview")} onMic={() => (voice.listening ? voice.stop() : voice.start())} />

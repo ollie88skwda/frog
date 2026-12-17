@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { BarChart } from "../charts/BarChart";
 import { useEngine, type MonthlyReport, type YearReview } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Card, Text } from "../../ui";
+import { Card, Pill, Text } from "../../ui";
 import { HBars } from "../charts/HBars";
 import { BodyHeatMap } from "../charts/BodyHeatMap";
 import { fmtVolume, monthLabel } from "./format";
@@ -27,10 +27,7 @@ export function PickerRow<T extends string>({ items, value, onChange, tid }: { i
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} testID={tid} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ marginHorizontal: -20, flexGrow: 0 }}>
       {items.map((i) => (
-        <Pressable key={i.key} testID={`${tid}-${i.key}`} accessibilityRole="tab" accessibilityState={{ selected: value === i.key }} onPress={() => onChange(i.key)}
-          style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: radius.full, justifyContent: "center", backgroundColor: value === i.key ? c.accentSelected : c.hover }}>
-          <Text variant="label" weight={value === i.key ? "semibold" : "medium"} tone={value === i.key ? "accent" : "primary"}>{i.label}</Text>
-        </Pressable>
+        <Pill key={i.key} testID={`${tid}-${i.key}`} label={i.label} on={value === i.key} onPress={() => onChange(i.key)} />
       ))}
     </ScrollView>
   );

@@ -253,7 +253,7 @@ fn rir_input(s: &SetLog) -> RirInput {
 }
 
 fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> Option<SessionBlockView> {
-    let ex = src.exercise(&b.exercise_id);
+    let ex = src.exercise_any(&b.exercise_id);
     let lite = match ex {
         Some(e) => exercise_lite(src, e),
         None => ExerciseLite { id: b.exercise_id.clone(), name: String::new(), exercise_type: "weight_reps".into(), laterality: "bilateral".into(), muscle_targets: vec![], machine_id: None, is_custom: false, favorite: false, weight_unit: None, media_path: None },
@@ -446,14 +446,14 @@ pub fn summary(src: &dyn ViewSource, env: &ViewEnv, session_id: &str) -> VResult
     let end = s.ended_at.unwrap_or(env.now);
     let prs = session_prs(src, session_id)
         .into_iter()
-        .map(|(eid, hit)| PrHitNamed { hit, exercise_name: src.exercise(&eid).map(|e| e.name.clone()).unwrap_or_default() })
+        .map(|(eid, hit)| PrHitNamed { hit, exercise_name: src.exercise_any(&eid).map(|e| e.name.clone()).unwrap_or_default() })
         .collect();
     let vs_plan = s.routine_id.as_ref().map(|_| {
         blocks.iter().map(|b| {
             let work: Vec<&SetLog> = src.sets_of_block(&b.id).into_iter().filter(|x| x.set_type != "warmup").collect();
             let done = group_sets(&work).len() as i64;
             let top = work.iter().filter_map(|x| x.weight_kg).fold(None, |a: Option<f64>, w| Some(a.map_or(w, |m| m.max(w))));
-            VsPlanRow { exercise_name: src.exercise(&b.exercise_id).map(|e| e.name.clone()).unwrap_or_default(), planned_sets: b.planned_sets, done_sets: done, planned_load_kg: b.planned_load_kg, top_load_kg: top }
+            VsPlanRow { exercise_name: src.exercise_any(&b.exercise_id).map(|e| e.name.clone()).unwrap_or_default(), planned_sets: b.planned_sets, done_sets: done, planned_load_kg: b.planned_load_kg, top_load_kg: top }
         }).collect()
     });
     Ok(Some(PostSaveSummary { session_id: s.id.clone(), duration_ms: (end - s.started_at - s.paused_ms).max(0), set_count: set_count as i64, volume_kg, prs, vs_plan, routine_updated: false }))

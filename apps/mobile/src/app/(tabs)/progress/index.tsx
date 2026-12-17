@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type ProgressRange } from "../../../engine";
 import { Body, Coach, Effort, Lab, RANGES, Strength, Tiles, Volume } from "../../../features/progress/sections";
 import { radius, useTheme } from "../../../theme";
-import { SectionHeader, Text } from "../../../ui";
+import { Pill, SectionHeader, Text } from "../../../ui";
 
 const SECTIONS = [["strength", "Strength"], ["volume", "Volume"], ["effort", "Effort"], ["body", "Body"], ["coach", "Coach"], ["lab", "Lab"]] as const;
 type Sec = (typeof SECTIONS)[number][0];
@@ -15,10 +15,7 @@ function Pills<T extends string>({ items, value, onChange, tid }: { items: reado
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ marginHorizontal: -20, flexGrow: 0 }}>
       {items.map(([k, label]) => (
-        <Pressable key={k} testID={`${tid}-${k}`} accessibilityRole="tab" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)}
-          style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: radius.full, justifyContent: "center", backgroundColor: value === k ? c.accentSelected : c.hover }}>
-          <Text variant="label" weight={value === k ? "semibold" : "medium"} tone={value === k ? "accent" : "primary"}>{label}</Text>
-        </Pressable>
+        <Pill key={k} testID={`${tid}-${k}`} label={label} on={value === k} onPress={() => onChange(k)} />
       ))}
     </ScrollView>
   );

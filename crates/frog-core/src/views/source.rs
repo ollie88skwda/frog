@@ -186,6 +186,10 @@ pub trait ViewSource {
     fn exercise(&self, id: &str) -> Option<&Exercise> {
         self.exercises().iter().find(|e| e.id == id)
     }
+    /// Exercise by id including soft-deleted ones: history, routines and open sessions keep showing the name of an exercise deleted later.
+    fn exercise_any(&self, id: &str) -> Option<&Exercise> {
+        self.exercise(id)
+    }
     fn block(&self, id: &str) -> Option<&SessionExercise> {
         self.session_exercises().iter().find(|b| b.id == id)
     }
@@ -234,6 +238,8 @@ pub struct MemSource {
     pub session_exercises: Vec<SessionExercise>,
     pub set_logs: Vec<SetLog>,
     pub exercises: Vec<Exercise>,
+    /// Soft-deleted exercises, kept only so names still resolve (`exercise_any`).
+    pub gone_exercises: Vec<Exercise>,
     pub machines: Vec<Machine>,
     pub metrics: Vec<Metric>,
     pub tracked_conditions: Vec<TrackedCondition>,
@@ -250,6 +256,7 @@ pub struct MemSource {
     // indexes (positions into the vecs)
     ix_session: HashMap<String, usize>,
     ix_exercise: HashMap<String, usize>,
+    ix_gone: HashMap<String, usize>,
     ix_block: HashMap<String, usize>,
     ix_blocks_of_session: HashMap<String, Vec<usize>>,
     ix_blocks_of_exercise: HashMap<String, Vec<usize>>,
@@ -317,6 +324,7 @@ impl MemSource {
         self.ix_set = self.set_logs.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
         self.ix_session = self.sessions.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
         self.ix_exercise = self.exercises.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
+        self.ix_gone = self.gone_exercises.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
         self.ix_block = self.session_exercises.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
         self.ix_blocks_of_session.clear();
         self.ix_blocks_of_exercise.clear();
@@ -543,6 +551,9 @@ impl ViewSource for MemSource {
     }
     fn exercise(&self, id: &str) -> Option<&Exercise> {
         self.ix_exercise.get(id).and_then(|&i| self.exercises.get(i))
+    }
+    fn exercise_any(&self, id: &str) -> Option<&Exercise> {
+        self.exercise(id).or_else(|| self.ix_gone.get(id).and_then(|&i| self.gone_exercises.get(i)))
     }
     fn block(&self, id: &str) -> Option<&SessionExercise> {
         self.ix_block.get(id).and_then(|&i| self.session_exercises.get(i))

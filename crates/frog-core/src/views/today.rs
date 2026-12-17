@@ -223,7 +223,7 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
                 let first = working.first();
                 let mut row = PrescriptionRow {
                     exercise_id: re.exercise_id.clone(),
-                    exercise_name: src.exercise(&re.exercise_id).map(|e| e.name.clone()).unwrap_or_default(),
+                    exercise_name: src.exercise_any(&re.exercise_id).map(|e| e.name.clone()).unwrap_or_default(),
                     sets: Some(working.len() as f64),
                     reps: fmt_reps(first.and_then(|f| f.target_reps), first.and_then(|f| f.target_reps_max)),
                     rir: fmt_rir(first.and_then(|f| f.target_rir_min), first.and_then(|f| f.target_rir_max)),

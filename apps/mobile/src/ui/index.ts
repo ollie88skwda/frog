@@ -11,3 +11,4 @@ export * from "./Sheet";
 export * from "./Toast";
 export * from "./Screen";
 export * from "./ErrorBoundary";
+export * from "./Glass";

@@ -1,13 +1,13 @@
 "use no memo";
 import { Pressable, View } from "react-native";
 import { radius, useTheme } from "../../theme";
-import { Text } from "../../ui";
+import { Glass, Text } from "../../ui";
 
 /** Segmented control with per-segment testIDs (`${prefix}-${value}`). Same look as ui/Segmented. */
 export function SegBar<T extends string>({ options, value, onChange, prefix }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; prefix: string }) {
   const { c } = useTheme();
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: c.hover, borderRadius: radius.md, padding: 3 }}>
+    <Glass tone="surface" solid={c.hover} accessibilityRole="tablist" style={{ flexDirection: "row", borderRadius: radius.md, padding: 3 }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -17,6 +17,6 @@ export function SegBar<T extends string>({ options, value, onChange, prefix }: {
           </Pressable>
         );
       })}
-    </View>
+    </Glass>
   );
 }

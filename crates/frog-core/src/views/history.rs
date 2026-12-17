@@ -201,7 +201,7 @@ fn own_of(src: &dyn ViewSource, st: &State, id: &str) -> Option<Own> {
     let mut d = Own::default();
     let mut vblocks: Vec<VolumeBlock> = Vec::new();
     for b in src.blocks_of_session(&s.id) {
-        let ex = src.exercise(&b.exercise_id);
+        let ex = src.exercise_any(&b.exercise_id);
         d.names.push(ex.map(|e| e.name.clone()).unwrap_or_default());
         let sets = src.sets_of_block(&b.id);
         let countable: Vec<CountableSet> = sets.iter().map(|x| CountableSet { set_no: x.set_no as f64, side: x.side.clone(), set_type: Some(x.set_type.clone()), completed: Some(x.completed) }).collect();
@@ -347,7 +347,7 @@ pub fn detail(src: &dyn ViewSource, idx: &HistoryIndex, session_id: &str) -> VRe
     let mut blocks = Vec::new();
     let mut vs_plan: Vec<VsPlanRow> = Vec::new();
     for b in src.blocks_of_session(session_id) {
-        let Some(ex) = src.exercise(&b.exercise_id) else { continue };
+        let Some(ex) = src.exercise_any(&b.exercise_id) else { continue };
         let sets = src.sets_of_block(&b.id);
         let prs: Vec<PrHit> = ix.events.get(&b.exercise_id).into_iter().flatten().filter(|e| e.session_id == session_id).map(|e| pr_hit(e.pr_type, e.value, e.previous)).collect();
         let work: Vec<&&SetLog> = sets.iter().filter(|x| x.set_type != "warmup").collect();

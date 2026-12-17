@@ -107,6 +107,11 @@ impl SnapshotSource {
             .collect()
     }
 
+    fn load_all<T: DeserializeOwned>(store: &Store, table: &str) -> R<Vec<T>> {
+        let rows = store.find(&RowQuery::table(table).with_deleted())?;
+        rows.into_iter().map(|r| Self::de(table, Value::Object(r))).collect()
+    }
+
     fn invalidate(&mut self) {
         self.loaded = [None; 18];
     }
@@ -146,7 +151,11 @@ impl SnapshotSource {
                 "sessions" => m.sessions = Self::load(store, t)?,
                 "session_exercises" => m.session_exercises = Self::load(store, t)?,
                 "set_logs" => m.set_logs = Self::load(store, t)?,
-                "exercises" => m.exercises = Self::load(store, t)?,
+                "exercises" => {
+                    let (live, gone): (Vec<Exercise>, Vec<Exercise>) = Self::load_all::<Exercise>(store, t)?.into_iter().partition(|e| e.deleted_at.is_none());
+                    m.exercises = live;
+                    m.gone_exercises = gone;
+                }
                 "machines" => m.machines = Self::load(store, t)?,
                 "metrics" => m.metrics = Self::load(store, t)?,
                 "tracked_conditions" => m.tracked_conditions = Self::load(store, t)?,
@@ -223,6 +232,9 @@ impl ViewSource for SnapshotSource {
     }
     fn exercise(&self, id: &str) -> Option<&Exercise> {
         self.mem.exercise(id)
+    }
+    fn exercise_any(&self, id: &str) -> Option<&Exercise> {
+        self.mem.exercise_any(id)
     }
     fn block(&self, id: &str) -> Option<&SessionExercise> {
         self.mem.block(id)

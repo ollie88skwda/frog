@@ -6,7 +6,7 @@ import { Pressable, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { FadeIn, runOnJS } from "react-native-reanimated";
 import { radius, useTheme } from "../../theme";
-import { Text } from "../../ui";
+import { Glass, Text } from "../../ui";
 import { clock, fieldValueText, num, stepOf, summary } from "./format";
 import { Ruler } from "./ruler";
 import type { FieldKey, LoggerProps } from "./types";
@@ -29,7 +29,6 @@ export function Logger(p: LoggerProps) {
   const warm = p.kind === "warmup";
   const logWord = edit ? "Save" : warm ? "Log warm-up" : p.side ? `Log ${p.side.toLowerCase()} ·` : "Log";
   const logLabel = `${logWord} ${sum}`.trim();
-  const sheetBg = c.surface;
 
   // grab-handle drag: up opens, down peeks/closes typing. Separate from the ruler region by construction.
   const toState = (s: "up" | "down") => {
@@ -43,7 +42,8 @@ export function Logger(p: LoggerProps) {
 
   if (state === "peek") {
     return (
-      <Animated.View entering={FadeIn.duration(120)} style={{ backgroundColor: sheetBg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: 16, paddingBottom: Math.max(p.bottomInset, 12), gap: 8, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 }}>
+      <Animated.View entering={FadeIn.duration(120)} style={{ shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 }}>
+      <Glass tone="surface" style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: 16, paddingBottom: Math.max(p.bottomInset, 12), gap: 8 }}>
         <GestureDetector gesture={handle}>
           <Pressable accessibilityRole="button" accessibilityLabel="Open logger" onPress={() => p.onState("open")} style={{ height: 20, alignItems: "center", justifyContent: "center" }}>
             <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: c.field, opacity: 0.5 }} />
@@ -60,6 +60,7 @@ export function Logger(p: LoggerProps) {
           <LogButton testID="session-log" label={edit ? "Save" : "Log"} full={logLabel} onPress={p.onLog} width={120} height={52} />
         </View>
         {p.error ? <Text variant="caption" tone="danger">{p.error}</Text> : null}
+      </Glass>
       </Animated.View>
     );
   }
@@ -67,7 +68,8 @@ export function Logger(p: LoggerProps) {
   const typing = state === "typing";
   const cardH = sm ? 64 : 76;
   return (
-    <Animated.View entering={FadeIn.duration(120)} testID="session-logger" style={{ backgroundColor: sheetBg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: 16, paddingBottom: Math.max(p.bottomInset, 12), gap: 8, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 }}>
+    <Animated.View entering={FadeIn.duration(120)} testID="session-logger" style={{ shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 }}>
+    <Glass tone="surface" style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: 16, paddingBottom: Math.max(p.bottomInset, 12), gap: 8 }}>
       <GestureDetector gesture={handle}>
         <View collapsable={false}>
           <View style={{ alignItems: "center", height: 8, justifyContent: "center" }}><View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: c.field, opacity: 0.5 }} /></View>
@@ -105,6 +107,7 @@ export function Logger(p: LoggerProps) {
         {edit && p.onDelete ? <DeleteButton onConfirm={p.onDelete} h={sm ? 48 : 52} /> : null}
         <LogButton testID="session-log" label={logLabel} full={logLabel} onPress={p.onLog} flex height={sm ? 48 : 52} />
       </View>
+    </Glass>
     </Animated.View>
   );
 }
