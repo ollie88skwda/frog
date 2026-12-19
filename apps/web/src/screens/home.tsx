@@ -55,12 +55,15 @@ export default function TodayScreen() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <h1 className="text-lg font-semibold tracking-tight">Today</h1>
-      <p className="num text-xs text-soft">{todayFmt.format(Date.now())}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold tracking-tight">Today</h1>
+          <p className="num text-xs text-soft">{todayFmt.format(Date.now())}</p>
+        </div>
+        <ImportWorkoutsLink compact />
+      </div>
 
       <HomeHero />
-
-      <ImportWorkoutsLink className="mt-3" />
 
       <TodayCoachCard />
 

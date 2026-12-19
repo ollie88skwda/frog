@@ -366,22 +366,26 @@
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  /* Phone-first scale (Apple HIG, 2026-12-12): captions >= 13, body >= 17,
-     nothing under 12. The desktop override below restores the dense scale. */
+  /* Phone scale on the brand type spec (BRAND-FINAL-SPEC 3.7: body 16, caption
+     13 to 14, title 28), nothing under 13 (Apple HIG floor). Only the two
+     caption steps and `sm` (body copy) differ from the website scale in the
+     desktop override below; base and up equal the website's, so the app and
+     the site read as one product (2026-12-19; the 12-12 scale ran 1 to 2px
+     larger everywhere). */
   --text-2xs: 13px;
   --text-2xs--line-height: 18px;
   --text-xs: 14px;
   --text-xs--line-height: 20px;
-  --text-sm: 17px;
-  --text-sm--line-height: 24px;
-  --text-base: 18px;
-  --text-base--line-height: 27px;
-  --text-lg: 21px;
-  --text-lg--line-height: 28px;
-  --text-xl: 24px;
-  --text-xl--line-height: 31px;
-  --text-2xl: 30px;
-  --text-2xl--line-height: 36px;
+  --text-sm: 16px;
+  --text-sm--line-height: 23px;
+  --text-base: 17px;
+  --text-base--line-height: 26px;
+  --text-lg: 20px;
+  --text-lg--line-height: 27px;
+  --text-xl: 22px;
+  --text-xl--line-height: 29px;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 34px;
 
   /* One easing curve app-wide: the legacy out-quad name and Tailwind's bare
      `transition-*` default both resolve to --ease, and bare transitions take
