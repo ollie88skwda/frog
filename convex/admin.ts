@@ -10,14 +10,13 @@ import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { tableValidator } from "./data";
 import { byUid, fail, GLOBAL_READABLE, type UidTable } from "./lib";
+import { touch } from "./syncLog";
 import { withDefaults } from "./tables";
 
 type Row = Record<string, unknown>;
 
 async function upsert(
-  ctx: Parameters<typeof byUid>[0] & {
-    db: import("./_generated/server").MutationCtx["db"];
-  },
+  ctx: import("./_generated/server").MutationCtx,
   table: UidTable,
   row: Row,
 ): Promise<"inserted" | "updated"> {
@@ -29,12 +28,14 @@ async function upsert(
   for (const k of ["createdAt", "updatedAt"]) {
     if (typeof row[k] === "number") full[k] = row[k];
   }
-  const existing = await byUid(ctx, table, row.id);
+  const existing = await byUid(ctx, table, row.id as string);
   if (existing) {
     await ctx.db.replace(existing._id as never, full as never);
+    await touch(ctx, (full.ownerId as string | null) ?? null, table, row.id as string);
     return "updated";
   }
   await ctx.db.insert(table, full as never);
+  await touch(ctx, (full.ownerId as string | null) ?? null, table, row.id as string);
   return "inserted";
 }
 
@@ -172,6 +173,15 @@ export const purgeTestUser = internalMutation({
         if (deleted >= budget) return deleted;
       }
     }
+    const logs = await ctx.db
+      .query("sync_log")
+      .withIndex("by_owner_ts", (q) => q.eq("ownerId", sub))
+      .take(budget - deleted);
+    for (const l of logs) {
+      await ctx.db.delete(l._id);
+      deleted++;
+    }
+    if (deleted >= budget) return deleted;
     const files = await ctx.db
       .query("files")
       .withIndex("by_owner", (q) => q.eq("ownerId", sub))

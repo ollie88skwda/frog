@@ -5,6 +5,7 @@ import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { live, out, owned, readable, requireUser } from "./lib";
+import { touch } from "./syncLog";
 import { insertRow, softDelete, updateRows } from "./rows";
 
 type Ctx = QueryCtx | MutationCtx;
@@ -264,6 +265,7 @@ export const deleteFolder = mutation({
       .collect();
     for (const r of filed) {
       await ctx.db.patch(r._id, { folderId: null, updatedAt: now });
+      await touch(ctx, me, "routines", r.id);
     }
     await softDelete(ctx, "routine_folders", me, { id }, now);
   },
