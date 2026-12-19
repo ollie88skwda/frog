@@ -42,7 +42,7 @@ export function Logger(p: LoggerProps) {
 
   if (state === "peek") {
     return (
-      <Animated.View entering={FadeIn.duration(120)} style={{ shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 }}>
+      <Animated.View entering={FadeIn.duration(120)} style={{ shadowColor: "#3b2921", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 }}>
       <Glass tone="surface" style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: 16, paddingBottom: Math.max(p.bottomInset, 12), gap: 8 }}>
         <GestureDetector gesture={handle}>
           <Pressable accessibilityRole="button" accessibilityLabel="Open logger" onPress={() => p.onState("open")} style={{ height: 20, alignItems: "center", justifyContent: "center" }}>
@@ -55,7 +55,7 @@ export function Logger(p: LoggerProps) {
             <Text variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontVariant: ["tabular-nums"] }}>{sum}</Text>
             {rirTxt ? <Text variant="label" tone="secondary" numberOfLines={1} style={{ flexShrink: 0 }}>{rirTxt.replace(" · ", "")}</Text> : null}
             <View style={{ flex: 1 }} />
-            {rirTxt ? null : <CaretUp size={22} color={c.text2} weight="bold" />}
+            {rirTxt ? null : <CaretUp size={22} color={c.text2} />}
           </Pressable>
           <LogButton testID="session-log" label={edit ? "Save" : "Log"} full={logLabel} onPress={p.onLog} width={120} height={52} />
         </View>
@@ -68,7 +68,7 @@ export function Logger(p: LoggerProps) {
   const typing = state === "typing";
   const cardH = sm ? 64 : 76;
   return (
-    <Animated.View entering={FadeIn.duration(120)} testID="session-logger" style={{ shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 }}>
+    <Animated.View entering={FadeIn.duration(120)} testID="session-logger" style={{ shadowColor: "#3b2921", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 }}>
     <Glass tone="surface" style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: 16, paddingBottom: Math.max(p.bottomInset, 12), gap: 8 }}>
       <GestureDetector gesture={handle}>
         <View collapsable={false}>
@@ -76,11 +76,11 @@ export function Logger(p: LoggerProps) {
           <View style={{ flexDirection: "row", alignItems: "center", minHeight: 40, gap: 8 }}>
             <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{p.exercise}</Text>
             <Text variant="label" tone="secondary" numberOfLines={1} testID="session-set-label">{p.setLabel}</Text>
-            {p.side ? <View style={{ height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: c.accent, justifyContent: "center" }}><Text variant="caption" weight="semibold" style={{ color: c.onAccent }}>{p.side}</Text></View> : null}
+            {p.side ? <View style={{ height: 28, paddingHorizontal: 10, borderRadius: radius.xs, backgroundColor: c.accent, justifyContent: "center" }}><Text variant="caption" weight="semibold" style={{ color: c.onAccent }}>{p.side}</Text></View> : null}
             {p.draft ? <View testID="session-draft-indicator" accessibilityLabel="Unlogged draft" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.accentText }} /> : null}
             <View style={{ flex: 1 }} />
-            {edit && p.onMenu ? <IconBtn label="Set menu" testID="session-set-menu-open" onPress={p.onMenu}><DotsThree size={24} color={c.text} weight="bold" /></IconBtn> : null}
-            <IconBtn label="Collapse logger" testID="session-logger-close" onPress={() => p.onState(typing ? "open" : "peek")}><CaretDown size={22} color={c.text} weight="bold" /></IconBtn>
+            {edit && p.onMenu ? <IconBtn label="Set menu" testID="session-set-menu-open" onPress={p.onMenu}><DotsThree size={24} color={c.text} /></IconBtn> : null}
+            <IconBtn label="Collapse logger" testID="session-logger-close" onPress={() => p.onState(typing ? "open" : "peek")}><CaretDown size={22} color={c.text} /></IconBtn>
           </View>
         </View>
       </GestureDetector>
@@ -121,7 +121,7 @@ function LogButton({ label, full, onPress, flex, width, height, testID }: { labe
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={full} onPress={onPress}
       style={({ pressed }) => [{ height, width, flex: flex ? 1 : undefined, borderRadius: radius.lg, backgroundColor: c.action, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 12, opacity: pressed ? 0.8 : 1 }]}>
-      <Check size={22} color={c.onAction} weight="bold" />
+      <Check size={22} color={c.onAction} />
       <Text testID="session-log-label" variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: c.onAction, fontVariant: ["tabular-nums"], flexShrink: 1 }}>{label}</Text>
     </Pressable>
   );
@@ -134,7 +134,7 @@ function DeleteButton({ onConfirm, h }: { onConfirm: () => void; h: number }) {
   return (
     <Pressable testID="session-edit-delete" accessibilityRole="button" accessibilityLabel={armed ? "Confirm delete set" : "Delete set"} onPress={() => (armed ? onConfirm() : setArmed(true))}
       style={{ height: h, minWidth: armed ? 104 : 52, paddingHorizontal: 12, borderRadius: radius.lg, backgroundColor: c.dangerSoft, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 }}>
-      <Trash size={22} color={c.danger} weight="bold" />
+      <Trash size={22} color={c.danger} />
       {armed ? <Text variant="label" weight="semibold" tone="danger">Delete?</Text> : null}
     </Pressable>
   );
@@ -157,7 +157,7 @@ function Card({ f, p, h, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerP
       style={{ flex, height: h, borderRadius: radius.lg, backgroundColor: bg, paddingHorizontal: 12, paddingTop: 8, justifyContent: "flex-start" }}>
       <Text variant="caption" weight="semibold" style={{ color: on ? c.onAccent : c.text2, letterSpacing: 0.6 }}>{LABEL[f]}</Text>
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 4 }}>
-        <Text weight="bold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: sm ? 34 : 40, lineHeight: sm ? 38 : 46, color: fg, fontVariant: ["tabular-nums"], flexShrink: 1 }}>{txt}{typing ? "▏" : ""}</Text>
+        <Text weight="bold" numberOfLines={1} style={{ fontSize: sm ? 34 : 40, lineHeight: sm ? 38 : 46, color: fg, fontVariant: ["tabular-nums"], flexShrink: 1 }}>{txt}{typing ? "▏" : ""}</Text>
         {sub && v != null ? <Text variant="label" tone="secondary" style={{ color: on ? c.onAccent : c.text2, paddingBottom: sm ? 4 : 6 }}>{sub}</Text> : null}
       </View>
       {hint && !sm ? <Text variant="caption" numberOfLines={1} style={{ color: on ? c.onAccent : c.text2, marginTop: -4 }}>{hint}</Text> : null}
@@ -174,7 +174,7 @@ function RirChips({ value, sm, onRir }: { value: number | null; sm: boolean; onR
         return (
           <Pressable key={n} testID={`session-rir-${n}`} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={n === 5 ? "RIR 5 or more" : `RIR ${n}`} onPress={() => { Haptics.selectionAsync(); onRir(n); }}
             style={{ flex: 1, height: sm ? 44 : 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.accent : c.hover }}>
-            <Text weight="bold" style={{ fontSize: 24, lineHeight: 30, color: on ? c.onAccent : c.text }}>{n === 5 ? "5+" : n}</Text>
+            <Text variant="title" style={{ color: on ? c.onAccent : c.text }}>{n === 5 ? "5+" : n}</Text>
           </Pressable>
         );
       })}
@@ -225,7 +225,7 @@ function TimeAdjuster({ value, onChange }: { value: number; onChange: (v: number
       <Pressable testID="session-stopwatch" accessibilityRole="button" accessibilityLabel={run == null ? "Start stopwatch" : "Stop stopwatch"}
         onPress={() => { if (run == null) { setRun(Date.now()); } else { onChange(Math.max(1, Math.round((Date.now() - run) / 1000))); setRun(null); } Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
         style={{ flex: 1, height: 48, borderRadius: radius.md, backgroundColor: c.accent, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 }}>
-        {run == null ? <Play size={20} weight="fill" color={c.onAccent} /> : <Stop size={20} weight="fill" color={c.onAccent} />}
+        {run == null ? <Play size={20} color={c.onAccent} /> : <Stop size={20} color={c.onAccent} />}
         <Text variant="bodyStrong" style={{ color: c.onAccent, fontVariant: ["tabular-nums"] }}>{run == null ? "Start stopwatch" : `${clock(elapsed)} Stop`}</Text>
       </Pressable>
       <T d={5} />
@@ -253,13 +253,13 @@ function Pad({ field, value, sm, onChange, onDone }: { field: FieldKey; value: n
   const K = ({ k, label, wide, tall }: { k: string; label?: React.ReactNode; wide?: boolean; tall?: boolean }) => (
     <Pressable testID={`pad-key-${k === "back" ? "back" : k === "." ? "dot" : k}`} accessibilityRole="button" accessibilityLabel={k === "back" ? "Delete" : k === "." ? "Decimal point" : k} onPress={() => key(k)}
       style={({ pressed }) => ({ flex: 1, height: h, borderRadius: radius.md, backgroundColor: pressed ? c.active : c.hover, alignItems: "center", justifyContent: "center" })}>
-      {label ?? <Text weight="semibold" style={{ fontSize: 26, lineHeight: 32 }}>{k}</Text>}
+      {label ?? <Text variant="title" weight="semibold" style={{ fontVariant: ["tabular-nums"] }}>{k}</Text>}
     </Pressable>
   );
   return (
     <View testID="session-pad" style={{ flexDirection: "row", gap: 8 }}>
       <View style={{ flex: 4, gap: 8 }}>
-        <View style={{ flexDirection: "row", gap: 8 }}>{["1", "2", "3"].map((k) => <K key={k} k={k} />)}<K k="back" label={<Backspace size={26} color={c.text} />} /></View>
+        <View style={{ flexDirection: "row", gap: 8 }}>{["1", "2", "3"].map((k) => <K key={k} k={k} />)}<K k="back" label={<Backspace size={24} color={c.text} />} /></View>
         <View style={{ flexDirection: "row", gap: 8 }}>{["4", "5", "6"].map((k) => <K key={k} k={k} />)}{decimal ? <K k="." /> : <View style={{ flex: 1 }} />}</View>
         <View style={{ flexDirection: "row", gap: 8 }}>{["7", "8", "9", "0"].map((k) => <K key={k} k={k} />)}</View>
       </View>

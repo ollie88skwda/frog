@@ -27,14 +27,14 @@ export function Clock({ startedAt, pausedMs, pausedAt, onPress }: { startedAt: n
 export function TopBar({ clock, position, listening, onOverview, onMic }: { clock: React.ReactNode; position: string; listening: boolean; onOverview: () => void; onMic: () => void }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: 16 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, paddingLeft: 12, paddingRight: 16 }}>
       {clock}
       <View style={{ flex: 1 }} />
       <Pressable testID="session-progress" accessibilityRole="button" accessibilityLabel={`${position}. Workout overview`} onPress={onOverview} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8 }}>
         <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{position}</Text>
         <List size={24} color={c.text} />
       </Pressable>
-      <Pressable testID="session-mic" accessibilityRole="button" accessibilityLabel={listening ? "Stop listening" : "Log a set by voice"} onPress={onMic} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: listening ? c.accent : "transparent" }}>
+      <Pressable testID="session-mic" accessibilityRole="button" accessibilityLabel={listening ? "Stop listening" : "Log a set by voice"} onPress={onMic} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, backgroundColor: listening ? c.accent : "transparent" }}>
         <Microphone size={24} color={listening ? c.onAccent : c.text} weight={listening ? "fill" : "regular"} />
       </Pressable>
     </View>
@@ -67,14 +67,14 @@ export function SetRow({ chips, onAdd }: { chips: Chip[]; onAdd: () => void }) {
     return (
       <Pressable key={x.key} testID={`session-set-chip-${x.key}`} accessibilityRole="button" accessibilityState={{ selected: now }} accessibilityLabel={`${warm ? "Warm-up" : "Set"} ${x.label}${done ? ", logged" : now ? ", current" : ""}`} onPress={x.onPress}
         style={{ flex: need ? undefined : 1, minWidth: need ? 48 : 40, height: 44, borderRadius: radius.md, backgroundColor: now ? c.accent : "transparent", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2 }}>
-        {done ? <Check size={16} color={c.accentText} weight="bold" /> : null}
+        {done ? <Check size={16} color={c.accentText} /> : null}
         <Text variant="bodyStrong" style={{ color: now ? c.onAccent : warm ? c.attn : done ? c.accentText : c.text2, fontVariant: ["tabular-nums"] }}>{warm ? "W" : x.label}</Text>
       </Pressable>
     );
   });
   const plus = (
     <Pressable testID="session-add-set" accessibilityRole="button" accessibilityLabel="Add a set" onPress={onAdd} style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: c.hover, alignItems: "center", justifyContent: "center" }}>
-      <Plus size={20} color={c.text} weight="bold" />
+      <Plus size={20} color={c.text} />
     </Pressable>
   );
   return (
@@ -90,7 +90,7 @@ export function SideBar({ left, right, now, first = "left", onLeft, onRight }: {
   const half = (label: string, sum: string | null, on: boolean, press: () => void) => (
     <Pressable testID={`session-side-${label.toLowerCase()}`} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${label}${sum ? `, ${sum}` : ""}`} onPress={press}
       style={{ flex: 1, minHeight: 44, borderRadius: radius.md, backgroundColor: on ? c.accent : sum ? c.accentSoft : c.subtle, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, paddingHorizontal: 8 }}>
-      {sum && !on ? <Check size={16} color={c.accentText} weight="bold" /> : null}
+      {sum && !on ? <Check size={16} color={c.accentText} /> : null}
       <Text variant="label" weight="semibold" numberOfLines={1} style={{ color: on ? c.onAccent : c.text }}>{sum ? `${label} · ${sum}` : label}</Text>
     </Pressable>
   );
@@ -127,7 +127,7 @@ export function RestBar({ startedAt, onSkip }: { startedAt: number; onSkip: () =
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
   return (
-    <Glass tone="accent" solid={c.accentSoft} testID="session-rest" accessible accessibilityLabel={`Rest ${fmtClock(sec)}`} accessibilityValue={{ text: String(sec) }} style={{ minHeight: 48, borderRadius: radius.full, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 20, overflow: "hidden" }}>
+    <Glass tone="accent" solid={c.accentSoft} testID="session-rest" accessible accessibilityLabel={`Rest ${fmtClock(sec)}`} accessibilityValue={{ text: String(sec) }} style={{ minHeight: 48, borderRadius: radius.lg, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16, overflow: "hidden" }}>
       <Text variant="caption" weight="semibold" style={{ color: c.accentText, letterSpacing: 0.6 }}>REST</Text>
       <Text variant="heading" weight="semibold" style={{ fontVariant: ["tabular-nums"] }}>{fmtClock(sec)}</Text>
       <View style={{ flex: 1 }} />
@@ -140,9 +140,9 @@ export function PrBar({ text, onClose }: { text: string; onClose: () => void }) 
   const { c } = useTheme();
   return (
     <View testID="session-pr-banner" accessible accessibilityRole="alert" accessibilityLabel={text} style={{ minHeight: 48, borderRadius: radius.lg, backgroundColor: c.accent, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 12 }}>
-      <Trophy size={22} color={c.onAccent} weight="fill" />
+      <Trophy size={22} color={c.onAccent} />
       <Text variant="bodyStrong" style={{ flex: 1, color: c.onAccent }} numberOfLines={2}>{text}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><X size={18} color={c.onAccent} weight="bold" /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><X size={18} color={c.onAccent} /></Pressable>
     </View>
   );
 }
@@ -151,7 +151,7 @@ export function ErrorBar({ text, onRetry }: { text: string; onRetry: () => void 
   const { c } = useTheme();
   return (
     <View testID="session-save-error" accessible accessibilityRole="alert" accessibilityLabel={text} style={{ minHeight: 48, borderRadius: radius.lg, backgroundColor: c.dangerSoft, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 12 }}>
-      <WarningCircle size={22} color={c.danger} weight="fill" />
+      <WarningCircle size={22} color={c.danger} />
       <Text variant="label" tone="danger" weight="semibold" style={{ flex: 1 }} numberOfLines={3}>{text}</Text>
       <Pressable testID="session-retry" accessibilityRole="button" accessibilityLabel="Retry saving" onPress={onRetry} style={{ minHeight: 44, minWidth: 64, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 }}><Text variant="bodyStrong" tone="danger">Retry</Text></Pressable>
     </View>
@@ -161,7 +161,7 @@ export function ErrorBar({ text, onRetry }: { text: string; onRetry: () => void 
 export function UndoBar({ message, onUndo }: { message: string; onUndo: () => void }) {
   const { c } = useTheme();
   return (
-    <Glass tone="action" interactive accessibilityLiveRegion="polite" style={{ minHeight: 48, borderRadius: radius.full, flexDirection: "row", alignItems: "center", paddingLeft: 20, overflow: "hidden" }}>
+    <Glass tone="action" interactive accessibilityLiveRegion="polite" style={{ minHeight: 48, borderRadius: radius.lg, flexDirection: "row", alignItems: "center", paddingLeft: 16, overflow: "hidden" }}>
       <Text variant="label" style={{ flex: 1, color: c.onAction }} numberOfLines={1}>{message}</Text>
       <Pressable testID="session-undo" accessibilityRole="button" accessibilityLabel="Undo" onPress={onUndo} style={{ minHeight: 44, minWidth: 64, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 }}><Text variant="label" weight="bold" style={{ color: c.onAction }}>Undo</Text></Pressable>
     </Glass>

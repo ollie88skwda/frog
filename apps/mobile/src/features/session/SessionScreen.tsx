@@ -146,7 +146,7 @@ function Session({ view }: { view: SessionView }) {
       <Shell>
         <TopBar clock={<Clock startedAt={view.session.startedAt} pausedMs={view.session.pausedMs} pausedAt={pausedAt} onPress={() => setSheet("details")} />} position="0 of 0" listening={false} onOverview={() => setSheet("overview")} onMic={() => {}} />
         <EmptyState title="No exercises yet" body="Add your first exercise to start logging." />
-        <View style={{ alignItems: "center" }}><Button testID="session-add-exercise" label="Add exercise" kind="ink" icon={<Plus size={20} color={c.onAction} weight="bold" />} onPress={() => setPicker("add")} /></View>
+        <View style={{ alignItems: "center" }}><Button testID="session-add-exercise" label="Add exercise" kind="ink" icon={<Plus size={20} color={c.onAction} />} onPress={() => setPicker("add")} /></View>
         <Chrome {...{ view, picker, setPicker, sheet, setSheet, router, call, toast, blocks, setIdx }} />
       </Shell>
     );
@@ -290,7 +290,7 @@ function Session({ view }: { view: SessionView }) {
   return (
     <View testID="screen-session" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <Glass tone="surface" solid="transparent" interactive style={{ width: 44, height: 44, marginLeft: 8, borderRadius: 22, overflow: "hidden" }}><Pressable testID="session-close" accessibilityRole="button" accessibilityLabel="Close workout view, keeps it running" onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><CaretDown size={24} color={c.text} weight="bold" /></Pressable></Glass>
+        <Glass tone="surface" solid="transparent" interactive style={{ width: 44, height: 44, marginLeft: 16, borderRadius: radius.sm, overflow: "hidden" }}><Pressable testID="session-close" accessibilityRole="button" accessibilityLabel="Close workout view, keeps it running" onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><CaretDown size={24} color={c.text} /></Pressable></Glass>
         <View style={{ flex: 1 }}>
           <TopBar clock={<Clock startedAt={view.session.startedAt} pausedMs={view.session.pausedMs} pausedAt={pausedAt} onPress={() => setSheet("details")} />}
             position={`${i + 1} of ${blocks.length}`} listening={false} onOverview={() => setSheet("overview")} onMic={() => (voice.listening ? voice.stop() : voice.start())} />
@@ -301,8 +301,8 @@ function Session({ view }: { view: SessionView }) {
         <View style={{ flex: 1 }} collapsable={false}>
           <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Text testID="session-exercise-title" variant="title" weight="semibold" numberOfLines={1} accessibilityRole="header" style={{ flex: 1, fontSize: 24, lineHeight: 30 }}>{block.exercise.name}</Text>
-              <Pressable testID="session-menu" accessibilityRole="button" accessibilityLabel="Exercise menu" onPress={() => { setMenuBlockId(block.id); setSheet("menu"); }} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><DotsThree size={28} color={c.text} weight="bold" /></Pressable>
+              <Text testID="session-exercise-title" variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{block.exercise.name}</Text>
+              <Pressable testID="session-menu" accessibilityRole="button" accessibilityLabel="Exercise menu" onPress={() => { setMenuBlockId(block.id); setSheet("menu"); }} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><DotsThree size={28} color={c.text} /></Pressable>
             </View>
             <Pressable testID="session-set-no" accessibilityRole="button" accessibilityLabel={`${sub}. Why this target`} disabled={!block.prescription && !block.nudge} onPress={() => setSheet("why")} style={{ minHeight: 24 }}>
               <Text variant="label" tone="secondary" numberOfLines={1}>{sub}</Text>
