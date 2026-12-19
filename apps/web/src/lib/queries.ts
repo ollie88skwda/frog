@@ -58,6 +58,13 @@ function useStoreUserId(): string | null {
   return useClerkAuth().userId ?? null;
 }
 
+/** The exercise list is ~660 kB over the wire and changes only through this
+ * app's own writes (all of which invalidate ["exercises"]), so keep it fresh
+ * for a long time and in memory for the whole app run instead of refetching it
+ * on every session open. A failed refetch keeps the cached rows; a first load
+ * that fails is still an error, never an empty list. */
+export const EXERCISES_STALE_MS = 30 * 60_000;
+
 export function useExercises() {
   const repo = useRepo();
   const pending = usePendingExercises();
@@ -78,6 +85,8 @@ export function useExercises() {
   return useQuery({
     queryKey: ["exercises"],
     queryFn: () => repo.listExercises(),
+    staleTime: EXERCISES_STALE_MS,
+    gcTime: Number.POSITIVE_INFINITY,
     select,
   });
 }
