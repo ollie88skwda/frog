@@ -993,7 +993,7 @@ const ExerciseRow = memo(function ExerciseRow({
             >
               <span
                 className={cn(
-                  "truncate text-sm font-semibold",
+                  "line-clamp-2 text-sm font-semibold",
                   tierNameClass(groupTier),
                 )}
               >
@@ -1058,10 +1058,12 @@ const ExerciseRow = memo(function ExerciseRow({
               </span>
             )}
             {machine && (
-              <span className="flex items-center gap-1 truncate">
+              <span className="flex min-w-0 items-center gap-1">
                 <Barbell className="size-3 shrink-0" />
-                {machine.brand ? `${machine.brand} · ` : ""}
-                {machine.name}
+                <span className="line-clamp-2 min-w-0">
+                  {machine.brand ? `${machine.brand} · ` : ""}
+                  {machine.name}
+                </span>
               </span>
             )}
             {inView && <LastSetSummary exerciseId={exercise.id} />}

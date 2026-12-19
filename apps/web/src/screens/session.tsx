@@ -16,6 +16,7 @@
 //  - Per-machine remembered settings (seat height etc.) are no longer
 //    editable from the session screen — the header chip only attaches /
 //    swaps the machine now (Library still owns per-machine setup).
+
 import {
   APP_NAME,
   checkSetForPR,
@@ -242,6 +243,7 @@ import {
 import { sessionConditionsLine } from "@/lib/share/conditions";
 import { compareToLast, rirSegmentOf, segmentToFields } from "@/lib/spotlight";
 import { cn } from "@/lib/utils";
+import { STORE_BUILD } from "@/lib/variant";
 import { useVoice, voice } from "@/lib/voice";
 import { getWarmupMethod } from "@/lib/warmup-method";
 import { useKeepAwake, useLivePrBanner } from "@/lib/workout-prefs";
@@ -861,6 +863,7 @@ export default function SessionScreen() {
   const clearVoiceFill = useCallback(() => setVoiceFill(null), []);
 
   const speechSupported =
+    !STORE_BUILD &&
     typeof window !== "undefined" &&
     window.isSecureContext &&
     (window.SpeechRecognition != null ||
@@ -2615,7 +2618,7 @@ function PickerRow({
           onClick={() => onPick(exercise.id, exercise.name)}
           disabled={pending}
           title={pending ? "Still saving — available in a moment" : undefined}
-          className="flex-1 px-4 py-3 text-left transition-colors duration-150 ease-(--ease-out-quad) hover:bg-surface-hover disabled:opacity-50 disabled:hover:bg-transparent"
+          className="min-w-0 flex-1 px-4 py-3 text-left transition-colors duration-150 ease-(--ease-out-quad) hover:bg-surface-hover disabled:opacity-50 disabled:hover:bg-transparent"
         >
           <ExerciseRibbon
             exercise={exercise}
@@ -2987,7 +2990,7 @@ function SetRows({
                 // every row fill). Wraps the R cell under the L cell
                 // rather than clipping on a narrow row.
                 <span
-                  className="flex min-w-0 flex-wrap items-center gap-1.5 py-1 text-[15px] leading-6"
+                  className="flex min-w-0 flex-wrap items-center gap-1.5 py-1 text-[17px] leading-6"
                   data-testid={`set-mark-${i}-sides`}
                 >
                   <SideCell side="left">{sides.left}</SideCell>
@@ -4109,7 +4112,7 @@ function ExerciseSpotlight({
             toDisplayWeight(gw, blockUnit) + fieldStep("weight", blockUnit);
           return (
             <p
-              className="flex gap-1 pt-1 text-[13px] text-soft"
+              className="flex gap-1 pt-1 text-[14px] text-soft"
               data-testid="goal-line"
             >
               Goal
@@ -5456,7 +5459,7 @@ function Spotlight({
               }}
               readOnly={key === "duration" && timerRunning}
               data-big-input
-              className="num min-w-0 flex-1 bg-transparent text-center text-[40px] leading-none font-bold text-ink placeholder:text-(--color-text-disabled) sm:text-[52px]"
+              className="num min-w-0 flex-1 bg-transparent text-center text-[52px] leading-none font-bold text-ink placeholder:text-(--color-text-disabled) sm:text-[56px]"
               data-testid={fieldTestId}
               aria-invalid={key === "weight" && weightError ? true : undefined}
               aria-describedby={
@@ -6198,7 +6201,7 @@ function Spotlight({
         >
           {shown}
           {o.hint && (
-            <span className="ml-0.5 text-[0.62em] font-bold text-accent-ink opacity-70">
+            <span className="ml-0.5 text-[0.5em] font-bold text-accent-ink opacity-70">
               ›
             </span>
           )}
@@ -6793,7 +6796,7 @@ function Spotlight({
                 size="lg"
                 variant={logQuiet ? "outline" : undefined}
                 className={cn(
-                  "h-[clamp(48px,7dvh,60px)] min-w-0 flex-1 rounded-lg text-[19px] font-bold",
+                  "h-[clamp(48px,7dvh,60px)] min-w-0 flex-1 rounded-lg text-[21px] font-bold",
                   ready &&
                     !logQuiet &&
                     "ring-[3px] ring-(--color-accent-mark) ring-offset-2 ring-offset-surface",
@@ -6962,7 +6965,7 @@ function Spotlight({
       <div className="pt-1">
         <Button
           size="lg"
-          className="h-[clamp(48px,7dvh,60px)] w-full rounded-lg bg-action text-[19px] font-bold text-on-action hover:bg-action-hover dark:bg-accent dark:text-on-accent dark:hover:bg-accent-hover"
+          className="h-[clamp(48px,7dvh,60px)] w-full rounded-lg bg-action text-[21px] font-bold text-on-action hover:bg-action-hover dark:bg-accent dark:text-on-accent dark:hover:bg-accent-hover"
           onClick={submit}
           data-testid="log-set"
         >

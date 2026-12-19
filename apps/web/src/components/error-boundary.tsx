@@ -74,7 +74,7 @@ export class AppErrorBoundary extends Component<Props, State> {
         {isNative() && !stale ? (
           <p
             data-testid="app-error-detail"
-            className="max-w-full break-words text-[10px] text-faint"
+            className="max-w-full break-words text-2xs text-faint"
           >
             {error.name}: {error.message}
           </p>

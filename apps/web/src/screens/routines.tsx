@@ -392,7 +392,7 @@ function RoutineCard({
       data-testid={`routine-card-${routine.name}`}
     >
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{routine.name}</p>
+        <p className="line-clamp-2 text-sm font-medium">{routine.name}</p>
         {summary && (
           <p
             className="num text-xs text-soft"
