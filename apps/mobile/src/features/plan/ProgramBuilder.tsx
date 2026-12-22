@@ -15,7 +15,7 @@ const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const GYM = ["barbell", "ez_bar", "dumbbell", "machine", "cable", "bodyweight", "plate", "other"];
 export const DEFAULT: BuilderAnswers = { schedule: { kind: "interval", everyDays: 2 }, goal: "muscle", status: "intermediate", equipment: GYM, minutes: 60 };
 const SCHEDULES: { id: string; label: string; hint: string; schedule: BuilderAnswers["schedule"] }[] = [
-  { id: "eod", label: "Every other day", hint: "About 3-4 a week. Oliver's method.", schedule: { kind: "interval", everyDays: 2 } },
+  { id: "eod", label: "Every other day", hint: "About 3-4 a week.", schedule: { kind: "interval", everyDays: 2 } },
   { id: "3", label: "3 fixed days", hint: "Mon, Wed, Fri", schedule: { kind: "weekdays", days: [1, 3, 5] } },
   { id: "4", label: "4 days", hint: "Mon, Tue, Thu, Fri", schedule: { kind: "weekdays", days: [1, 2, 4, 5] } },
   { id: "5", label: "5 days", hint: "Mon to Fri", schedule: { kind: "weekdays", days: [1, 2, 3, 4, 5] } },

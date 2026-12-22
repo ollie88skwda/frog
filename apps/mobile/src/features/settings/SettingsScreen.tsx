@@ -67,7 +67,7 @@ export function SettingsScreen() {
         </Section>
 
         <Section title="Voice" hint={t("How the app talks. The numbers never change.", "How the frog talks. The numbers never change.")}>
-          <Field label="Register">
+          <Field label="How Frog talks">
             <SegBar prefix="settings-voice" value={register} onChange={(v: Register) => setRegister(v)} options={[{ value: "human", label: "Human" }, { value: "frog", label: "Frog" }, { value: "ultra", label: "Ultrafrog" }]} />
           </Field>
         </Section>
@@ -75,8 +75,8 @@ export function SettingsScreen() {
 
       <Group title="Coach">
         <Section title="Coach" hint="Quiet suggestions on Today and in your workout. Nothing changes your plan unless you apply it.">
-          <Switch2 testID="coach-enabled" label="Coach suggestions" sub="Master switch for every rule below." value={prefs.coachEnabled} onChange={(v) => safe(() => update({ coachEnabled: v }))} />
-          <Switch2 testID="evidence-labels" label="Evidence labels" sub="Show the T1 to T5 badge next to a suggestion." value={prefs.showEvidenceLabels} onChange={(v) => safe(() => update({ showEvidenceLabels: v }))} />
+          <Switch2 testID="coach-enabled" label="Coach suggestions" sub="Turns every rule below on or off." value={prefs.coachEnabled} onChange={(v) => safe(() => update({ coachEnabled: v }))} />
+          <Switch2 testID="evidence-labels" label="Evidence labels" sub="Show how strong the evidence is next to a suggestion." value={prefs.showEvidenceLabels} onChange={(v) => safe(() => update({ showEvidenceLabels: v }))} />
           {prefs.coachEnabled ? COACH_TOGGLES.map((g) => {
             const off = new Set(prefs.coachRulesOff);
             return (
@@ -146,7 +146,7 @@ function WorkoutsSection() {
         <SegBar prefix="previous-scope" value={prefs.previousValuesScope} onChange={(v) => safe(() => update({ previousValuesScope: v }))} options={[{ value: "any", label: "Any" }, { value: "routine", label: "Same routine" }]} />
       </Field>
       <Field label="Exercise grouping">
-        <SegBar prefix="exercise-grouping" value={prefs.exerciseGrouping} onChange={(v) => safe(() => update({ exerciseGrouping: v }))} options={[{ value: "joint_action", label: "Joint action" }, { value: "region", label: "Region" }]} />
+        <SegBar prefix="exercise-grouping" value={prefs.exerciseGrouping} onChange={(v) => safe(() => update({ exerciseGrouping: v }))} options={[{ value: "joint_action", label: "Movement" }, { value: "region", label: "Region" }]} />
       </Field>
       <Switch2 testID="warmups-stats" label="Count warm-ups in stats" value={prefs.includeWarmupsInStats} onChange={(v) => safe(() => update({ includeWarmupsInStats: v }))} />
       <Switch2 testID="smart-scroll" label="Smart superset scrolling" value={smart} onChange={setSmart} />

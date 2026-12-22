@@ -144,7 +144,7 @@ export function LibraryList({ menu, onCloseMenu }: { menu: boolean; onCloseMenu:
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {([["flat", "Recent and A to Z"], ["region", "Body area"], ["muscle", "Muscle"]] as const).map(([k, label]) => <Chip key={k} label={label} selected={group === k} onPress={() => { setGroup(k); onCloseMenu(); }} />)}
         </View>
-        {pref ? <Text variant="caption" tone="secondary">Your default in Settings: {pref === "region" ? "body area" : "joint action"}</Text> : null}
+        {pref ? <Text variant="caption" tone="secondary">Your default in Settings: {pref === "region" ? "body area" : "movement"}</Text> : null}
       </View>
       <View>
         <MenuRow label="Machines" sub="Your gym's machines and their settings" onPress={() => { onCloseMenu(); router.push("/machines"); }} />

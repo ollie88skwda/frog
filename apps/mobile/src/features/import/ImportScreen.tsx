@@ -124,7 +124,7 @@ export function ImportScreen() {
     } catch (e) { setError(`Could not save sleep: ${e instanceof Error ? e.message : "unknown error"}`); }
   }
 
-  const goHistory = () => router.push("/(tabs)");
+  const goHistory = () => router.replace("/history");
 
   if (done) {
     const r: ImportResult = done.sessions;
@@ -165,22 +165,22 @@ export function ImportScreen() {
   return (
     <Page title="Import" testID="screen-import">
       <Card style={{ gap: 12 }}>
+        <Text variant="heading">From another app</Text>
+        <Text variant="label" tone="secondary">Export your data in Hevy, Strong, Fitbod, JEFIT or Frog, then choose that file here. Screenshots, PDFs, spreadsheets and Fitbit sleep files work too.</Text>
+        <Button label="Choose a file" kind="fern" full loading={busy} onPress={() => void pickFile()} testID="import-file-btn" />
+      </Card>
+      {errorEl}
+      {mappingEl}
+      <Card style={{ gap: 12 }}>
         <Text variant="heading">Paste text</Text>
         <Text variant="label" tone="secondary">Paste a workout from any app or your notes. On iPhone, press and hold text in a screenshot and tap Copy (Live Text), then paste it here.</Text>
         <TextInput
           testID="import-text" accessibilityLabel="Workout text" multiline value={text} onChangeText={setText}
           placeholder={"Push day\nNov 12, 2026\nBench Press\n1  100 kg x 8\n2  100 kg x 7"} placeholderTextColor={c.text2} autoCapitalize="none" autoCorrect={false}
-          style={{ minHeight: 160, textAlignVertical: "top", backgroundColor: c.bg, color: c.text, borderRadius: radius.md, padding: 12, fontSize: 14, fontFamily: fontFamily.regular }}
+          style={{ minHeight: 112, textAlignVertical: "top", backgroundColor: c.bg, color: c.text, borderRadius: radius.md, padding: 12, fontSize: 14, fontFamily: fontFamily.regular }}
         />
-        <Button label="Read text" full disabled={!text.trim()} onPress={readText} testID="import-read-text" />
+        <Button label="Read text" kind="ghost" full disabled={!text.trim()} onPress={readText} testID="import-read-text" />
       </Card>
-      <Card style={{ gap: 12 }}>
-        <Text variant="heading">Files</Text>
-        <Text variant="label" tone="secondary">Pick a screenshot, PDF, spreadsheet (CSV, XLSX), JSON or text export (Hevy, Strong, Fitbod, JEFIT, Frog), or a Fitbit sleep file. It is read on this device and never uploaded.</Text>
-        <Button label="Choose a file" kind="ghost" full loading={busy} onPress={() => void pickFile()} testID="import-file-btn" />
-      </Card>
-      {errorEl}
-      {mappingEl}
       {sleep ? (
         <Card style={{ gap: 8 }}>
           <View testID="import-sleep" style={{ gap: 8 }}>

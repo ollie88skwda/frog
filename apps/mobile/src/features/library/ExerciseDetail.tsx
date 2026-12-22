@@ -9,7 +9,7 @@ import { LineChart } from "../charts/LineChart";
 import { Chip, Dialog, EmptyState, IconButton, Segmented, Sheet, Text, useToast } from "../../ui";
 import { fmtWeight, useWeightUnit } from "../plan/format";
 import { Page } from "../plan/Page";
-import { Block, MenuRow, Pill, Switch2, useAttempt } from "../plan/parts";
+import { Block, MenuRow, Switch2, useAttempt } from "../plan/parts";
 import { MachineAttachSheet } from "../machines/MachineAttach";
 import { equipLabel, muscleLabel, typeLabel } from "./taxonomy";
 
@@ -53,12 +53,10 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
       <IconButton testID="exercise-favorite" icon={Star} label={d.prefs.favorite ? "Remove favorite" : "Add favorite"} onPress={() => attempt(() => call("exercise.setFavorite", { exerciseId: e.id, favorite: !d.prefs.favorite }))} />
       <IconButton testID="exercise-more" icon={DotsThree} label="More" onPress={() => setMenu(true)} />
     </>}>
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-        {e.muscleTargets?.filter((m) => m.role === "primary").map((m) => <Pill key={m.muscle} label={muscleLabel(m.muscle)} tone="accent" />)}
-        {e.muscleTargets?.filter((m) => m.role === "secondary").map((m) => <Pill key={m.muscle} label={muscleLabel(m.muscle)} />)}
-        {e.equipment ? <Pill label={equipLabel(e.equipment)} /> : null}
-        <Pill label={typeLabel(e.exerciseType)} />
-        {e.isCustom ? <Pill label={own ? "Custom · private" : "Custom"} tone="attn" /> : null}
+      <View>
+        <Text variant="label">{[e.muscleTargets?.filter((m) => m.role === "primary").map((m) => muscleLabel(m.muscle)).join(", "), e.equipment ? equipLabel(e.equipment) : null, e.isCustom ? (own ? "Custom, private" : "Custom") : null].filter(Boolean).join(" · ")}</Text>
+        {e.muscleTargets?.some((m) => m.role === "secondary") ? <Text variant="label" tone="secondary" weight="regular">Also works {e.muscleTargets.filter((m) => m.role === "secondary").map((m) => muscleLabel(m.muscle).toLowerCase()).join(", ")}</Text> : null}
+        {e.exerciseType !== "weight_reps" ? <Text variant="label" tone="secondary" weight="regular">Logged as {typeLabel(e.exerciseType).toLowerCase()}</Text> : null}
       </View>
       <Segmented value={tab} onChange={setTab} options={[{ value: "summary", label: "Summary" }, { value: "history", label: "History" }, { value: "howto", label: "How to" }]} />
       {tab === "summary" ? <>
@@ -68,12 +66,14 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
             {d.machine.notes ? <Text tone="secondary">{d.machine.notes}</Text> : null}</Block>
         ) : null}
         {mediaUrl ? <Image testID="exercise-media" source={{ uri: mediaUrl }} accessibilityLabel={`${e.name} demo`} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 12 }} contentFit="cover" /> : null}
-        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {([["e1rm", "Est. 1RM"], ["volume", "Volume"], ["weight", "Top weight"], ["reps", "Top reps"]] as const).map(([k, l]) => <View key={k} testID={`exercise-metric-${k}`}><Chip label={l} selected={metric === k} onPress={() => setMetric(k)} /></View>)}
-        </View>
         {series.length === 0 ? <Text testID="summary-empty" tone="secondary">No data yet.</Text> : (
           <LineChart testID="exercise-chart" label={metric} points={series} format={(v) => (metric === "reps" ? `${Math.round(v)}` : `${Math.round(v * 10) / 10} ${u}`)} />
         )}
+        {d.history.length ? (
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+            {([["e1rm", "Est. 1RM"], ["volume", "Volume"], ["weight", "Top weight"], ["reps", "Top reps"]] as const).map(([k, l]) => <View key={k} testID={`exercise-metric-${k}`}><Chip label={l} selected={metric === k} onPress={() => setMetric(k)} /></View>)}
+          </View>
+        ) : null}
         <Text variant="heading">Records</Text>
         {d.records.length === 0 ? <Text testID="records-empty" tone="secondary">No records yet.</Text> : d.records.map((r) => (
           <View key={r.label} style={{ flexDirection: "row", justifyContent: "space-between", minHeight: 44, alignItems: "center" }}>

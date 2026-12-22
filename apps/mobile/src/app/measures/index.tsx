@@ -1,4 +1,4 @@
-import { Camera, CaretLeft, CaretRight, Info, ShareNetwork, Trash } from "phosphor-react-native";
+import { Camera, CaretDown, CaretLeft, CaretRight, CaretUp, Info, ShareNetwork, Trash } from "phosphor-react-native";
 import { useMediaUrl } from "../../features/media/useMediaUrl";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
@@ -41,6 +41,7 @@ export default function Measures() {
   const [photo, setPhoto] = useState<Measurement | null>(null);
   const [share, setShare] = useState(false);
   const [about, setAbout] = useState(false);
+  const [more, setMore] = useState<boolean | null>(null);
   const [pickDate, setPickDate] = useState(false);
   const [rmPhoto, setRmPhoto] = useState<Measurement | null>(null);
   const [cmp, setCmp] = useState<"off" | "pick" | "show">("off");
@@ -65,6 +66,8 @@ export default function Measures() {
     } catch (e) { toast((e as { message?: string }).message ?? "Photo upload failed"); }
   };
   const doShare = () => { try { const card = call("share.card", { kind: "measures" }); void Share.share({ message: [card.title, ...card.lines].join("\n") }); } catch (e) { toast((e as Error).message); } };
+  // Weight is the daily entry; the other 16 fields open on request, or by themselves on a day that already has them.
+  const showAll = more ?? METRICS.some((d) => d.key !== "bodyweightKg" && entry?.[d.key] != null);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
     <Header title="Measures" backID="measures-back" onBack={() => (router.canGoBack() ? router.back() : router.replace("/progress"))} right={<>
@@ -87,10 +90,9 @@ export default function Measures() {
             <IconButton testID="measure-date-next" icon={CaretRight} label="Next day" onPress={() => date < localDate() && setDate(addDays(date, 1))} />
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 8 }}>
-            {METRICS.filter((d) => d.kind !== "length").map((d) => <Field key={d.key} def={d} entry={entry} units={units} date={date} onCommit={commit} />)}
-            <Text variant="label" tone="secondary" weight="semibold" style={{ width: "100%", marginTop: 8 }}>Girths</Text>
-            {METRICS.filter((d) => d.kind === "length").map((d) => <Field key={d.key} def={d} entry={entry} units={units} date={date} onCommit={commit} />)}
+            {METRICS.filter((d) => d.key === "bodyweightKg" || showAll).map((d) => <Field key={d.key} def={d} entry={entry} units={units} date={date} onCommit={commit} />)}
           </View>
+          <Button testID="measure-more" label={showAll ? "Only body weight" : "Body fat and girths"} kind="ghost" icon={showAll ? <CaretUp size={18} color={c.text} /> : <CaretDown size={18} color={c.text} />} onPress={() => setMore(!showAll)} />
           <Button testID="measure-photo-add" label={entry?.photoPath ? "Replace photo" : "Add progress photo"} kind="ghost" icon={<Camera size={20} color={c.text} />} onPress={() => void addPhoto()} />
         </Card>
         <View testID="measure-add" accessibilityLabel="Entries save as you type" accessible><Text variant="caption" tone="secondary">Values save when you leave a field.</Text></View>
