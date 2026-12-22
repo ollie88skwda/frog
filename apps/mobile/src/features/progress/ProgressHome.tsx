@@ -63,7 +63,7 @@ export function ProgressHome() {
             {data ? (
               <View testID="progress-summary"><Card style={{ gap: 12 }}>
                 <Text variant="heading">Am I getting stronger?</Text>
-                {lifts.length === 0 ? <Text tone="secondary">Log a weighted exercise twice to see its first read.</Text> : (
+                {lifts.length === 0 ? <Text tone="secondary">Log a weighted exercise twice to see its first read.</Text> : g.unsure.length === lifts.length ? <Text testID="progress-summary-early" tone="secondary">Too early to say. A few more workouts of the same lift and it shows up here.</Text> : (
                   <>
                     <Pressable testID="progress-segment-strength" accessibilityRole="button" accessibilityLabel={`${g.up.length} going up, ${g.holding.length} holding, ${g.stuck.length} stuck, last 12 weeks. See all lifts.`} onPress={() => open("strength")} style={{ flexDirection: big ? "column" : "row", gap: 8 }}>
                       {([["Going up", g.up.length, c.accentSoft, c.accentText], ["Holding", g.holding.length, c.subtle, c.text], ["Stuck", g.stuck.length, c.attnSoft, c.attn]] as const).map(([label, n, bg, fg]) => (
