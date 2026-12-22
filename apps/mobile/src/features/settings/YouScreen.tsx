@@ -4,7 +4,7 @@ import { Barbell, BookOpen, CalendarDots, Check, ClockCounterClockwise, GearSix,
 import { useState } from "react";
 import { ScrollView, TextInput, View } from "react-native";
 import { type Goal, type TrainingStatus, useEngine } from "../../engine";
-import { fontFamily, radius, useTheme } from "../../theme";
+import { TAB_BAR_CLEAR, fontFamily, radius, useTheme } from "../../theme";
 import { Chip, Header, IconButton, NavGroup, NavItem, Text, useToast } from "../../ui";
 import { InfoNote } from "../lessons/InfoTip";
 import { useAccount } from "../auth/clerk-safe";
@@ -34,7 +34,7 @@ export function YouScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
     <Header title="You" />
-    <ScrollView testID="screen-you" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 32, gap: 24 }}>
+    <ScrollView testID="screen-you" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 24 }}>
       <Block>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
           <View style={{ width: 56, height: 56, borderRadius: radius.sm, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }}>

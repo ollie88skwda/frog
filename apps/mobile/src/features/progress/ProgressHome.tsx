@@ -3,7 +3,7 @@ import { Barbell, CalendarBlank, CalendarDots, CaretRight, ChartBar, Flask, Gaug
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { useEngine } from "../../engine";
-import { fontFamily, radius, useTheme } from "../../theme";
+import { TAB_BAR_CLEAR, fontFamily, radius, useTheme } from "../../theme";
 import { Card, Header, NavGroup, NavItem, Row, Text } from "../../ui";
 import { fmtWeight } from "./format";
 import { groupLifts } from "./lifts";
@@ -45,7 +45,7 @@ export function ProgressHome() {
   return (
     <View testID="screen-progress" style={{ flex: 1, backgroundColor: c.bg }}>
       <Header title="Progress" />
-      <ScrollView testID="screen-progress-scroll" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 32, gap: 24 }}>
+      <ScrollView testID="screen-progress-scroll" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 24 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, borderRadius: radius.md, backgroundColor: c.hover, paddingHorizontal: 12 }}>
           <MagnifyingGlass size={22} color={c.text2} />
           <TextInput testID="progress-search" accessibilityLabel="Search exercises" value={q} onChangeText={setQ} placeholder="Find an exercise" placeholderTextColor={c.text2} autoCorrect={false} autoCapitalize="none" clearButtonMode="while-editing" returnKeyType="search"
