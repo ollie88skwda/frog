@@ -20,7 +20,7 @@ export default function TabsLayout() {
     <NativeTabs
       tintColor={c.accentText}
       iconColor={{ default: c.text2, selected: c.accentText }}
-      labelStyle={{ default: { fontFamily: fontFamily.medium, fontSize: 11, color: c.text2 }, selected: { fontFamily: fontFamily.semibold, fontSize: 11, color: c.accentText } }}
+      labelStyle={{ default: { fontFamily: fontFamily.medium, fontSize: 13, color: c.text2 }, selected: { fontFamily: fontFamily.semibold, fontSize: 13, color: c.accentText } }}
       {...(glass ? {} : { blurEffect: mode === "night" ? "systemChromeMaterialDark" : "systemChromeMaterialLight", backgroundColor: undefined, shadowColor: "transparent" })}
     >
       {TABS.map((t) => (
