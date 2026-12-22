@@ -2,10 +2,9 @@ import { useRouter } from "expo-router";
 import { CaretDown, CaretRight, CalendarBlank, ClockCounterClockwise, Flame, Play, Plus } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall, useEngine, useSyncStatus, type EngineError, type Json } from "../../engine";
 import { TAB_BAR_CLEAR, radius, useTheme } from "../../theme";
-import { Button, Card, EmptyState, SectionHeader, Skeleton, Text } from "../../ui";
+import { Button, Card, EmptyState, Header, SectionHeader, Skeleton, Text } from "../../ui";
 import { daysAgo, fmtDate, fmtLongDate, fmtTime, fmtWeight } from "../history/format";
 import { openSession } from "../history/nav";
 import { MuscleMeter } from "./MuscleMeter";
@@ -18,7 +17,6 @@ const errText = (e: unknown) => (e as EngineError | undefined)?.message ?? "Some
 
 export function TodayScreen() {
   const { c } = useTheme();
-  const { top } = useSafeAreaInsets();
   const router = useRouter();
   const call = useCall();
   const { data: t } = useEngine("today.get", {});
@@ -154,11 +152,8 @@ export function TodayScreen() {
 
   return (
     <View testID="screen-today" style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView testID="screen-today-scroll" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: top + 16, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 16 }}>
-        <View>
-          <Text variant="title" accessibilityRole="header">Today</Text>
-          <Text tone="secondary">{fmtLongDate(t?.now ?? Date.now())}</Text>
-        </View>
+      <Header title="Today" subtitle={fmtLongDate(t?.now ?? Date.now())} />
+      <ScrollView testID="screen-today-scroll" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 16 }}>
         <SyncStatusCard status={sync} />
         {body}
       </ScrollView>

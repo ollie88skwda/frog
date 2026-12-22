@@ -1,7 +1,7 @@
 "use no memo";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import { CaretDown, DotsThree, Fire, Plus } from "phosphor-react-native";
+import { DotsThree, Fire, Plus } from "phosphor-react-native";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
@@ -9,7 +9,7 @@ import { runOnJS } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall, useEngine, type EngineError, type ExerciseListItem, type Id, type LoggedSet, type SessionBlockView, type SessionView } from "../../engine";
 import { motion, radius, useTheme } from "../../theme";
-import { Button, Dialog, EmptyState, Glass, Sheet, Skeleton, Text, useToast } from "../../ui";
+import { Button, Dialog, EmptyState, Sheet, Skeleton, Text, useToast } from "../../ui";
 import { MachineAttachSheet } from "../machines/MachineAttach";
 import { openSummary } from "../history/nav";
 import { PREF, getPref, getWarmupMethod, usePref } from "../settings/device-prefs";
@@ -29,7 +29,7 @@ import { WarmupSheet } from "./WarmupSheet";
 import { clearDrafts, loadPausedAt, savePausedAt } from "./draft";
 import { avgRest, bestE1rmKg, groupSets, planRir, planText, rirText, sessionProgress, setText, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
 import { mark, markRowVisible } from "./perf";
-import { Clock, ErrorBar, LastTime, LoggedRow, NextRow, NoteField, PrBar, RestBar, SetRow, SetupLine, SideBar, TopBar, UndoBar, type Chip } from "./parts";
+import { Clock, ErrorBar, LastTime, LoggedRow, MicButton, NextRow, NoteField, PrBar, RestBar, SetRow, SetupLine, SideBar, TopBar, UndoBar, type Chip } from "./parts";
 import { cancelRestReminder, endWidgetPlan, scheduleRestReminder, useKeepAwakePref, useWidgetPlan } from "./surfaces";
 import { blockUnit, fmtNum, fmtW, kgToUnit } from "./units";
 import { useSetupNote } from "./useSetupNote";
@@ -146,7 +146,7 @@ function Session({ view }: { view: SessionView }) {
   if (!block) {
     return (
       <Shell>
-        <TopBar clock={<Clock startedAt={view.session.startedAt} pausedMs={view.session.pausedMs} pausedAt={pausedAt} onPress={() => setSheet("details")} />} position="0 of 0" listening={false} onOverview={() => setSheet("overview")} onMic={() => {}} />
+        <TopBar clock={<Clock startedAt={view.session.startedAt} pausedMs={view.session.pausedMs} pausedAt={pausedAt} onPress={() => setSheet("details")} />} position="0 of 0" onClose={() => router.back()} onOverview={() => setSheet("overview")} onFinish={() => setSheet("finish")} />
         <EmptyState title="No exercises yet" body="Add your first exercise to start logging." />
         <View style={{ alignItems: "center" }}><Button testID="session-add-exercise" label="Add exercise" kind="ink" icon={<Plus size={20} color={c.onAction} />} onPress={() => setPicker("add")} /></View>
         <Chrome {...{ view, picker, setPicker, sheet, setSheet, router, call, toast, blocks, setIdx }} />
@@ -159,13 +159,15 @@ function Session({ view }: { view: SessionView }) {
   const groups = groupSets(block.sets);
   const warmQueue = warmQ[block.id] ?? [];
   const warmHead = editing ? null : warmQueue[0] ?? null;
-  const done = workDone(block);
+  const logged = workDone(block);
   const total = workSetTotal(block, extra[block.id] ?? 0);
   const lastWork = groups.filter((g) => !g.warm).at(-1);
   const first: "left" | "right" = firstPref === "right" ? "right" : "left";
   const other = first === "left" ? "right" : "left";
   const half = !!lastWork && lastWork.sets.length === 1 && lastWork.sets[0]!.side === first && uni;
-  const allDone = done >= total && !half && warmQueue.length === 0;
+  // One side in: the set is still the current one until the other side is logged.
+  const done = half ? logged - 1 : logged;
+  const allDone = done >= total && warmQueue.length === 0;
   const ghost = block.ghost[Math.min(done, Math.max(0, block.ghost.length - 1))];
   const plan = planText(block, done);
   const plannedRir = planRir(block, done);
@@ -179,6 +181,7 @@ function Session({ view }: { view: SessionView }) {
   groups.forEach((g, gi) => {
     const first = g.sets[0]!;
     if (!g.warm) wn += 1;
+    if (half && g === lastWork) { wn -= 1; return; }
     chips.push({ key: `g${gi}`, label: g.warm ? "W" : String(wn), state: g.warm ? "warm-done" : "done", onPress: () => { setEditId(first.id); } });
   });
   const pending = warmQueue.map((w, k) => ({ w, k }));
@@ -194,13 +197,13 @@ function Session({ view }: { view: SessionView }) {
     setEditId(null);
     const set = l.result.set;
     if (l.warm) setWarmQ((q) => ({ ...q, [block.id]: (q[block.id] ?? []).slice(1) }));
-    const ends = !l.warm && !(uni && l.side === "left");
+    const ends = !l.warm && !(uni && l.side === first);
     if (ends && block.exercise.exerciseType.includes("reps")) { setRestAt(Date.now()); scheduleRestReminder(block.exercise.name); }
     if (l.result.pr.length && !l.warm && view.liveRecords && (getPref(PREF.livePrBanner) ?? "1") !== "0") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setPr(`New PR · ${l.text}${l.result.pr[0] ? ` · ${l.result.pr[0].label}` : ""}`);
     } else setPr(null);
-    showUndo(`${l.warm ? "Warm-up" : `Set ${set.setNo + 1}`} logged${l.text ? ` · ${l.text}` : ""}`, () => { try { call("set.delete", { setId: l.setId }); setRestAt(null); setPr(null); if (l.warm) setWarmQ((q) => ({ ...q, [block.id]: [...(q[block.id] ?? [])] })); setUndo(null); } catch (e) { toast(errMsg(e)); } });
+    showUndo(`${l.warm ? "Warm-up" : `Set ${set.setNo + 1}`}${l.side ? ` ${l.side}` : ""} logged${l.text ? ` · ${l.text}` : ""}`, () => { try { call("set.delete", { setId: l.setId }); setRestAt(null); setPr(null); if (l.warm) setWarmQ((q) => ({ ...q, [block.id]: [...(q[block.id] ?? [])] })); setUndo(null); } catch (e) { toast(errMsg(e)); } });
     if (ends && block.supersetGroup != null && (getPref(PREF.smartSupersetScroll) ?? "1") !== "0") {
       const n = blocks.length;
       for (let k = 1; k < n; k++) { const j = (i + k) % n; if (blocks[j]!.supersetGroup === block.supersetGroup) { setIdx(j); break; } }
@@ -228,7 +231,14 @@ function Session({ view }: { view: SessionView }) {
         case "plates": swapSheet("plates"); return;
         case "rest": swapSheet("rest"); return;
         case "firstSide": setFirstPref(firstPref === "right" ? "left" : "right"); close(); return;
-        case "sides": call("exercise.update", { id: b.exercise.id, patch: { laterality: b.exercise.laterality === "unilateral" ? "bilateral" : "unilateral" } }); close(); return;
+        case "sides": {
+          close(); // first, so an error toast is not hidden behind the sheet
+          const patch = { laterality: b.exercise.laterality === "unilateral" ? "bilateral" : "unilateral" };
+          // Built-in exercises are read-only: edit a private copy, like setup notes and machines do.
+          try { call("exercise.update", { id: b.exercise.id, patch }); }
+          catch (e) { if ((e as EngineError).code !== "READONLY_ROW") throw e; call("exercise.fork", { id: b.exercise.id, patch, sessionExerciseId: b.id }); }
+          return;
+        }
         case "unit": call("exercise.setUnit", { exerciseId: b.exercise.id, unit: (b.exercise.weightUnit ?? view.units.weight) === "lb" ? "kg" : "lb" }); close(); return;
         case "superset": {
           const j = blocks.findIndex((x) => x.id === b.id);
@@ -269,10 +279,10 @@ function Session({ view }: { view: SessionView }) {
   const warmApply = (sets: WarmSet[]) => { setWarmQ((q) => ({ ...q, [block.id]: sets })); setSheet(null); setEditId(null); };
 
   const stats = (() => {
-    if (!done) return null;
+    if (!logged) return null;
     const e = bestE1rmKg(block);
     const ar = avgRest(block);
-    return [done >= 1 && block.nudge ? block.nudge : null, e ? `est. 1RM ${fmtNum(kgToUnit(e, unit))}` : null, ar ? `avg rest ${Math.floor(ar / 60)}:${String(ar % 60).padStart(2, "0")}` : null].filter(Boolean).join(" · ") || null;
+    return [logged >= 1 && block.nudge ? block.nudge : null, e ? `est. 1RM ${fmtNum(kgToUnit(e, unit))}` : null, ar ? `avg rest ${Math.floor(ar / 60)}:${String(ar % 60).padStart(2, "0")}` : null].filter(Boolean).join(" · ") || null;
   })();
 
   const lastG = groups.filter((g) => !g.warm).at(-1);
@@ -291,28 +301,23 @@ function Session({ view }: { view: SessionView }) {
 
   return (
     <View testID="screen-session" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top }}>
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <Glass tone="surface" solid={c.secondary} interactive style={{ width: 44, height: 44, marginLeft: 16, borderRadius: radius.sm, overflow: "hidden" }}><Pressable testID="session-close" accessibilityRole="button" accessibilityLabel="Close workout view, keeps it running" onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><CaretDown size={24} color={c.text} /></Pressable></Glass>
-        <View style={{ flex: 1 }}>
-          <TopBar clock={<Clock startedAt={view.session.startedAt} pausedMs={view.session.pausedMs} pausedAt={pausedAt} onPress={() => setSheet("details")} />}
-            position={`${i + 1} of ${blocks.length}`} listening={false} onOverview={() => setSheet("overview")} onMic={() => (voice.listening ? voice.stop() : voice.start())} />
-        </View>
-      </View>
+      <TopBar clock={<Clock startedAt={view.session.startedAt} pausedMs={view.session.pausedMs} pausedAt={pausedAt} onPress={() => setSheet("details")} />}
+        position={`${i + 1} of ${blocks.length}`} onClose={() => router.back()} onOverview={() => setSheet("overview")} onFinish={() => setSheet("finish")} />
 
       <GestureDetector gesture={swipe}>
         <View style={{ flex: 1 }} collapsable={false}>
           <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Text testID="session-exercise-title" variant="display" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{block.exercise.name}</Text>
+              <MicButton listening={voice.listening} onPress={() => (voice.listening ? voice.stop() : voice.start())} />
               <Pressable testID="session-menu" accessibilityRole="button" accessibilityLabel="Exercise menu" onPress={() => { setMenuBlockId(block.id); setSheet("menu"); }} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, backgroundColor: c.secondary }}><DotsThree size={28} color={c.text} /></Pressable>
             </View>
             <Pressable testID="session-set-no" accessibilityRole="button" accessibilityLabel={`${sub}. Why this target`} disabled={!block.prescription && !block.nudge} onPress={() => setSheet("why")} style={{ minHeight: 24 }}>
               <Text variant="label" numberOfLines={1}>{sub}</Text>
             </Pressable>
-            <SetupLine text={setupNote || null} onPress={() => { setMenuBlockId(block.id); setSheet("setup"); }} />
+            {setupNote ? <SetupLine text={setupNote} onPress={() => { setMenuBlockId(block.id); setSheet("setup"); }} /> : null}
           </View>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            {restAt != null ? <RestBar startedAt={restAt} onSkip={stopRest} /> : null}
             {pr ? <PrBar text={pr} onClose={() => setPr(null)} /> : null}
             {saveErr ? <ErrorBar text={saveErr.message} onRetry={saveErr.retry} /> : null}
             <SetRow chips={chips} onAdd={() => setExtra((x) => ({ ...x, [block.id]: (x[block.id] ?? 0) + 1 }))} />
@@ -326,7 +331,9 @@ function Session({ view }: { view: SessionView }) {
               onSave={(v) => { try { call("session.updateBlock", { sessionExerciseId: block.id, patch: { note: v.trim() || null } }); } catch (e) { toast(errMsg(e)); } }} />
             {allDone && blocks[i + 1] ? <NextRow name={blocks[i + 1]!.exercise.name} onPress={() => go(i + 1)} /> : null}
             {allDone && !blocks[i + 1] ? <Button testID="session-finish-inline" label="Finish workout" kind="fern" onPress={() => setSheet("finish")} /> : null}
+            {!blocks[i + 1] ? <Button testID="session-add-exercise-inline" label="Add exercise" kind="ghost" icon={<Plus size={20} color={c.text} />} onPress={() => setPicker("add")} /> : null}
           </ScrollView>
+          {restAt != null ? <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}><RestBar startedAt={restAt} onSkip={stopRest} /></View> : null}
           {undo ? <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}><UndoBar message={undo.message} onUndo={undo.run} /></View> : null}
         </View>
       </GestureDetector>
@@ -354,7 +361,7 @@ function Session({ view }: { view: SessionView }) {
       <MachineAttachSheet visible={sheet === "machine"} title="Machine" currentId={menuBlock.exercise.machineId} onClose={() => setSheet(null)} onAttach={attachMachine} />
       <SetMenuSheet visible={!!setMenu} set={setMenu} block={block} view={view} unit={unit} onClose={() => setSetMenu(null)} onDeleted={() => { setSetMenu(null); setEditId(null); }} />
       <DetailsSheet visible={sheet === "details"} view={view} paused={!!pausedAt} onTogglePause={togglePause} onClose={() => setSheet(null)} />
-      <OverviewSheet visible={sheet === "overview"} view={view} currentIndex={i} onClose={() => setSheet(null)} onJump={(n) => go(n)} onAdd={() => { setSheet(null); setPicker("add"); }} onFinish={() => swapSheet("finish")} onBlockMenu={(bid) => { setMenuBlockId(bid); swapSheet("menu"); }} onDetails={() => swapSheet("details")} />
+      <OverviewSheet visible={sheet === "overview"} view={view} currentIndex={i} onClose={() => setSheet(null)} onJump={(n) => go(n)} onAdd={() => { setSheet(null); setPicker("add"); }} onBlockMenu={(bid) => { setMenuBlockId(bid); swapSheet("menu"); }} onDetails={() => swapSheet("details")} />
       <FinishSheet visible={sheet === "finish"} view={view} onClose={() => setSheet(null)}
         onSaved={(sessionId) => { cancelRestReminder(); clearDrafts(sid); savePausedAt(sid, null); endWidgetPlan(); setSheet(null); openSummary(router, sessionId); }}
         onDiscarded={() => { cancelRestReminder(); clearDrafts(sid); savePausedAt(sid, null); endWidgetPlan("Workout discarded"); setSheet(null); router.back(); }} />
@@ -378,7 +385,7 @@ function Chrome({ view, picker, setPicker, sheet, setSheet, router, call, toast,
     <>
       <SessionPicker visible={picker != null} title="Add exercise" onClose={() => setPicker(null)} onPick={(e) => { try { call("session.addExercise", { sessionId: view.session.id, exerciseId: e.id }); setIdx(blocks.length); setPicker(null); } catch (er) { toast(errMsg(er)); } }}
         onCreate={(name) => { try { const ex = call("exercise.create", { input: { name } }); call("session.addExercise", { sessionId: view.session.id, exerciseId: ex.id }); setPicker(null); } catch (er) { toast(errMsg(er)); } }} />
-      <OverviewSheet visible={sheet === "overview"} view={view} currentIndex={0} onClose={() => setSheet(null)} onJump={() => {}} onAdd={() => { setSheet(null); setPicker("add"); }} onFinish={() => setSheet("finish")} onBlockMenu={() => {}} onDetails={() => setSheet("details")} />
+      <OverviewSheet visible={sheet === "overview"} view={view} currentIndex={0} onClose={() => setSheet(null)} onJump={() => {}} onAdd={() => { setSheet(null); setPicker("add"); }} onBlockMenu={() => {}} onDetails={() => setSheet("details")} />
       <DetailsSheet visible={sheet === "details"} view={view} paused={false} onTogglePause={() => {}} onClose={() => setSheet(null)} />
       <FinishSheet visible={sheet === "finish"} view={view} onClose={() => setSheet(null)} onSaved={(sid) => { setSheet(null); openSummary(router, sid); }} onDiscarded={() => { setSheet(null); router.back(); }} />
     </>

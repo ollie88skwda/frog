@@ -1,12 +1,11 @@
 "use no memo";
 import { useRouter } from "expo-router";
-import { MagnifyingGlass, Plus, Star } from "phosphor-react-native";
-import { memo, useCallback, useDeferredValue, useMemo, useState, type ReactElement } from "react";
-import { FlatList, Pressable, ScrollView, TextInput, View } from "react-native";
+import { CaretDown, CaretUp, MagnifyingGlass, Star } from "phosphor-react-native";
+import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
+import { FlatList, Keyboard, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useEngine, type ExerciseListFilter, type ExerciseListItem } from "../../engine";
 import { TAB_BAR_CLEAR, fontFamily, radius, useTheme } from "../../theme";
-import { Button, Chip, EmptyState, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
-import { DotsThree } from "phosphor-react-native";
+import { Button, Chip, EmptyState, Sheet, Text, TextField, useToast } from "../../ui";
 import { useCall } from "../../engine";
 import { InfoTip } from "../lessons/InfoTip";
 import { MenuRow, useAttempt } from "../plan/parts";
@@ -44,35 +43,52 @@ export function useExerciseFilter(initialQuery = "") {
   const filter = useMemo<ExerciseListFilter>(() => ({
     query: dq.trim() || undefined, muscle: muscle ?? undefined, equipment: equipment ?? undefined, favoritesOnly: favoritesOnly || undefined, customOnly: customOnly || undefined, limit: 1000,
   }), [dq, muscle, equipment, favoritesOnly, customOnly]);
-  const active = !!(dq.trim() || muscle || equipment || favoritesOnly || customOnly);
-  return { query, setQuery, region, setRegion, muscle, setMuscle, equipment, setEquipment, favoritesOnly, setFav, customOnly, setCustom, filter, active };
+  /** The engine filters by one muscle; a whole body area is narrowed here. */
+  const inRegion = useCallback((l: ExerciseListItem[]) => (region && !muscle ? l.filter((e) => MUSCLES.find((m) => m.key === e.muscleTargets[0]?.muscle)?.region === region) : l), [region, muscle]);
+  const active = !!(dq.trim() || region || muscle || equipment || favoritesOnly || customOnly);
+  return { query, setQuery, region, setRegion, muscle, setMuscle, equipment, setEquipment, favoritesOnly, setFav, customOnly, setCustom, filter, inRegion, active };
 }
 export type ExerciseFilterState = ReturnType<typeof useExerciseFilter>;
 
-export function FilterBar({ f, searchID = "library-search", autoFocus }: { f: ExerciseFilterState; searchID?: string; autoFocus?: boolean }) {
+/** Search, then one filter row. Muscle and Equipment open their choices in place (a sheet cannot open over the full-screen picker). */
+export function FilterBar({ f, searchID = "library-search", autoFocus, tip }: { f: ExerciseFilterState; searchID?: string; autoFocus?: boolean; tip?: boolean }) {
   const { c } = useTheme();
-  const muscles = f.region ? MUSCLES.filter((m) => m.region === f.region) : [];
+  const [panel, setPanel] = useState<null | "muscle" | "equipment">(null);
+  const muscleOn = f.muscle ? muscleLabel(f.muscle) : f.region ? REGIONS.find((r) => r.key === f.region)!.label : null;
+  const toggle = (p: "muscle" | "equipment") => { Keyboard.dismiss(); setPanel(panel === p ? null : p); };
+  const caret = (p: "muscle" | "equipment") => (panel === p ? <CaretUp size={16} color={c.text2} /> : <CaretDown size={16} color={c.text2} />);
+  const wrap = { flexDirection: "row", flexWrap: "wrap", gap: 8 } as const;
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, borderRadius: radius.md, backgroundColor: c.hover, paddingHorizontal: 12 }}>
         <MagnifyingGlass size={22} color={c.text2} />
-        <TextInput testID={searchID} accessibilityLabel="Search exercises" value={f.query} onChangeText={f.setQuery} placeholder="Search exercises" placeholderTextColor={c.text2} autoCorrect={false} autoCapitalize="none" clearButtonMode="while-editing" autoFocus={autoFocus}
+        <TextInput testID={searchID} accessibilityLabel="Search exercises" value={f.query} onChangeText={f.setQuery} onFocus={() => setPanel(null)} placeholder="Search exercises" placeholderTextColor={c.text2} autoCorrect={false} autoCapitalize="none" clearButtonMode="while-editing" autoFocus={autoFocus}
           selectionColor={c.accentText} style={{ flex: 1, minHeight: 48, fontSize: 17, fontFamily: fontFamily.regular, color: c.text }} />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        <View style={{ justifyContent: "center" }}><InfoTip id="quality" /></View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+        <Chip label={muscleOn ?? "Muscle"} selected={!!muscleOn} icon={caret("muscle")} onPress={() => toggle("muscle")} />
+        <Chip label={f.equipment ? equipLabel(f.equipment) : "Equipment"} selected={!!f.equipment} icon={caret("equipment")} onPress={() => toggle("equipment")} />
         <Chip label="Favorites" selected={f.favoritesOnly} onPress={() => f.setFav(!f.favoritesOnly)} />
         <Chip label="Custom" selected={f.customOnly} onPress={() => f.setCustom(!f.customOnly)} />
-        {REGIONS.map((r) => <Chip key={r.key} label={r.label} selected={f.region === r.key} onPress={() => { f.setRegion(f.region === r.key ? null : r.key); f.setMuscle(null); }} />)}
       </ScrollView>
-      {muscles.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {muscles.map((m) => <Chip key={m.key} label={m.label} selected={f.muscle === m.key} onPress={() => f.setMuscle(f.muscle === m.key ? null : m.key)} />)}
-        </ScrollView>
+      {panel === "muscle" ? (
+        <View testID="filter-muscle" style={{ gap: 12, padding: 12, borderRadius: radius.lg, backgroundColor: c.surface }}>
+          <View style={wrap}>
+            {REGIONS.map((r) => <Chip key={r.key} label={r.label} selected={f.region === r.key} onPress={() => { const on = f.region === r.key; f.setRegion(on ? null : r.key); f.setMuscle(null); }} />)}
+          </View>
+          {f.region ? (
+            <View style={wrap}>
+              {MUSCLES.filter((m) => m.region === f.region).map((m) => <Chip key={m.key} label={m.label} selected={f.muscle === m.key} onPress={() => { f.setMuscle(f.muscle === m.key ? null : m.key); setPanel(null); }} />)}
+            </View>
+          ) : null}
+          {tip ? <View style={{ alignSelf: "flex-start", marginVertical: -8 }}><InfoTip id="quality" /></View> : null}
+        </View>
       ) : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {EQUIPMENT.map((e) => <Chip key={e.key} label={e.label} selected={f.equipment === e.key} onPress={() => f.setEquipment(f.equipment === e.key ? null : e.key)} />)}
-      </ScrollView>
+      {panel === "equipment" ? (
+        <View testID="filter-equipment" style={{ ...wrap, padding: 12, borderRadius: radius.lg, backgroundColor: c.surface }}>
+          {EQUIPMENT.map((e) => <Chip key={e.key} label={e.label} selected={f.equipment === e.key} onPress={() => { f.setEquipment(f.equipment === e.key ? null : e.key); setPanel(null); }} />)}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -100,48 +116,42 @@ export function buildItems(list: ExerciseListItem[], active: boolean, group: Gro
   return out;
 }
 
-export function LibraryList({ header, pad }: { header: ReactElement; pad: { paddingTop: number; paddingHorizontal: number } }) {
-  const { c } = useTheme();
+export function LibraryList({ menu, onCloseMenu }: { menu: boolean; onCloseMenu: () => void }) {
   const router = useRouter();
   const f = useExerciseFilter();
   const list = useEngine("exercise.list", { filter: f.filter }).data ?? [];
   const pref = useEngine("prefs.get", {}).data?.exerciseGrouping ?? null;
   const [group, setGroup] = useState<GroupBy>("flat");
-  const [menu, setMenu] = useState(false);
   const [bulk, setBulk] = useState(false);
   const [best, setBest] = useState(false);
-  const items = useMemo(() => buildItems(list, f.active, group), [list, f.active, group]);
+  const { inRegion } = f;
+  const items = useMemo(() => buildItems(inRegion(list), f.active, group), [list, inRegion, f.active, group]);
   const open = useCallback((id: string) => router.push(`/exercises/${id}`), [router]);
-  const bar = useMemo(() => (
-    <View style={{ gap: 12 }}>
-      {header}
-      <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-        <Button testID="exercise-create" label="New exercise" kind="ink" icon={<Plus size={18} color={c.onAction} weight="bold" />} onPress={() => router.push("/exercises/edit")} />
-        <View style={{ flex: 1 }} />
-        <IconButton testID="library-menu" icon={DotsThree} label="Library options" onPress={() => setMenu(true)} />
-      </View>
-      <FilterBar f={f} />
-    </View>
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [c, header, f.query, f.region, f.muscle, f.equipment, f.favoritesOnly, f.customOnly]);
   return (<>
+    <View style={{ paddingHorizontal: 20, paddingBottom: 4 }}><FilterBar f={f} tip /></View>
     <FlatList
-      testID="screen-plan-scroll" data={items} keyExtractor={(i) => i.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+      testID="screen-plan-scroll" style={{ flex: 1 }} data={items} keyExtractor={(i) => i.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
       initialNumToRender={14} windowSize={9} maxToRenderPerBatch={16} removeClippedSubviews
-      contentContainerStyle={{ ...pad, paddingBottom: 32 + TAB_BAR_CLEAR }}
-      ListHeaderComponent={bar}
-      ListEmptyComponent={<EmptyState title={f.active ? "No exercises match" : "No exercises yet"} body={f.active ? "Try a shorter name or clear a filter." : "Add your first above."} />}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR }}
+      ListEmptyComponent={<EmptyState title={f.active ? "No exercises match" : "No exercises yet"} body={f.active ? "Try a shorter name or clear a filter." : "Add your first with +."} />}
       renderItem={({ item }) => item.kind === "hdr"
         ? <Text variant="label" tone="secondary" weight="semibold" style={{ marginTop: 12, minHeight: 32 }} accessibilityRole="header">{item.title}</Text>
         : <ExerciseRow ex={item.ex} onPress={open} />}
     />
-    <Sheet visible={menu} onClose={() => setMenu(false)} title="Library">
-      <MenuRow testID="library-group-toggle" label={`Group: ${group === "flat" ? "off" : group === "region" ? "by region" : "by muscle"}`} sub={pref ? `Settings default: ${pref === "region" ? "region" : "joint action"}` : "Tap to change"}
-        onPress={() => setGroup(group === "flat" ? (pref === "region" ? "region" : "muscle") : group === "region" ? "muscle" : "flat")} />
-      <MenuRow label="Add several exercises" onPress={() => { setMenu(false); setBulk(true); }} />
-      <MenuRow label="Best for a muscle" onPress={() => { setMenu(false); setBest(true); }} />
-      <MenuRow label="Machines" onPress={() => { setMenu(false); router.push("/machines"); }} />
-      <MenuRow label="Metrics and conditions" onPress={() => { setMenu(false); router.push("/metrics"); }} />
+    <Sheet visible={menu} onClose={onCloseMenu} title="Library">
+      <View testID="library-group-toggle" style={{ gap: 8 }}>
+        <Text variant="label" tone="secondary" weight="semibold">Group the list by</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {([["flat", "Recent and A to Z"], ["region", "Body area"], ["muscle", "Muscle"]] as const).map(([k, label]) => <Chip key={k} label={label} selected={group === k} onPress={() => { setGroup(k); onCloseMenu(); }} />)}
+        </View>
+        {pref ? <Text variant="caption" tone="secondary">Your default in Settings: {pref === "region" ? "body area" : "joint action"}</Text> : null}
+      </View>
+      <View>
+        <MenuRow label="Machines" sub="Your gym's machines and their settings" onPress={() => { onCloseMenu(); router.push("/machines"); }} />
+        <MenuRow label="Metrics and conditions" sub="What you track besides sets, like sleep" onPress={() => { onCloseMenu(); router.push("/metrics"); }} />
+        <MenuRow label="Find the best for a muscle" onPress={() => { onCloseMenu(); setBest(true); }} />
+        <MenuRow label="Add several exercises" onPress={() => { onCloseMenu(); setBulk(true); }} />
+      </View>
     </Sheet>
     <BulkAddSheet visible={bulk} onClose={() => setBulk(false)} existing={list.map((e) => e.name)} />
     <BestForSheet visible={best} onClose={() => setBest(false)} onOpen={(id) => { setBest(false); open(id); }} />

@@ -1,5 +1,5 @@
 "use no memo";
-import { Check, ClockClockwise, Gear, List, Microphone, NotePencil, Plus, Trophy, WarningCircle, X } from "phosphor-react-native";
+import { CaretDown, Check, Gear, List, Microphone, NotePencil, Plus, Trophy, WarningCircle, X } from "phosphor-react-native";
 import { memo, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { fontFamily, radius, useTheme } from "../../theme";
@@ -18,35 +18,47 @@ export function Clock({ startedAt, pausedMs, pausedAt, onPress }: { startedAt: n
   return (
     <Pressable testID="session-timer" accessibilityRole="button" accessibilityLabel={`Session ${fmtClock(sec)}${pausedAt ? ", paused" : ""}. Workout details`} onPress={onPress}
       style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, borderRadius: radius.sm, backgroundColor: c.secondary, flexShrink: 1 }}>
-      <ClockClockwise size={22} color={c.text2} />
-      <Text variant="bodyStrong" tone="secondary" numberOfLines={1} style={{ fontVariant: ["tabular-nums"], flexShrink: 1 }}>{width < 390 || sec >= 36000 ? "" : "Session "}{fmtClock(sec)}{pausedAt ? (width < 390 ? " ⏸" : " · paused") : ""}</Text>
+      <Text variant="bodyStrong" tone="secondary" numberOfLines={1} style={{ fontVariant: ["tabular-nums"], flexShrink: 1 }}>{fmtClock(sec)}{pausedAt ? (width < 390 ? " ⏸" : " · paused") : ""}</Text>
     </Pressable>
   );
 }
 
-export function TopBar({ clock, position, listening, onOverview, onMic }: { clock: React.ReactNode; position: string; listening: boolean; onOverview: () => void; onMic: () => void }) {
+/** Workout bar: minimise, clock, position (opens the exercise list), Finish. */
+export function TopBar({ clock, position, onClose, onOverview, onFinish }: { clock: React.ReactNode; position: string; onClose: () => void; onOverview: () => void; onFinish: () => void }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, paddingLeft: 8, paddingRight: 16 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: 16, gap: 8 }}>
+      <Glass tone="surface" solid={c.secondary} interactive style={{ width: 44, height: 44, borderRadius: radius.sm, overflow: "hidden" }}>
+        <Pressable testID="session-close" accessibilityRole="button" accessibilityLabel="Close workout view, keeps it running" onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><CaretDown size={24} color={c.text} /></Pressable>
+      </Glass>
       {clock}
       <View style={{ flex: 1 }} />
-      <Pressable testID="session-progress" accessibilityRole="button" accessibilityLabel={`${position}. Workout overview`} onPress={onOverview} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, marginRight: 8, borderRadius: radius.sm, backgroundColor: c.secondary }}>
-        <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{position}</Text>
-        <List size={24} color={c.text} />
+      <Pressable testID="session-progress" accessibilityRole="button" accessibilityLabel={`Exercise ${position}. All exercises`} onPress={onOverview} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, borderRadius: radius.sm, backgroundColor: c.secondary }}>
+        <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{position.replace(" of ", "/")}</Text>
+        <List size={22} color={c.text} />
       </Pressable>
-      <Pressable testID="session-mic" accessibilityRole="button" accessibilityLabel={listening ? "Stop listening" : "Log a set by voice"} onPress={onMic} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, backgroundColor: listening ? c.accent : c.secondary }}>
-        <Microphone size={24} color={listening ? c.onAccent : c.text} weight={listening ? "fill" : "regular"} />
+      <Pressable testID="session-finish" accessibilityRole="button" accessibilityLabel="Finish workout" onPress={onFinish} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: pressed ? c.accentSelected : c.accentSoft })}>
+        <Text variant="bodyStrong" tone="accent">Finish</Text>
       </Pressable>
     </View>
   );
 }
 
-export function SetupLine({ text, onPress }: { text: string | null; onPress: () => void }) {
+export function MicButton({ listening, onPress }: { listening: boolean; onPress: () => void }) {
   const { c } = useTheme();
   return (
-    <Pressable testID="session-setup-line" accessibilityRole="button" accessibilityLabel={text ? `Setup notes: ${text}` : "Add setup notes"} onPress={onPress} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: c.surface }}>
-      <Gear size={18} color={text ? c.accentText : c.text2} />
-      <Text variant="label" weight="semibold" numberOfLines={1} style={{ flex: 1, color: text ? c.accentText : c.text2 }}>{text ? (text.length > 40 ? `${text.slice(0, 40)}…` : text) : "+ Add setup notes"}</Text>
+    <Pressable testID="session-mic" accessibilityRole="button" accessibilityLabel={listening ? "Stop listening" : "Log a set by voice"} onPress={onPress} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, backgroundColor: listening ? c.accent : c.secondary }}>
+      <Microphone size={24} color={listening ? c.onAccent : c.text} weight={listening ? "fill" : "regular"} />
+    </Pressable>
+  );
+}
+
+export function SetupLine({ text, onPress }: { text: string; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable testID="session-setup-line" accessibilityRole="button" accessibilityLabel={`Setup notes: ${text}`} onPress={onPress} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: c.surface }}>
+      <Gear size={18} color={c.accentText} />
+      <Text variant="label" weight="semibold" numberOfLines={1} style={{ flex: 1, color: c.accentText }}>{text}</Text>
     </Pressable>
   );
 }

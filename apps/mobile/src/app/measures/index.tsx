@@ -1,17 +1,16 @@
-import { Camera, CaretLeft, CaretLeft as Back, CaretRight, Info, ShareNetwork, Trash } from "phosphor-react-native";
+import { Camera, CaretLeft, CaretRight, Info, ShareNetwork, Trash } from "phosphor-react-native";
 import { useMediaUrl } from "../../features/media/useMediaUrl";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Share, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useEngine, useEngineInstance, useCall, type Measurement } from "../../engine";
 import { DayPicker } from "../../features/measures/DayPicker";
 import { LineChart } from "../../features/charts/LineChart";
 import { addDays, formatDay, hasValues, localDate, METRICS, suffix, toDisp, toStore, type MetricDef } from "../../features/measures/defs";
 import { fontFamily, radius, useTheme } from "../../theme";
-import { Button, Card, Chip, Dialog, EmptyState, IconButton, Row, Sheet, Text, useToast } from "../../ui";
+import { Button, Card, Chip, Dialog, EmptyState, Header, IconButton, Row, Sheet, Text, useToast } from "../../ui";
 
 function Field({ def, entry, units, date, onCommit }: { def: MetricDef; entry: Measurement | undefined; units: import("../../engine").Units; date: string; onCommit: (k: MetricDef["key"], v: number | null) => void }) {
   const { c } = useTheme();
@@ -30,7 +29,6 @@ function Field({ def, entry, units, date, onCommit }: { def: MetricDef; entry: M
 
 export default function Measures() {
   const { c } = useTheme();
-  const { top } = useSafeAreaInsets();
   const router = useRouter();
   const toast = useToast();
   const call = useCall();
@@ -68,14 +66,13 @@ export default function Measures() {
   };
   const doShare = () => { try { const card = call("share.card", { kind: "measures" }); void Share.share({ message: [card.title, ...card.lines].join("\n") }); } catch (e) { toast((e as Error).message); } };
   return (
-    <ScrollView testID="screen-measures-scroll" style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: top + 8, paddingHorizontal: 20, paddingBottom: 48, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <Header title="Measures" backID="measures-back" onBack={() => (router.canGoBack() ? router.back() : router.replace("/progress"))} right={<>
+      <IconButton testID="measures-about" icon={Info} label="About measures" onPress={() => setAbout(true)} />
+      <IconButton testID="measures-share-btn" icon={ShareNetwork} label="Share measurements" onPress={() => setShare(true)} />
+    </>} />
+    <ScrollView testID="screen-measures-scroll" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 48, gap: 16 }} keyboardShouldPersistTaps="handled">
       <View testID="screen-measures" style={{ gap: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginLeft: -8 }}>
-          <IconButton testID="measures-back" icon={Back} label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/progress"))} />
-          <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>Measures</Text>
-          <IconButton testID="measures-about" icon={Info} label="About measures" onPress={() => setAbout(true)} />
-          <IconButton testID="measures-share-btn" icon={ShareNetwork} label="Share measurements" onPress={() => setShare(true)} />
-        </View>
         {photos.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
             {photos.map((m) => <PhotoThumb key={m.id} m={m} onPress={() => setPhoto(m)} />)}
@@ -147,6 +144,7 @@ export default function Measures() {
         </> : null}
       </Sheet>
     </ScrollView>
+    </View>
   );
 }
 

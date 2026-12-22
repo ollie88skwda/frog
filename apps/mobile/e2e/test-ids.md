@@ -38,7 +38,8 @@ Rules for every screen
 | `session-save-error` | "Set n not saved. Retry" banner; `session-retry` retry button |
 | `session-undo` | undo toast action |
 | `session-prev-exercise` `session-next-exercise` | (swipe also) |
-| `session-menu` | the more menu; `session-finish`, `session-discard` inside |
+| `session-menu` | exercise menu (`session-menu-swap|warmup|plates|history|...`); `session-finish` is in the top bar |
+| `session-add-exercise-inline` | add exercise, after the last lift |
 | `session-add-exercise` | add exercise; picker: `picker-search`, `picker-row-<id>` |
 | `finish-confirm`, `finish-title`, `finish-notes`, `finish-update-routine` (switch), `finish-summary` | finish flow |
 | `session-draft-indicator` | present while unlogged draft exists |

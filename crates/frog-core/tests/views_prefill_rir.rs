@@ -117,3 +117,21 @@ fn applied_weight_ends_when_undone_or_trained_since() {
 fn a_logged_set_beats_the_applied_weight() {
     assert_eq!(block_ev(vec![prior(), wset("c1", "b-cur", 0, "normal", 90.0)], vec![ev("a", "applied", 12)])["prefill"]["weightKg"], 90.0);
 }
+
+// ── a private copy of a built-in lift keeps the original's last time until it has its own ──
+fn copy_block(name: &str) -> Value {
+    let src = MemSource::from_json(&json!({
+        "sessions": [{"id": "s-prior", "startedAt": 3000, "endedAt": 4000, "createdAt": 2}, {"id": "s-cur", "startedAt": 5000, "createdAt": 3}],
+        "sessionExercises": [
+            {"id": "b-prior", "sessionId": "s-prior", "exerciseId": "seed", "orderIndex": 0, "createdAt": 2},
+            {"id": "b-cur", "sessionId": "s-cur", "exerciseId": "copy", "orderIndex": 0, "createdAt": 3}],
+        "exercises": [{"id": "seed", "name": "Face Pull", "exerciseType": "weight_reps"}, {"id": "copy", "name": name, "exerciseType": "weight_reps", "isCustom": true, "ownerId": "u"}],
+        "setLogs": [wset("p1", "b-prior", 0, "normal", 27.5)],
+    })).unwrap();
+    serde_json::to_value(&session::get(&src, &env(), "s-cur").unwrap().unwrap().blocks[0]).unwrap()
+}
+#[test]
+fn a_private_copy_shows_the_originals_last_time() {
+    assert_eq!(copy_block("Face Pull")["ghost"][0]["weightKg"], 27.5);
+    assert!(copy_block("My Curl")["ghost"].as_array().unwrap().is_empty());
+}

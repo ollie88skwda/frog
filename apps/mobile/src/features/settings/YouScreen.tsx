@@ -3,10 +3,9 @@ import { useRouter } from "expo-router";
 import { Barbell, CalendarDots, CaretRight, ChartBar, GearSix, PencilSimple, Ruler, Check, X } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type Goal, type TrainingStatus, useEngine } from "../../engine";
 import { fontFamily, radius, useTheme } from "../../theme";
-import { Chip, IconButton, Text, useToast, Pill } from "../../ui";
+import { Chip, Header, IconButton, Text, useToast } from "../../ui";
 import { InfoNote } from "../lessons/InfoTip";
 import { useAccount } from "../auth/clerk-safe";
 import { BarChart } from "../charts/BarChart";
@@ -28,7 +27,6 @@ function weekStart(ms: number, first: number) {
 
 export function YouScreen() {
   const { c } = useTheme();
-  const { top } = useSafeAreaInsets();
   const router = useRouter();
   const toast = useToast();
   const { t } = useVoice();
@@ -62,16 +60,9 @@ export function YouScreen() {
   const recent = (hist?.rows ?? []).slice(0, 5);
 
   return (
-    <ScrollView testID="screen-you" style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: top + 16, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <Pill testID="you-tab-profile" label="Profile" on onPress={() => {}} />
-        <Pill testID="you-tab-settings" label="Settings" on={false} onPress={() => router.push("/settings" as never)} />
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text variant="title" accessibilityRole="header">Profile</Text>
-        <IconButton testID="you-settings" icon={GearSix} label="Settings" tone="filled" onPress={() => router.push("/settings" as never)} />
-      </View>
-
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <Header title="You" right={<IconButton testID="you-settings" icon={GearSix} label="Settings" tone="filled" onPress={() => router.push("/settings" as never)} />} />
+    <ScrollView testID="screen-you" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
       <Block>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
           <View style={{ width: 56, height: 56, borderRadius: radius.sm, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }}>
@@ -160,5 +151,6 @@ export function YouScreen() {
       <LinkButton testID="you-body-log" label="Body log" onPress={() => router.push("/measures" as never)} right={<CaretRight size={20} color={c.text2} />} />
       <LinkButton testID="you-changelog" label="Changelog" onPress={() => router.push("/settings/changelog" as never)} right={<CaretRight size={20} color={c.text2} />} />
     </ScrollView>
+    </View>
   );
 }

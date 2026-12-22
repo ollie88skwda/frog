@@ -10,6 +10,7 @@ export * from "./Skeleton";
 export * from "./Sheet";
 export * from "./Toast";
 export * from "./Screen";
+export * from "./Header";
 export * from "./ErrorBoundary";
 export * from "./modalGate";
 export * from "./Glass";

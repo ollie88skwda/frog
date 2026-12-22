@@ -204,6 +204,22 @@ pub fn ghost(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str, routi
 /// Last time's working sets, for the session screen. Warm-ups never count as "last time": the newest prior block that
 /// has a working set wins, and its warm-ups are left out. (`ghost` above stays the raw web-parity read.)
 pub fn working_ghost(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str, routine_id: Option<&str>) -> Vec<GhostSet> {
+    let own = working_sets_before(src, exercise_id, exclude_block, routine_id);
+    if !own.is_empty() {
+        return own;
+    }
+    // Editing a built-in exercise mid-workout swaps in a private copy with the same name. Until the copy has its own
+    // history, last time comes from the original.
+    let Some(e) = src.exercise(exercise_id).filter(|e| e.is_custom) else { return vec![] };
+    src.exercises()
+        .iter()
+        .filter(|o| o.id != e.id && !o.is_custom && o.name == e.name && o.exercise_type == e.exercise_type)
+        .map(|o| working_sets_before(src, &o.id, exclude_block, routine_id))
+        .find(|g| !g.is_empty())
+        .unwrap_or_default()
+}
+
+fn working_sets_before(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str, routine_id: Option<&str>) -> Vec<GhostSet> {
     prior_blocks(src, exercise_id, exclude_block, routine_id)
         .into_iter()
         .map(|b| src.sets_of_block(&b.id).into_iter().filter(|s| s.set_type != "warmup").collect::<Vec<_>>())

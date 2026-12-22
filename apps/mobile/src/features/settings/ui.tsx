@@ -61,23 +61,16 @@ export function LinkButton({ label, onPress, testID, tone = "secondary", right }
 }
 
 import { useRouter } from "expo-router";
-import { CaretLeft } from "phosphor-react-native";
 import { KeyboardAvoidingView, Platform, ScrollView } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { IconButton } from "../../ui";
+import { Header } from "../../ui";
 
 /** Pushed-screen shell with back button; falls back to the You tab when there is no history. */
 export function SubPage({ title, testID, children, right }: { title: string; testID: string; children: ReactNode; right?: ReactNode }) {
   const { c } = useTheme();
-  const { top } = useSafeAreaInsets();
   const router = useRouter();
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.bg }} testID={testID}>
-      <View style={{ paddingTop: top + 4, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 4, minHeight: 56 + top }}>
-        <IconButton icon={CaretLeft} label="Back" testID={`${testID}-back`} onPress={() => (router.canGoBack() ? router.back() : router.replace("/you" as never))} />
-        <Text variant="heading" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{title}</Text>
-        {right}
-      </View>
+      <Header title={title} backID={`${testID}-back`} right={right} onBack={() => (router.canGoBack() ? router.back() : router.replace("/you" as never))} />
       <ScrollView testID={`${testID}-scroll`} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 48, gap: 16 }}>{children}</ScrollView>
     </KeyboardAvoidingView>
   );

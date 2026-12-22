@@ -1,7 +1,7 @@
 "use no memo";
 import { useRouter } from "expo-router";
 import { Info } from "phosphor-react-native";
-import { useState, type ReactElement } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useEngine } from "../../engine";
 import { TAB_BAR_CLEAR, useTheme } from "../../theme";
@@ -16,28 +16,28 @@ export function scheduleLabel(s: Template["schedule"]) {
   return `${[...s.days].sort().map((d) => WD[d]).join(", ")} · ${s.days.length}×/wk`;
 }
 
-export function ProgramsList({ header, pad }: { header: ReactElement; pad: { paddingTop: number; paddingHorizontal: number } }) {
+export function ProgramsList() {
   const { c } = useTheme();
   const router = useRouter();
   const [more, setMore] = useState(false);
   const [info, setInfo] = useState<Template | null>(null);
   const prog = useEngine("program.active", {}).data ?? null;
+  const folder = (useEngine("routine.folders", {}).data ?? []).find((f) => f.id === prog?.folderId);
   const tpl = prog ? TEMPLATES.find((t) => t.id === (prog.config as { templateId?: string } | null)?.templateId) : undefined;
   return (
     <>
-      <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ ...pad, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 12 }}>
-        {header}
+      <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 12 }}>
         {prog ? (
           <Card style={{ gap: 4 }}>
             <Text variant="caption" tone="secondary">Your program</Text>
-            <Text variant="bodyStrong">{tpl?.name ?? "Your program"}</Text>
+            <Text variant="bodyStrong">{folder?.name ?? tpl?.name ?? "Program"}</Text>
             {tpl ? <Text variant="label" tone="secondary">{scheduleLabel(tpl.schedule)}</Text> : null}
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Button testID="program-edit" label="Edit" kind="ghost" onPress={() => router.push({ pathname: "/programs/build", params: { edit: "1" } })} />
-              <Button testID="program-trainer" label="Trainer" kind="ghost" onPress={() => router.push("/trainer")} />
+              <Button testID="plan-build-btn" label="Change program" kind="ghost" onPress={() => router.push("/programs/build")} />
             </View>
           </Card>
-        ) : null}
+        ) : <Button testID="plan-build-btn" label="Build my program" kind="fern" full onPress={() => router.push("/programs/build")} />}
         <SectionHeader title="Templates" />
         {TEMPLATES.map((t) => (
           <View key={t.id} style={{ flexDirection: "row", alignItems: "stretch", backgroundColor: c.surface, borderRadius: 12 }}>

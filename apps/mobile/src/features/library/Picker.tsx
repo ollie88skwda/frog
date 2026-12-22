@@ -25,7 +25,8 @@ export function ExercisePicker({ visible, title = "Add exercise", initialQuery =
 function Inner({ title, initialQuery, exclude, onPick, onClose, onCreate, c, top, bottom }: { title: string; initialQuery: string; exclude?: string[]; onPick: (e: ExerciseListItem) => void; onClose: () => void; onCreate?: (n: string) => void; c: ReturnType<typeof useTheme>["c"]; top: number; bottom: number }) {
   const f = useExerciseFilter(initialQuery);
   const list = useEngine("exercise.list", { filter: f.filter }).data ?? [];
-  const items = useMemo(() => buildItems(exclude ? list.filter((e) => !exclude.includes(e.id)) : list, f.active), [list, f.active, exclude]);
+  const { inRegion } = f;
+  const items = useMemo(() => buildItems(inRegion(exclude ? list.filter((e) => !exclude.includes(e.id)) : list), f.active), [list, inRegion, f.active, exclude]);
   return (
     <View testID="routine-picker" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, gap: 8, minHeight: 48 }}>
@@ -34,7 +35,7 @@ function Inner({ title, initialQuery, exclude, onPick, onClose, onCreate, c, top
       </View>
       <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}><FilterBar f={f} searchID="routine-picker-search" autoFocus /></View>
       <FlatList
-        data={items} keyExtractor={(i) => i.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" initialNumToRender={14} windowSize={9} removeClippedSubviews
+        data={items} keyExtractor={(i) => i.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets initialNumToRender={14} windowSize={9} removeClippedSubviews
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottom + 24 }}
         ListEmptyComponent={<View><EmptyState title="No exercises match" body="Try a shorter name or clear a filter." />{onCreate && f.query.trim() ? <Button testID="routine-picker-create" label={`Create "${f.query.trim()}"`} kind="fern" icon={<Plus size={18} color={c.onAccent} weight="bold" />} onPress={() => onCreate(f.query.trim())} style={{ alignSelf: "center" }} /> : null}</View>}
         renderItem={({ item }) => item.kind === "hdr"

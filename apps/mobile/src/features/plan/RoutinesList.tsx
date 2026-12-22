@@ -1,7 +1,7 @@
 "use no memo";
 import { useRouter } from "expo-router";
-import { CaretDown, CaretRight, DotsThree, FolderSimple, Play, Plus } from "phosphor-react-native";
-import { useMemo, useState, type ReactElement } from "react";
+import { CaretDown, CaretRight, DotsThree, FolderSimple, Play } from "phosphor-react-native";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useCall, useEngine, type Id, type RoutineFolder, type RoutineListItem } from "../../engine";
 import { TAB_BAR_CLEAR, useTheme } from "../../theme";
@@ -21,7 +21,21 @@ export function useStartRoutine() {
   };
 }
 
-export function RoutinesList({ header, pad }: { header: ReactElement; pad: { paddingTop: number; paddingHorizontal: number } }) {
+function LinkRow({ title, sub, onPress, testID }: { title: string; sub?: string; onPress: () => void; testID: string }) {
+  const { c } = useTheme();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={title} onPress={onPress}
+      style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: pressed ? c.hover : c.surface })}>
+      <View style={{ flex: 1 }}>
+        <Text variant="label" weight="semibold">{title}</Text>
+        {sub ? <Text variant="caption" tone="secondary">{sub}</Text> : null}
+      </View>
+      <CaretRight size={18} color={c.text2} />
+    </Pressable>
+  );
+}
+
+export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore: () => void }) {
   const { c } = useTheme();
   const router = useRouter();
   const call = useCall();
@@ -41,7 +55,6 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
   const [delF, setDelF] = useState<RoutineFolder | null>(null);
   const [name, setName] = useState("");
   const [reorder, setReorder] = useState(false);
-  const [more, setMore] = useState(false);
 
   const menuId = menu?.routine?.id;
   const menuName = menu?.routine?.name;
@@ -51,13 +64,15 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
     return m;
   }, [routines]);
   const loose = byFolder.get(null) ?? [];
+  // The active program leads; the rest keep their own order.
+  const ordered = [...folders.filter((f) => f.id === prog?.folderId), ...folders.filter((f) => f.id !== prog?.folderId)];
 
   const row = (r: RoutineListItem) => !r?.routine ? null : (
     <View key={r.routine.id} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <Pressable testID={`routine-row-${r.routine.id}`} accessibilityRole="button" accessibilityLabel={`${r.routine.name}, ${r.exerciseCount} exercises`} onPress={() => router.push(`/routines/${r.routine.id}`)}
         style={({ pressed }) => [{ flex: 1, minHeight: 64, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, justifyContent: "center" }, pressed && { backgroundColor: c.hover }]}>
         <Text variant="bodyStrong" numberOfLines={1}>{r.routine.name}</Text>
-        <Text variant="label" tone="secondary" numberOfLines={1}>{r.exerciseCount} exercises · {r.setCount} sets · {ago(r.lastPerformedAt)}</Text>
+        <Text variant="label" tone="secondary" numberOfLines={1}>{r.exerciseCount} lifts · {r.setCount} sets · {ago(r.lastPerformedAt)}</Text>
         {r.exerciseNames.length ? <Text variant="caption" tone="secondary" numberOfLines={1}>{r.exerciseNames.join(", ")}</Text> : null}
       </Pressable>
       <IconButton testID={`routine-start-${r.routine.id}`} icon={Play} label={`Start ${r.routine.name}`} tone="filled" onPress={() => start(r.routine.id)} />
@@ -67,16 +82,12 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
 
   return (
     <>
-      <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ ...pad, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 8 }}>
-        {header}
-        <View style={{ flexDirection: "row", gap: 8, marginTop: 8, alignItems: "center" }}>
-          {reorder ? <Button testID="routine-reorder-done" label="Done" kind="ink" onPress={() => setReorder(false)} /> : (
-            <>
-              <Button testID="routine-new" label="New routine" kind="ink" icon={<Plus size={18} color={c.onAction} weight="bold" />} onPress={() => router.push("/routines/new")} />
-              <IconButton testID="routines-more" icon={DotsThree} label="More routine actions" onPress={() => setMore(true)} />
-            </>
-          )}
-        </View>
+      <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 8 }}>
+        {reorder ? <View style={{ flexDirection: "row" }}><Button testID="routine-reorder-done" label="Done" kind="ink" onPress={() => setReorder(false)} /></View> : null}
+        {!reorder && !prog ? (
+          <LinkRow testID="plan-build-btn" title="Build my program" sub="Pick how you train. Takes a minute." onPress={() => router.push("/programs/build")} />
+        ) : null}
+        {!reorder && prog && !folders.some((f) => f.id === prog.folderId) ? <LinkRow testID="plan-trainer-btn" title="Program and progression" onPress={() => router.push("/trainer")} /> : null}
         {reorder ? (
           <View testID="routine-reorder" style={{ gap: 8 }}>
             {folders.length > 1 ? (
@@ -107,7 +118,7 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
           <ImportLink />
           </>
         ) : null}
-        {!reorder ? folders.map((f) => {
+        {!reorder ? ordered.map((f) => {
           const list = byFolder.get(f.id) ?? [];
           const closed = collapsed[f.id];
           return (
@@ -122,6 +133,7 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
                 </Pressable>
                 <IconButton testID={`folder-menu-${f.id}`} icon={DotsThree} label={`${f.name} folder options`} onPress={() => setFolderMenu(f)} />
               </View>
+              {prog?.folderId === f.id ? <LinkRow testID="plan-trainer-btn" title="Program and progression" onPress={() => router.push("/trainer")} /> : null}
               {!closed ? (list.length ? list.map(row) : <Text tone="secondary" style={{ paddingVertical: 8, paddingHorizontal: 12 }}>Empty folder</Text>) : null}
             </View>
           );
@@ -134,9 +146,9 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
         ) : null}
       </ScrollView>
 
-      <Sheet visible={more} onClose={() => setMore(false)} title="Routines">
-        <MenuRow testID="routines-menu-folder" label="New folder" onPress={() => { setMore(false); setName(""); setNewFolder(true); }} />
-        <MenuRow testID="routines-menu-reorder" label="Reorder" sub="Drag routines and folders" onPress={() => { setMore(false); setReorder(true); }} />
+      <Sheet visible={more} onClose={onCloseMore} title="Routines">
+        <MenuRow testID="routines-menu-folder" label="New folder" onPress={() => { onCloseMore(); setName(""); setNewFolder(true); }} />
+        <MenuRow testID="routines-menu-reorder" label="Reorder" sub="Drag routines and folders" onPress={() => { onCloseMore(); setReorder(true); }} />
       </Sheet>
       <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menuName}>
         <MenuRow testID="routine-menu-edit" label="Edit" onPress={() => { setMenu(null); if (menuId) router.push(`/routines/${menuId}`); }} />

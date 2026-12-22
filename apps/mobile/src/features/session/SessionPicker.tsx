@@ -26,7 +26,8 @@ function Inner({ title, exclude, onPick, onCreate, onClose }: { title: string; e
   const { top, bottom } = useSafeAreaInsets();
   const f = useExerciseFilter("");
   const list = useEngine("exercise.list", { filter: f.filter }).data ?? [];
-  const items = useMemo(() => buildItems(exclude ? list.filter((e) => !exclude.includes(e.id)) : list, f.active), [list, f.active, exclude]);
+  const { inRegion } = f;
+  const items = useMemo(() => buildItems(inRegion(exclude ? list.filter((e) => !exclude.includes(e.id)) : list), f.active), [list, inRegion, f.active, exclude]);
   let n = -1;
   return (
     <View testID="session-picker" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 8 }}>
@@ -36,7 +37,7 @@ function Inner({ title, exclude, onPick, onCreate, onClose }: { title: string; e
       </View>
       <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}><FilterBar f={f} searchID="picker-search" /></View>
       <FlatList
-        data={items} keyExtractor={(i) => i.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" initialNumToRender={14} windowSize={9}
+        data={items} keyExtractor={(i) => i.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets initialNumToRender={14} windowSize={9}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottom + 24 }}
         ListEmptyComponent={<View><EmptyState title="No exercises match" body="Try a shorter name or clear a filter." />{f.query.trim() ? <Button testID="picker-create" label={`Create "${f.query.trim()}"`} kind="fern" icon={<Plus size={18} color={c.onAccent} weight="bold" />} onPress={() => onCreate(f.query.trim())} style={{ alignSelf: "center" }} /> : null}</View>}
         ListFooterComponent={<>{f.query.trim() && items.length ? <Button testID="picker-create" label={`Create "${f.query.trim()}"`} kind="ghost" onPress={() => onCreate(f.query.trim())} style={{ marginTop: 12 }} /> : null}</>}

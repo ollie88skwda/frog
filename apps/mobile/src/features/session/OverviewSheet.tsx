@@ -137,9 +137,9 @@ function Row({ si, ctx, block, index, now, sub, onJump, onMenu, onDragStart, onD
   );
 }
 
-export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, onAdd, onFinish, onBlockMenu, onDetails }: {
+export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, onAdd, onBlockMenu, onDetails }: {
   visible: boolean; view: SessionView; currentIndex: number;
-  onClose(): void; onJump(i: number): void; onAdd(): void; onFinish(): void; onBlockMenu(blockId: Id): void; onDetails(): void;
+  onClose(): void; onJump(i: number): void; onAdd(): void; onBlockMenu(blockId: Id): void; onDetails(): void;
 }) {
   const { c } = useTheme();
   const call = useCall();
@@ -299,10 +299,7 @@ export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, on
             <CaretRight size={20} color={c.text2} />
           </Pressable>
         </Animated.ScrollView>
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          <Button testID="session-add-exercise" label="Add exercise" kind="ghost" onPress={onAdd} style={{ flex: 1, backgroundColor: c.secondary }} />
-          <Button testID="session-finish" label="Finish" kind="ink" onPress={onFinish} style={{ flex: 1 }} />
-        </View>
+        <Button testID="session-add-exercise" label="Add exercise" kind="ghost" full onPress={onAdd} style={{ backgroundColor: c.secondary }} />
       </GestureHandlerRootView>
     </Sheet>
   );
