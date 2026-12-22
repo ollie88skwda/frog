@@ -1,3 +1,4 @@
+import { count } from "../history/format";
 "use no memo";
 import { useRouter } from "expo-router";
 import { CaretDown, CaretRight, DotsThree, FolderSimple, Play } from "phosphor-react-native";
@@ -72,7 +73,7 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
       <Pressable testID={`routine-row-${r.routine.id}`} accessibilityRole="button" accessibilityLabel={`${r.routine.name}, ${r.exerciseCount} exercises`} onPress={() => router.push(`/routines/${r.routine.id}`)}
         style={({ pressed }) => [{ flex: 1, minHeight: 64, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, justifyContent: "center" }, pressed && { backgroundColor: c.hover }]}>
         <Text variant="bodyStrong" numberOfLines={1}>{r.routine.name}</Text>
-        <Text variant="label" tone="secondary" numberOfLines={1}>{r.exerciseCount} lifts · {r.setCount} sets · {ago(r.lastPerformedAt)}</Text>
+        <Text variant="label" tone="secondary" numberOfLines={1}>{count(r.exerciseCount, "lift")} · {count(r.setCount, "set")} · {ago(r.lastPerformedAt)}</Text>
         {r.exerciseNames.length ? <Text variant="caption" tone="secondary" numberOfLines={1}>{r.exerciseNames.join(", ")}</Text> : null}
       </Pressable>
       <IconButton testID={`routine-start-${r.routine.id}`} icon={Play} label={`Start ${r.routine.name}`} tone="filled" onPress={() => start(r.routine.id)} />

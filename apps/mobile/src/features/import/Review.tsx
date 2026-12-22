@@ -1,3 +1,4 @@
+import { count } from "../history/format";
 "use no memo";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -79,7 +80,7 @@ export function Review({ draft, onDraftChange, onCancel, onDone }: {
     <View testID="import-review" style={{ gap: 12 }}>
       <Card style={{ gap: 8 }}>
         <Text variant="heading">Review before importing</Text>
-        <Text tone="secondary" testID="review-counts">{`${stats.sessions} sessions · ${stats.sets} sets · ${matchedN} matched · ${newN} new exercises`}</Text>
+        <Text tone="secondary" testID="review-counts">{`${count(stats.sessions, "session")} · ${count(stats.sets, "set")} · ${matchedN} matched · ${count(newN, "new exercise")}`}</Text>
         <Text variant="label" tone="secondary">Nothing is saved until you tap Import. New exercises are added to your library.</Text>
         {draft.unitDetected ? (
           <Text variant="label" tone="secondary">{`Weights in ${draft.unit} · read from ${draft.source === "text" ? "text" : "file"}`}</Text>
@@ -109,7 +110,7 @@ export function Review({ draft, onDraftChange, onCancel, onDone }: {
               const m = matched.get(norm(e.rawName));
               return (
                 <Text key={e.id} variant="label" tone="secondary" numberOfLines={1}>
-                  {`${e.rawName} · ${e.sets.length} sets · `}
+                  {`${e.rawName} · ${count(e.sets.length, "set")} · `}
                   <Text variant="label" tone={m ? "accent" : "attn"}>{m ? "Matched" : "New"}</Text>
                 </Text>
               );

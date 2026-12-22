@@ -1,3 +1,4 @@
+import { count } from "../history/format";
 "use no memo";
 import { useRouter } from "expo-router";
 import { DotsThree } from "phosphor-react-native";
@@ -143,7 +144,7 @@ function RoutineCard({ r, u, primary, onStart, onApply, onReplace, onExclude }: 
         <View style={{ flex: 1, minWidth: 0 }}>
           {primary ? <Text variant="caption" tone="accent" weight="semibold">NEXT WORKOUT</Text> : null}
           <Text variant="bodyStrong" numberOfLines={1}>{r.name}</Text>
-          <Text variant="label" tone="secondary">{r.exercises.length} exercises · ~{r.estMinutes} min</Text>
+          <Text variant="label" tone="secondary">{count(r.exercises.length, "lift")} · ~{r.estMinutes} min</Text>
         </View>
         <Button testID={primary ? "trainer-start-next" : `trainer-start-${r.routineId}`} label="Start" kind={primary ? "fern" : "ghost"} onPress={onStart} />
       </View>

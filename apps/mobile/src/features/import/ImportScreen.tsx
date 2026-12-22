@@ -1,3 +1,4 @@
+import { count } from "../history/format";
 "use no memo";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
@@ -133,8 +134,8 @@ export function ImportScreen() {
         <Card><View testID="import-done" style={{ gap: 8 }}>
           <Text variant="heading">Imported</Text>
           <Text tone="secondary">
-            {`Imported ${r.sessionsImported} sessions (${r.setsImported} sets, ${r.exercisesCreated} new exercises)`}
-            {done.routines > 0 ? ` · ${done.routines} routines` : ""}
+            {`Imported ${count(r.sessionsImported, "session")} (${count(r.setsImported, "set")}, ${count(r.exercisesCreated, "new exercise")})`}
+            {done.routines > 0 ? ` · ${count(done.routines, "routine")}` : ""}
             {r.sessionsSkipped > 0 ? ` · skipped ${r.sessionsSkipped} already in History` : ""}
           </Text>
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
@@ -185,7 +186,7 @@ export function ImportScreen() {
         <Card style={{ gap: 8 }}>
           <View testID="import-sleep" style={{ gap: 8 }}>
             <Text variant="heading">Fitbit sleep</Text>
-            <Text tone="secondary">{sleep.applied == null ? `Found ${sleep.map.size} nights. Add them to your sleep condition?` : `Filled ${sleep.applied} days of sleep.`}</Text>
+            <Text tone="secondary">{sleep.applied == null ? `Found ${count(sleep.map.size, "night")}. Add them to your sleep condition?` : `Filled ${count(sleep.applied, "day")} of sleep.`}</Text>
             {sleep.applied == null ? <Button label="Apply sleep" onPress={applySleep} testID="import-sleep-apply" /> : null}
           </View>
         </Card>

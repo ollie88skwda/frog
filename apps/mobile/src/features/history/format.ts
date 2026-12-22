@@ -24,6 +24,9 @@ export const monthKey = (y: number, m0: number) => `${y}-${p2(m0 + 1)}`;
 /** Noon on a local YYYY-MM-DD, so a retro-logged session lands squarely on that day. */
 export function noonOf(key: LocalDate): Ms { const [y, m, d] = key.split("-").map(Number); return new Date(y!, m! - 1, d, 12, 0, 0, 0).getTime(); }
 
+/** "1 set", "4 sets". */
+export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
 export function daysAgo(ms: Ms, now = Date.now()): string {
   const sod = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
   const n = Math.round((sod(now) - sod(ms)) / 86_400_000);

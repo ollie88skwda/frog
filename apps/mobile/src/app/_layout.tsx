@@ -3,7 +3,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { BootGate, FrogProviders } from "../boot";
 import { AccountMismatch, SignedOutPlaceholder } from "../features/auth/SignedOutPlaceholder";
 import { savedMode } from "../features/settings/device-prefs";
@@ -16,7 +16,9 @@ function Shell() {
   return (
     <>
       <StatusBar style={mode === "night" ? "light" : "dark"} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+      {/* iOS shows a page opened over the workout as a card below the clock; its own provider gives it that card's insets. */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}
+        screenLayout={({ children }) => <SafeAreaProvider initialMetrics={initialWindowMetrics}>{children}</SafeAreaProvider>}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="session" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom", gestureEnabled: false }} />
         <Stack.Screen name="settings" />
