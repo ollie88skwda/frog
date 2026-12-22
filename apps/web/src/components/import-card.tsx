@@ -52,8 +52,8 @@ export function ImportCard() {
 
   return (
     <div className="mt-4 rounded-md bg-surface p-4">
-      <h2 className="text-sm font-medium">Import</h2>
-      <p className="mt-1 text-2xs text-faint">
+      <h2 className="text-sm font-semibold">Import</h2>
+      <p className="mt-1 text-2xs text-soft">
         Bring your history in. Import workouts first, then sleep: sleep attaches
         to sessions that already exist.
       </p>
@@ -64,10 +64,11 @@ export function ImportCard() {
         data-testid="import-workouts-link"
       >
         <UploadSimple className="size-4" />
-        Import workouts, routines or a screenshot's text
+        Import workouts
       </Link>
-      <p className="mt-1 text-2xs text-faint">
-        Hevy, Strong, Fitbod, JEFIT, Frog exports, any CSV, or pasted text.
+      <p className="mt-1 text-2xs text-soft">
+        Workouts and routines from Hevy, Strong, Fitbod, JEFIT, Frog, any CSV,
+        screenshots or pasted text.
       </p>
 
       <div className="mt-3 pt-3">
@@ -97,7 +98,7 @@ export function ImportCard() {
           )}
         </div>
         <p
-          className="num mt-2 text-2xs text-faint"
+          className="num mt-2 text-2xs text-soft"
           data-testid="import-sleep-status"
         >
           {sleep.phase === "parsed" &&

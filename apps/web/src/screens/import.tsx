@@ -1,4 +1,5 @@
 import {
+  APP_NAME,
   CSV_FIELD_LABELS,
   type CsvField,
   type CsvMapping,
@@ -11,10 +12,11 @@ import { FileText, UploadSimple } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { ImportReview, type ReviewSummary } from "@/components/import/review";
-import { BackButton } from "@/components/ui/back-button";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
+import { useGoBack } from "@/lib/go-back";
 import { useUnit } from "@/lib/settings";
 import { useVoice } from "@/lib/voice";
 
@@ -213,8 +215,62 @@ export default function ImportScreen() {
 
   return (
     <Shell>
-      <section className="rounded-md bg-surface p-4">
-        <h2 className="text-sm font-medium">Paste text</h2>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop is an extra; the Choose files button is the accessible path */}
+      <section
+        className={`rounded-md p-4 ${dragging ? "bg-accent-soft" : "bg-surface"}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          void onFiles(e.dataTransfer.files);
+        }}
+        data-testid="import-dropzone"
+      >
+        <h2 className="text-sm font-medium">File or screenshots</h2>
+        <p className="mt-1 text-xs text-soft">
+          An export from Hevy, Strong, Fitbod, JEFIT or {APP_NAME}, any CSV,
+          Excel, JSON or PDF, or screenshots of a workout. Pick several at once
+          if you scrolled.
+        </p>
+        <input
+          ref={fileRef}
+          type="file"
+          multiple
+          accept="image/*,.heic,.heif,.pdf,.csv,.tsv,.json,.txt,.xlsx,text/csv,text/plain,application/json,application/pdf"
+          className="sr-only"
+          onChange={(e) => void onFiles(e.target.files)}
+          data-testid="import-file-input"
+        />
+        <Button
+          variant="primary"
+          className="mt-3 w-full"
+          disabled={progress !== null}
+          onClick={() => fileRef.current?.click()}
+          data-testid="import-file-btn"
+        >
+          <UploadSimple className="size-4" />
+          {progress === null
+            ? "Choose files or screenshots"
+            : `${progress.label}… ${Math.round(progress.fraction * 100)}%`}
+        </Button>
+      </section>
+
+      {error && !file && (
+        <p
+          className="mt-3 text-xs text-neg"
+          role="alert"
+          data-testid="import-error"
+        >
+          {error}
+        </p>
+      )}
+
+      <section className="mt-3 rounded-md bg-surface p-4">
+        <h2 className="text-sm font-medium">Or paste text</h2>
         <p className="mt-1 text-xs text-soft">
           Paste a workout from any app or your notes. On iPhone, press and hold
           text in a screenshot and tap Copy (Live Text), then paste it here.
@@ -237,7 +293,7 @@ export default function ImportScreen() {
           data-testid="import-text"
         />
         <Button
-          variant="primary"
+          variant="outline"
           className="mt-3 w-full"
           disabled={!text.trim()}
           onClick={readText}
@@ -247,52 +303,7 @@ export default function ImportScreen() {
         </Button>
       </section>
 
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop is an extra; the Choose files button is the accessible path */}
-      <section
-        className={`mt-3 rounded-md p-4 ${dragging ? "bg-accent-soft" : "bg-surface"}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          void onFiles(e.dataTransfer.files);
-        }}
-        data-testid="import-dropzone"
-      >
-        <h2 className="text-sm font-medium">Screenshots and files</h2>
-        <p className="mt-1 text-xs text-soft">
-          Drop or pick anything: workout screenshots and photos (PNG, JPG,
-          HEIC), several at once if you scrolled; PDF; CSV, JSON or Excel
-          exports; plain text. It is read on this device and never uploaded or
-          saved.
-        </p>
-        <input
-          ref={fileRef}
-          type="file"
-          multiple
-          accept="image/*,.heic,.heif,.pdf,.csv,.tsv,.json,.txt,.xlsx,text/csv,text/plain,application/json,application/pdf"
-          className="sr-only"
-          onChange={(e) => void onFiles(e.target.files)}
-          data-testid="import-file-input"
-        />
-        <Button
-          variant="outline"
-          className="mt-3 w-full"
-          disabled={progress !== null}
-          onClick={() => fileRef.current?.click()}
-          data-testid="import-file-btn"
-        >
-          <UploadSimple className="size-4" />
-          {progress === null
-            ? "Choose files or screenshots"
-            : `${progress.label}… ${Math.round(progress.fraction * 100)}%`}
-        </Button>
-      </section>
-
-      {error && (
+      {error && file && (
         <p className="mt-3 text-xs text-neg" data-testid="import-error">
           {error}
         </p>
@@ -310,7 +321,7 @@ export default function ImportScreen() {
         />
       )}
 
-      <p className="mt-4 px-1 text-2xs text-faint">
+      <p className="mt-4 px-1 text-2xs text-soft">
         Files and text are read on this device. Nothing is sent or saved until
         you review and tap Import.
       </p>
@@ -319,12 +330,14 @@ export default function ImportScreen() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
+  const goBack = useGoBack("/history");
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <div className="mb-4 flex items-center gap-2">
-        <BackButton to="/you?s=settings" label="Back" />
-        <h1 className="text-lg font-semibold tracking-tight">Import</h1>
-      </div>
+      <PageHeader
+        title="Import workouts"
+        back={{ onClick: goBack, label: "Back" }}
+        className="mb-4"
+      />
       {children}
     </div>
   );
@@ -352,7 +365,7 @@ function MappingPanel({
       <div className="mt-3 grid grid-cols-2 gap-2">
         {FIELDS.map((f) => (
           <div key={f} className="min-w-0">
-            <p className="mb-1 text-2xs text-faint">{CSV_FIELD_LABELS[f]}</p>
+            <p className="mb-1 text-2xs text-soft">{CSV_FIELD_LABELS[f]}</p>
             <Select.Root
               value={mapping[f] == null ? NONE : String(mapping[f])}
               onValueChange={(v) => {

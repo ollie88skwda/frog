@@ -6,7 +6,7 @@ import {
 } from "@frog/core";
 import { CaretRight } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import {
   LabelList,
   Bar as RechartsBar,
@@ -16,16 +16,17 @@ import {
 } from "recharts";
 import { MonthDots } from "@/components/report-calendar";
 import { ShareButton } from "@/components/share-sheet";
-import { BackButton } from "@/components/ui/back-button";
 import {
   type ChartConfig,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
+import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
 import { Row, rowClass } from "@/components/ui/row";
 import { formatDuration } from "@/lib/format";
+import { useGoBack } from "@/lib/go-back";
 import { useUserPrefs } from "@/lib/profile-queries";
 import { formatVolume, prValue } from "@/lib/report-format";
 import { type ReportData, useReportData } from "@/lib/report-queries";
@@ -42,7 +43,7 @@ const REGIONS_CONFIG = {
 } satisfies ChartConfig;
 
 export default function YearReviewScreen() {
-  const navigate = useNavigate();
+  const goBack = useGoBack("/progress");
   const { data, isLoading, isLoadingError, error, refetch } = useReportData();
   const { unit } = useUnit();
   const { t } = useVoice();
@@ -75,14 +76,10 @@ export default function YearReviewScreen() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <div className="flex items-center gap-3">
-        <BackButton
-          onClick={() => navigate(-1)}
-          label="Back"
-          data-testid="year-back"
-        />
-        <h1 className="text-lg font-semibold tracking-tight">Year in Review</h1>
-      </div>
+      <PageHeader
+        title="Year in review"
+        back={{ onClick: goBack, label: "Back", testId: "year-back" }}
+      />
 
       {years.length === 0 || activeYear == null ? (
         <p className="mt-8 text-sm text-faint" data-testid="year-empty">

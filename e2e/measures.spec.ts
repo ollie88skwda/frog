@@ -19,13 +19,14 @@ function measurement(page: Page, date: string) {
   return page.evaluate(async (d) => {
     const { data, error } = await window.__frog.db
       .from("measurements")
-      .select("bodyweight_kg, photo_path")
+      .select("bodyweight_kg, waist_cm, photo_path")
       .eq("measured_on", d)
       .is("deleted_at", null)
       .maybeSingle();
     if (error) throw new Error(error.message);
     return data as {
       bodyweight_kg: number | null;
+      waist_cm: number | null;
       photo_path: string | null;
     } | null;
   }, date);
@@ -43,6 +44,7 @@ test("log body weight: entry persists, trend + list update, backdating adds a po
   page,
 }) => {
   await page.goto("/measures");
+  await page.getByTestId("measure-add").click();
 
   // Newest day: 80 kg.
   await page.getByTestId("measure-date").fill("2021-03-10");
@@ -55,9 +57,11 @@ test("log body weight: entry persists, trend + list update, backdating adds a po
     .toBe(80);
 
   // Row + latest reflect it immediately.
+  await page.getByTestId("measure-done").click();
   await expect(page.getByTestId("measure-row-2021-03-10")).toBeVisible();
   await expect(page.getByTestId("trend-latest")).toContainText("80");
 
+  await page.getByTestId("measure-add").click();
   // Backdate an earlier, lighter day → a second series point (polyline appears).
   await page.getByTestId("measure-date").fill("2021-03-01");
   await page.getByTestId("measure-field-bodyweightKg").fill("75");
@@ -67,6 +71,7 @@ test("log body weight: entry persists, trend + list update, backdating adds a po
       measurement(page, "2021-03-01").then((m) => m?.bodyweight_kg ?? null),
     )
     .toBe(75);
+  await page.getByTestId("measure-done").click();
   await expect(page.getByTestId("measure-row-2021-03-01")).toBeVisible();
   await expect(
     page.getByTestId("trend-chart").locator("polyline"),
@@ -91,31 +96,70 @@ test("edit a value in place, then delete an entry with confirm", async ({
   page,
 }) => {
   await page.goto("/measures");
+  await page.getByTestId("measure-add").click();
 
   // A girth entry (stored + shown in cm regardless of the weight unit).
   await page.getByTestId("measure-date").fill("2021-05-20");
-  await page.getByTestId("metric-chip-waistCm").click();
   await page.getByTestId("measure-field-waistCm").fill("82");
   await page.getByTestId("measure-field-waistCm").blur();
+  await page.getByTestId("measure-done").click();
+  await page.getByTestId("metric-select").click();
+  await page.getByRole("option", { name: "Waist" }).click();
   await expect(page.getByTestId("measure-row-2021-05-20")).toBeVisible();
   await expect(page.getByTestId("trend-latest")).toContainText("82");
 
+  // Reopen the day from its row and edit it.
+  await page
+    .getByTestId("measure-row-2021-05-20")
+    .getByRole("button")
+    .first()
+    .click();
   // Edit in place — re-blur commits the new value (upsert merges the field).
   await page.getByTestId("measure-field-waistCm").fill("81");
   await page.getByTestId("measure-field-waistCm").blur();
+  await page.getByTestId("measure-done").click();
   await expect(page.getByTestId("trend-latest")).toContainText("81");
 
-  // Delete with inline confirm → row gone from the list and soft-deleted server-side.
+  // Delete with a confirm → row gone from the list and soft-deleted server-side.
+  await page
+    .getByTestId("measure-row-2021-05-20")
+    .getByRole("button")
+    .first()
+    .click();
   await page.getByTestId("measure-delete-2021-05-20").click();
   await page.getByTestId("measure-delete-confirm-2021-05-20").click();
   await expect(page.getByTestId("measure-row-2021-05-20")).toHaveCount(0);
   await expect.poll(() => measurement(page, "2021-05-20")).toBeNull();
 });
 
+test("girths follow the inch setting but are stored in cm", async ({
+  page,
+}) => {
+  await page.goto("/you?s=settings&g=training");
+  await page.getByTestId("measurement-unit-in").click();
+  await page.goto("/measures");
+  await page.getByTestId("measure-add").click();
+  await page.getByTestId("measure-date").fill("2021-05-25");
+  await page.getByTestId("measure-field-waistCm").fill("32");
+  await page.getByTestId("measure-field-waistCm").blur();
+  await expect
+    .poll(() =>
+      measurement(page, "2021-05-25").then((m) => m?.waist_cm ?? null),
+    )
+    .toBeCloseTo(81.28, 5);
+  await page.getByTestId("measure-done").click();
+  await page.getByTestId("metric-select").click();
+  await page.getByRole("option", { name: "Waist" }).click();
+  await expect(page.getByTestId("trend-latest")).toHaveText("32 in");
+  await page.goto("/you?s=settings&g=training");
+  await page.getByTestId("measurement-unit-cm").click();
+});
+
 test("progress photos: upload, compare, replace, and the two delete paths", async ({
   page,
 }) => {
   await page.goto("/measures");
+  await page.getByTestId("measure-add").click();
 
   // Day A carries a photo AND a body weight. Attach the photo to the empty day
   // first: that path creates the row via the awaited server insert, so the
@@ -154,6 +198,7 @@ test("progress photos: upload, compare, replace, and the two delete paths", asyn
     .not.toBeNull();
   await expect(page.getByTestId("photo-thumb-2021-06-01")).toBeVisible();
 
+  await page.getByTestId("measure-done").click();
   // Open A's viewer and compare it side-by-side with B → two figures.
   await page.getByTestId("photo-thumb-2021-07-01").click();
   const dialog = page.getByRole("dialog");

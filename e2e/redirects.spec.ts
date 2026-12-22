@@ -102,4 +102,22 @@ test("Plan and You segments and You links work", async ({ page }) => {
   await page.goto("/you");
   await page.getByRole("link", { name: "Changelog" }).click();
   await expect(page).toHaveURL(/\/changelog$/);
+
+  // Settings: every group opens from the list, and Back climbs one step.
+  await page.goto("/settings");
+  for (const g of [
+    "training",
+    "coach",
+    "look",
+    "notifications",
+    "data",
+    "account",
+  ]) {
+    await page.getByTestId(`settings-${g}`).click();
+    await expect(page).toHaveURL(new RegExp(`g=${g}$`));
+    await page.getByTestId("settings-back").click();
+    await expect(page).toHaveURL(/\/you\?s=settings$/);
+  }
+  await page.getByTestId("settings-back").click();
+  await expect(page).toHaveURL(/\/you$/);
 });

@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("unit toggles persist across reload", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/you?s=settings&g=training");
 
   await page.getByTestId("unit-kg").click();
   await page.getByTestId("distance-unit-km").click();
@@ -34,7 +34,7 @@ test("unit toggles persist across reload", async ({ page }) => {
 test("warm-up method editor adds, removes, and resets steps", async ({
   page,
 }) => {
-  await page.goto("/settings");
+  await page.goto("/you?s=settings&g=training");
 
   // Default ramp = 2 steps (0..1): R17b 40% x 6 then 80% x 3.
   await expect(page.getByTestId("warmup-step-1")).toBeVisible();

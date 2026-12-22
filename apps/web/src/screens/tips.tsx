@@ -7,6 +7,8 @@ import {
 import { useEffect, useState } from "react";
 import type { Tier } from "@/components/data";
 import { EvidenceSheet, TierBadge } from "@/components/data";
+import { PageHeader } from "@/components/ui/page-header";
+import { useGoBack } from "@/lib/go-back";
 import {
   LESSONS,
   type Lesson,
@@ -18,6 +20,7 @@ import { useVoice } from "@/lib/voice";
 // Generic browse view over whatever's in LESSONS — no hardcoded lesson ids,
 // so this screen never needs a touch when a new lesson is added.
 export default function TipsScreen() {
+  const goBack = useGoBack("/you");
   const { t } = useVoice();
   // Widen each value to `Lesson` (see components/lesson.tsx) so the optional
   // `citations` field type-checks below even though no entry sets it yet.
@@ -25,15 +28,19 @@ export default function TipsScreen() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <h1 className="text-lg font-semibold tracking-tight">Training tips</h1>
+      <PageHeader
+        title={`How ${APP_NAME} decides`}
+        back={{ onClick: goBack, label: "Back" }}
+      />
       <RuleLibrary />
-      <p className="mt-1 text-xs text-faint">
+      <h2 className="mt-6 text-sm font-semibold">Training tips</h2>
+      <p className="mt-1 text-xs text-soft">
         The short lessons behind the ⓘ icons throughout the app, all in one
         place.
       </p>
 
       {entries.length === 0 ? (
-        <p className="mt-6 px-4 py-6 text-center text-xs text-faint">
+        <p className="mt-6 px-4 py-6 text-center text-xs text-soft">
           {t(
             "No tips yet — check back soon.",
             "No tips yet. The frog is still studying.",
@@ -48,7 +55,7 @@ export default function TipsScreen() {
       )}
 
       {entries.length > 0 && entries.length < 5 && (
-        <p className="mt-3 text-2xs text-faint">
+        <p className="mt-3 text-2xs text-soft">
           {t("More tips are on the way.", "The frog has more tips queued up.")}
         </p>
       )}
@@ -63,10 +70,7 @@ function RuleLibrary() {
   const [open, setOpen] = useState<EvidenceRule | null>(null);
   return (
     <section className="mt-4" data-testid="rule-library">
-      <h2 className="text-xs font-semibold text-soft">
-        How {APP_NAME} decides
-      </h2>
-      <p className="mt-1 text-xs text-faint">
+      <p className="mt-1 text-xs text-soft">
         Every suggestion follows a numbered rule. Tap a tier to see the evidence
         and sources.
       </p>
@@ -121,7 +125,7 @@ function LessonCard({ id, lesson }: { id: LessonId; lesson: Lesson }) {
         </p>
       ))}
       {lesson.citations && lesson.citations.length > 0 && (
-        <p className="text-2xs text-faint">{lesson.citations.join(" · ")}</p>
+        <p className="text-2xs text-soft">{lesson.citations.join(" · ")}</p>
       )}
     </div>
   );

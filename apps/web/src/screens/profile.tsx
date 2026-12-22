@@ -1,18 +1,17 @@
 import {
+  APP_NAME,
   FIRST_WEEKDAY,
   type Goal,
   type TrainingStatus,
   weekStart,
 } from "@frog/core";
 import {
-  Barbell,
-  CalendarDots,
-  CaretRight,
-  ChartBar,
   Check,
   GearSix,
+  Lightbulb,
   PencilSimple,
   Ruler,
+  Scroll,
   X,
 } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
@@ -34,18 +33,17 @@ import {
 } from "@/components/ui/chart";
 import { ChipGroup, ChipItem } from "@/components/ui/chip";
 import { HintTip } from "@/components/ui/hint-tip";
-import { IconButton } from "@/components/ui/icon-button";
+import { IconButton, IconLink } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
-import { rowClass } from "@/components/ui/row";
-import { StatusRing } from "@/components/ui/status-ring";
+import { LinkList } from "@/components/ui/link-list";
+import { PageHeader } from "@/components/ui/page-header";
 import { useUserInfo } from "@/lib/auth";
-import { formatDate, formatTime } from "@/lib/format";
+import { useChangelogHasUnseen } from "@/lib/changelog-prefs";
 import {
   useAllSessions,
   useUpdateUserPrefs,
   useUserPrefs,
 } from "@/lib/profile-queries";
-import { useVoice } from "@/lib/voice";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const ACTIVITY_WEEKS = 13; // ~3 months
@@ -62,7 +60,7 @@ const ACTIVITY_CONFIG = {
 } satisfies ChartConfig;
 
 export default function ProfileScreen() {
-  const { t } = useVoice();
+  const hasUnseen = useChangelogHasUnseen();
   const { name: authName, email } = useUserInfo();
   const { data: prefs } = useUserPrefs();
   const { data: sessions = [] } = useAllSessions();
@@ -71,7 +69,6 @@ export default function ProfileScreen() {
   const initial = (displayName[0] ?? "?").toUpperCase();
 
   const starts = useMemo(() => sessions.map((s) => s.startedAt), [sessions]);
-  const recent = sessions.slice(0, 5);
 
   // Weekly workout counts over the last ~3 months, oldest → newest. The week
   // start rides as the unique category key (recharts positions category axes
@@ -104,18 +101,19 @@ export default function ProfileScreen() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold tracking-tight">Profile</h1>
-        <Link
-          to="/settings"
-          title="Settings"
-          aria-label="Settings"
-          className="rounded-sm flex size-11 items-center justify-center bg-surface-2 text-soft transition-colors duration-150 hover:bg-surface-hover hover:text-ink md:size-8"
-          data-testid="profile-settings"
-        >
-          <GearSix className="size-4" />
-        </Link>
-      </div>
+      <PageHeader
+        title="You"
+        actions={
+          <IconLink
+            as={Link}
+            to="/you?s=settings"
+            title="Settings"
+            data-testid="profile-settings"
+          >
+            <GearSix className="size-4" />
+          </IconLink>
+        }
+      />
 
       <ProfileHeader
         displayName={displayName}
@@ -124,17 +122,10 @@ export default function ProfileScreen() {
         bio={prefs?.bio ?? null}
       />
 
-      <GoalFields
-        goal={prefs?.goal ?? null}
-        status={prefs?.trainingStatus ?? null}
-      />
-
       {/* Workout count + streak. */}
       <div className="mt-4 grid grid-cols-2 gap-4">
         <div className="rounded-md flex flex-col bg-surface p-4">
-          <div className="text-2xs font-medium tracking-widest text-faint uppercase">
-            Workouts
-          </div>
+          <div className="text-xs font-semibold text-soft">Workouts</div>
           <p
             className="num mt-1 text-2xl font-semibold"
             data-testid="workout-count"
@@ -145,10 +136,48 @@ export default function ProfileScreen() {
         <StreakCard starts={starts} />
       </div>
 
+      <LinkList
+        className="mt-4"
+        items={[
+          {
+            to: "/measures",
+            label: "Body measurements",
+            sub: "Weight, body fat, girths, progress photos",
+            icon: <Ruler className="size-5" />,
+            testId: "you-body-log",
+          },
+          {
+            to: "/you/rules",
+            label: `How ${APP_NAME} decides`,
+            sub: "Every coach rule, and training tips",
+            icon: <Lightbulb className="size-5" />,
+          },
+          {
+            to: "/changelog",
+            label: "Changelog",
+            sub: "What changed in the app",
+            icon: <Scroll className="size-5" />,
+            badge: hasUnseen && (
+              <span
+                className="size-2 rounded-full bg-accent"
+                data-testid="changelog-unseen-dot"
+              />
+            ),
+            testId: "changelog-link",
+          },
+          {
+            to: "/you?s=settings",
+            label: "Settings",
+            sub: "Units, coach, notifications, your data, account",
+            icon: <GearSix className="size-5" />,
+          },
+        ]}
+      />
+
       {/* 3-month weekly activity. */}
       <div className="rounded-md mt-4 bg-surface p-4">
-        <h2 className="text-2xs font-medium tracking-widest text-faint uppercase">
-          Activity — last 3 months
+        <h2 className="text-xs font-semibold text-soft">
+          Workouts per week, last 3 months
         </h2>
         <div className="mt-2">
           <ChartContainer
@@ -201,64 +230,10 @@ export default function ProfileScreen() {
         </div>
       </div>
 
-      {/* Dashboard. */}
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <DashButton to="/library" icon={Barbell} label="Exercises" />
-        <DashButton to="/stats" icon={ChartBar} label="Statistics" />
-        <DashButton to="/measures" icon={Ruler} label="Measures" />
-        <DashButton to="/calendar" icon={CalendarDots} label="Calendar" />
-      </div>
-
-      {/* Recent workouts. */}
-      <div className="rounded-md mt-4 overflow-hidden bg-surface">
-        <div className="flex items-center justify-between px-4 py-2">
-          <h2 className="text-2xs font-medium tracking-widest text-faint uppercase">
-            Recent workouts
-          </h2>
-          <Link
-            to="/history"
-            className="inline-flex h-11 items-center text-2xs font-medium text-soft transition-colors duration-150 hover:text-ink"
-          >
-            View all
-          </Link>
-        </div>
-        {recent.length === 0 ? (
-          <p className="px-4 py-6 text-center text-xs text-faint">
-            {t(
-              "No sessions yet — start one from Training.",
-              "No sessions yet. The frog refuses to speculate — start one from Training.",
-            )}
-          </p>
-        ) : (
-          <ul className="[&>*+*]:mt-2">
-            {recent.map((s) => (
-              <li key={s.id}>
-                <Link
-                  to={`/history/${s.id}`}
-                  className={rowClass()}
-                  data-testid={`profile-recent-${s.id}`}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <StatusRing
-                      state={s.endedAt != null ? "done" : "partial"}
-                      progress={0.5}
-                    />
-                    <span className="line-clamp-2 text-sm">
-                      {s.title ?? formatDate(s.startedAt)}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-2">
-                    <span className="num text-xs text-faint">
-                      {formatDate(s.startedAt)} · {formatTime(s.startedAt)}
-                    </span>
-                    <CaretRight className="size-4 text-faint" />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <GoalFields
+        goal={prefs?.goal ?? null}
+        status={prefs?.trainingStatus ?? null}
+      />
     </div>
   );
 }
@@ -425,7 +400,7 @@ function ProfileHeader({
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex min-w-0 items-center gap-2">
               <p
-                className="min-w-0 truncate text-sm font-medium"
+                className="min-w-0 text-sm font-medium break-words"
                 data-testid="profile-name"
               >
                 {displayName}
@@ -444,7 +419,7 @@ function ProfileHeader({
                 <PencilSimple className="size-4" />
               </IconButton>
             </div>
-            <p className="mt-1 truncate text-2xs text-faint">{email}</p>
+            <p className="mt-1 truncate text-2xs text-soft">{email}</p>
             {bio && (
               <p
                 className="mt-1 whitespace-pre-line text-xs text-soft"
@@ -457,50 +432,5 @@ function ProfileHeader({
         )}
       </div>
     </div>
-  );
-}
-
-function DashButton({
-  to,
-  icon: Icon,
-  label,
-  soon,
-}: {
-  to?: string;
-  icon: typeof Barbell;
-  label: string;
-  soon?: boolean;
-}) {
-  const body = (
-    <>
-      <Icon className="size-5 text-soft" />
-      <span className="text-sm font-medium">{label}</span>
-      {soon && (
-        <span className="ml-auto text-2xs tracking-widest text-faint uppercase">
-          Soon
-        </span>
-      )}
-    </>
-  );
-  const base = "flex h-14 items-center gap-3 rounded-md bg-surface px-4";
-  if (soon || !to) {
-    return (
-      <div
-        className={`${base} cursor-not-allowed opacity-60`}
-        aria-disabled="true"
-        data-testid={`dash-${label.toLowerCase()}`}
-      >
-        {body}
-      </div>
-    );
-  }
-  return (
-    <Link
-      to={to}
-      className={`${base} transition-colors duration-150`}
-      data-testid={`dash-${label.toLowerCase()}`}
-    >
-      {body}
-    </Link>
   );
 }

@@ -34,7 +34,7 @@ test("create token, read own data via PAT API, revoke → 401", async ({
   await waitForExercise(page, EX);
 
   // Create a token; plaintext is shown once.
-  await page.goto("/settings");
+  await page.goto("/you?s=settings&g=data");
   await page.getByTestId("token-name-input").fill(NAME);
   await page.getByTestId("create-token-btn").click();
   const token =
@@ -58,6 +58,7 @@ test("create token, read own data via PAT API, revoke → 401", async ({
   // Revoke → 401.
   await page.keyboard.press("Escape"); // close the plaintext dialog
   await page.getByTestId(`revoke-${NAME}`).click();
+  await page.getByTestId("revoke-confirm").click();
   await expect
     .poll(async () => {
       const res = await request.get(`${API_BASE}/v1/exercises`, {

@@ -22,7 +22,7 @@ test("weight unit set in one browser shows in another on the same account", asyn
   const a = await browser.newContext();
   const pa = await a.newPage();
   await signInAs(pa, token, email);
-  await pa.goto("/settings");
+  await pa.goto("/you?s=settings&g=training");
   await expect(pa.getByTestId("unit-lb")).toHaveClass(/bg-accent/);
   await pa.getByTestId("unit-kg").click();
   await expect(pa.getByTestId("unit-kg")).toHaveClass(/bg-accent/);
@@ -45,7 +45,7 @@ test("weight unit set in one browser shows in another on the same account", asyn
   const b = await browser.newContext();
   const pb = await b.newPage();
   await signInAs(pb, token, email);
-  await pb.goto("/settings");
+  await pb.goto("/you?s=settings&g=training");
   await expect(pb.getByTestId("unit-kg")).toHaveClass(/bg-accent/);
   expect(await pb.evaluate(() => localStorage.getItem("unit"))).toBe("kg");
 

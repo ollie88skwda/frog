@@ -2,6 +2,7 @@ import {
   Barbell,
   BookOpen,
   CalendarDots,
+  ChartLineUp,
   ClockCounterClockwise,
   Flask,
   Gear,
@@ -14,6 +15,7 @@ import {
   Scroll,
   SignOut,
   Sun,
+  UploadSimple,
   User,
 } from "@phosphor-icons/react";
 import { Command } from "cmdk";
@@ -27,7 +29,6 @@ type Item = {
   icon: typeof Play;
   action: () => void;
   keywords?: string;
-  shortcut?: string;
 };
 
 export function CommandPalette() {
@@ -53,32 +54,35 @@ export function CommandPalette() {
   }
 
   const nav: Item[] = [
-    { label: "Home", icon: House, action: () => navigate("/") },
-    { label: "Training", icon: Barbell, action: () => navigate("/train") },
     {
-      label: "Routines",
-      icon: Notebook,
-      action: () => navigate("/routines"),
-      keywords: "plans folders workout",
+      label: "Today",
+      icon: House,
+      action: () => navigate("/"),
+      keywords: "home start workout",
     },
-    { label: "Profile", icon: User, action: () => navigate("/profile") },
     {
-      label: "Library",
+      label: "Plan",
+      icon: Notebook,
+      action: () => navigate("/plan"),
+      keywords: "routines folders training",
+    },
+    {
+      label: "Exercises",
+      icon: Barbell,
+      action: () => navigate("/plan?s=library"),
+      keywords: "library machines",
+    },
+    {
+      label: "Programs",
       icon: BookOpen,
-      action: () => navigate("/library"),
-      shortcut: "L",
+      action: () => navigate("/plan?s=program"),
+      keywords: "templates",
     },
     {
       label: "History",
       icon: ClockCounterClockwise,
       action: () => navigate("/history"),
-      shortcut: "H",
-    },
-    {
-      label: "Findings",
-      icon: Flask,
-      action: () => navigate("/findings"),
-      shortcut: "F",
+      keywords: "past workouts sessions",
     },
     {
       label: "Calendar",
@@ -87,17 +91,46 @@ export function CommandPalette() {
       keywords: "streak consistency month year",
     },
     {
-      label: "Measures",
+      label: "Import workouts",
+      icon: UploadSimple,
+      action: () => navigate("/import"),
+      keywords: "csv hevy strong",
+    },
+    {
+      label: "Progress",
+      icon: ChartLineUp,
+      action: () => navigate("/progress"),
+      keywords: "stats statistics volume strength",
+    },
+    {
+      label: "Findings",
+      icon: Flask,
+      action: () => navigate("/progress?s=lab"),
+      keywords: "conditions sleep lab",
+    },
+    {
+      label: "Body measurements",
       icon: Ruler,
       action: () => navigate("/measures"),
-      keywords: "body weight measurements photos",
+      keywords: "measures weight photos",
     },
-    { label: "Settings", icon: Gear, action: () => navigate("/settings") },
+    {
+      label: "You",
+      icon: User,
+      action: () => navigate("/you"),
+      keywords: "profile goal",
+    },
+    {
+      label: "Settings",
+      icon: Gear,
+      action: () => navigate("/you?s=settings"),
+      keywords: "units account export",
+    },
     {
       label: "Training tips",
       icon: Lightbulb,
-      action: () => navigate("/tips"),
-      keywords: "lessons education info help",
+      action: () => navigate("/you/rules"),
+      keywords: "lessons education info help rules decides",
     },
     {
       label: "Changelog",
@@ -176,7 +209,6 @@ function PaletteItem({
     >
       <Icon className="size-4 shrink-0 text-soft" />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.shortcut && <kbd className="keycap">{item.shortcut}</kbd>}
     </Command.Item>
   );
 }

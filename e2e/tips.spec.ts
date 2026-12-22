@@ -36,7 +36,7 @@ test("/tips lists lessons and browsing clears the InfoTip dot", async ({
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByPlaceholder("Type a command…");
   await expect(palette).toBeVisible();
-  await expect(page.getByRole("option", { name: "Home" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Today" })).toBeVisible();
   await palette.fill("tips");
   const item = page.getByRole("option", { name: "Training tips" });
   await expect(item).toBeVisible();
@@ -73,7 +73,7 @@ test("/tips lists lessons and browsing clears the InfoTip dot", async ({
 test("/tips is reachable from Settings without a keyboard", async ({
   page,
 }) => {
-  await page.goto("/you?s=settings");
+  await page.goto("/you?s=settings&g=coach");
   const link = page.getByTestId("tips-link");
   await link.scrollIntoViewIfNeeded();
   await expect(link).toBeVisible();

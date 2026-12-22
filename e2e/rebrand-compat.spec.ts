@@ -89,7 +89,7 @@ test("a pre-rename set draft survives the rebrand and dies on commit", async ({
 });
 
 test("exports download under the frog name", async ({ page }, testInfo) => {
-  await page.goto("/settings");
+  await page.goto("/you?s=settings&g=data");
   const [json] = await Promise.all([
     page.waitForEvent("download"),
     page.getByTestId("export-json-btn").click(),

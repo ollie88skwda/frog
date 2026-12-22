@@ -78,7 +78,7 @@ test("measures: failed load shows an error, not an editable empty day", async ({
     "/measures",
     "**/api/query?fn=data:page&t=measurements*",
     /No data yet/,
-    "Measures",
+    "Body measurements",
   );
 });
 
@@ -91,6 +91,8 @@ test("icon-only buttons all carry an accessible name", async ({ page }) => {
     "/library",
     "/calendar",
     "/settings",
+    "/you?s=settings&g=training",
+    "/you?s=settings&g=data",
   ]) {
     await page.goto(route);
     await page.waitForTimeout(800);

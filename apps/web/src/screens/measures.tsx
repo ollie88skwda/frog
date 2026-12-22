@@ -1,5 +1,6 @@
 import {
   buildMeasurementCard,
+  inToCm,
   kgToLb,
   lbToKg,
   type Measurement,
@@ -8,7 +9,7 @@ import {
   toDisplayLength,
   unitLabel,
 } from "@frog/core";
-import { Camera, ShareNetwork, Trash } from "@phosphor-icons/react";
+import { Camera, Plus, ShareNetwork, Trash } from "@phosphor-icons/react";
 import { QueryState } from "@/components/ui/query-state";
 import { Select } from "@/components/ui/select";
 
@@ -16,15 +17,18 @@ import { Select } from "@/components/ui/select";
 // uses a sentinel mapped back to "" (no comparison) at the boundary.
 const COMPARE_NONE = "__none__";
 
-import { type ChangeEvent, Fragment, useMemo, useState } from "react";
+import { type ChangeEvent, Fragment, useMemo, useRef, useState } from "react";
 import { InfoNote } from "@/components/data";
+import { Pick } from "@/components/progress/pick";
 import { ShareSheet } from "@/components/share-sheet";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { IconButton } from "@/components/ui/icon-button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { rowClass } from "@/components/ui/row";
 import { formatDate } from "@/lib/format";
+import { useGoBack } from "@/lib/go-back";
 import {
   useClearProgressPhoto,
   useDeleteMeasurement,
@@ -34,45 +38,55 @@ import {
   useUpsertMeasurement,
 } from "@/lib/measure-queries";
 import { useUserPrefs } from "@/lib/profile-queries";
-import { type Unit, useUnit } from "@/lib/settings";
+import {
+  type MeasurementUnit,
+  type Unit,
+  useMeasurementUnit,
+  useUnit,
+} from "@/lib/settings";
 import { useVoice } from "@/lib/voice";
 
 // ── Metric catalog ────────────────────────────────────────────────────────
 // Body weight + body fat + the 14 circumferences, in the schema's order. All
 // stored canonically (weight = kg, girths = cm); displayed per the unit setting
-// at 0.1 precision. Girths use cm labels in v1 (implementation-plan §D).
+// at 0.1 precision.
 type MetricKey = keyof MeasurementPatch;
 type Kind = "weight" | "pct" | "length";
-type MetricDef = { key: MetricKey; label: string; chip: string; kind: Kind };
+type MetricDef = { key: MetricKey; label: string; kind: Kind };
 
 const METRICS: MetricDef[] = [
-  { key: "bodyweightKg", label: "Body weight", chip: "Weight", kind: "weight" },
-  { key: "bodyfatPct", label: "Body fat", chip: "Body fat", kind: "pct" },
-  { key: "neckCm", label: "Neck", chip: "Neck", kind: "length" },
-  { key: "shouldersCm", label: "Shoulders", chip: "Shoulders", kind: "length" },
-  { key: "chestCm", label: "Chest", chip: "Chest", kind: "length" },
-  { key: "waistCm", label: "Waist", chip: "Waist", kind: "length" },
-  { key: "abdomenCm", label: "Abdomen", chip: "Abdomen", kind: "length" },
-  { key: "hipsCm", label: "Hips", chip: "Hips", kind: "length" },
-  { key: "bicepLCm", label: "Bicep (L)", chip: "Bicep L", kind: "length" },
-  { key: "bicepRCm", label: "Bicep (R)", chip: "Bicep R", kind: "length" },
+  { key: "bodyweightKg", label: "Body weight", kind: "weight" },
+  { key: "bodyfatPct", label: "Body fat", kind: "pct" },
+  { key: "neckCm", label: "Neck", kind: "length" },
+  { key: "shouldersCm", label: "Shoulders", kind: "length" },
+  { key: "chestCm", label: "Chest", kind: "length" },
+  { key: "waistCm", label: "Waist", kind: "length" },
+  { key: "abdomenCm", label: "Abdomen", kind: "length" },
+  { key: "hipsCm", label: "Hips", kind: "length" },
+  { key: "bicepLCm", label: "Bicep (L)", kind: "length" },
+  { key: "bicepRCm", label: "Bicep (R)", kind: "length" },
   {
     key: "forearmLCm",
     label: "Forearm (L)",
-    chip: "Forearm L",
     kind: "length",
   },
   {
     key: "forearmRCm",
     label: "Forearm (R)",
-    chip: "Forearm R",
     kind: "length",
   },
-  { key: "thighLCm", label: "Thigh (L)", chip: "Thigh L", kind: "length" },
-  { key: "thighRCm", label: "Thigh (R)", chip: "Thigh R", kind: "length" },
-  { key: "calfLCm", label: "Calf (L)", chip: "Calf L", kind: "length" },
-  { key: "calfRCm", label: "Calf (R)", chip: "Calf R", kind: "length" },
+  { key: "thighLCm", label: "Thigh (L)", kind: "length" },
+  { key: "thighRCm", label: "Thigh (R)", kind: "length" },
+  { key: "calfLCm", label: "Calf (L)", kind: "length" },
+  { key: "calfRCm", label: "Calf (R)", kind: "length" },
 ];
+
+const METRIC_LABELS = Object.fromEntries(
+  METRICS.map((m) => [m.key, m.label]),
+) as Record<MetricKey, string>;
+
+/** Weight unit and girth unit are separate settings. */
+type Units = { unit: Unit; mUnit: MeasurementUnit };
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -81,38 +95,47 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 const hasMeasurements = (m: Measurement) =>
   METRICS.some((d) => m[d.key] != null);
 
-function metricSuffix(kind: Kind, unit: Unit): string {
+function metricSuffix(kind: Kind, { unit, mUnit }: Units): string {
   if (kind === "weight") return unitLabel(unit);
   if (kind === "pct") return "%";
-  return "cm";
+  return mUnit;
 }
 
 // Stored value → display number (unit-converted, 0.1 precision).
 function metricValue(
   m: Measurement,
   def: MetricDef,
-  unit: Unit,
+  { unit, mUnit }: Units,
 ): number | null {
   const raw = m[def.key];
   if (raw == null) return null;
   if (def.kind === "weight") return round1(unit === "kg" ? raw : kgToLb(raw));
   if (def.kind === "pct") return round1(raw);
-  return toDisplayLength(raw, "cm");
+  return toDisplayLength(raw, mUnit);
 }
 
-function metricDisplay(m: Measurement | undefined, def: MetricDef, unit: Unit) {
+function metricDisplay(
+  m: Measurement | undefined,
+  def: MetricDef,
+  units: Units,
+) {
   if (!m) return "";
-  const v = metricValue(m, def, unit);
+  const v = metricValue(m, def, units);
   return v == null ? "" : String(v);
 }
 
 // Display string → canonical stored value (kg / cm / %), or null to clear.
-function metricStore(input: string, def: MetricDef, unit: Unit): number | null {
+function metricStore(
+  input: string,
+  def: MetricDef,
+  { unit, mUnit }: Units,
+): number | null {
   const t = input.trim();
   if (t === "") return null;
   const n = Number.parseFloat(t);
   if (Number.isNaN(n)) return null;
   if (def.kind === "weight") return unit === "kg" ? n : lbToKg(n);
+  if (def.kind === "length") return mUnit === "cm" ? n : inToCm(n);
   return n;
 }
 
@@ -129,32 +152,48 @@ const formatDay = (on: string) => formatDate(parseLocal(on));
 export default function MeasuresScreen() {
   const { t } = useVoice();
   const { unit } = useUnit();
+  const { measurementUnit: mUnit } = useMeasurementUnit();
+  const units = useMemo(() => ({ unit, mUnit }), [unit, mUnit]);
+  const goBack = useGoBack("/progress?s=body");
   const measurementsQ = useMeasurements();
   const measurements = measurementsQ.data ?? [];
   const upsert = useUpsertMeasurement();
 
-  const [selectedDate, setSelectedDate] = useState(localDate());
+  // The day being entered; null while the form is closed.
+  const [day, setDay] = useState<string | null>(null);
   const [metricKey, setMetricKey] = useState<MetricKey>("bodyweightKg");
+  // Keeps the last day on screen through the sheet's exit.
+  const shownDay = useRef(localDate());
+  if (day) shownDay.current = day;
+  const formDay = day ?? shownDay.current;
 
-  const entry = measurements.find((m) => m.measuredOn === selectedDate);
   const def = METRICS.find((d) => d.key === metricKey) ?? METRICS[0];
-
   const photos = useMemo(
     () => measurements.filter((m) => m.photoPath),
     [measurements],
   );
+  const formEntry = measurements.find((m) => m.measuredOn === formDay);
+  const del = useDeleteMeasurement();
+  const [confirmDay, setConfirmDay] = useState<string | null>(null);
+  const ready = !measurementsQ.isPending && !measurementsQ.isLoadingError;
 
-  function commit(key: MetricKey, value: number | null) {
-    upsert.mutate({
-      measuredOn: selectedDate,
-      patch: { [key]: value } as MeasurementPatch,
-    });
-  }
-
-  if (measurementsQ.isPending || measurementsQ.isLoadingError) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-        <h1 className="text-lg font-semibold tracking-tight">Measures</h1>
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
+      <PageHeader
+        title="Body measurements"
+        back={{ onClick: goBack, label: "Back" }}
+        actions={
+          <InfoNote title="About measurements">
+            <p>
+              {t(
+                "Body weight, body fat, and girths — one entry per day. Progress photos stay private.",
+                "Body weight, body fat, and girths — one entry per day. Progress photos stay private. The frog does not look.",
+              )}
+            </p>
+          </InfoNote>
+        }
+      />
+      {!ready ? (
         <div className="mt-4 rounded-md bg-surface">
           <QueryState
             isLoading={measurementsQ.isPending}
@@ -165,42 +204,68 @@ export default function MeasuresScreen() {
             {null}
           </QueryState>
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold tracking-tight">Measures</h1>
-        <InfoNote title="About measures">
-          <p>
-            {t(
-              "Body weight, body fat, and girths — one entry per day. Progress photos stay private.",
-              "Body weight, body fat, and girths — one entry per day. Progress photos stay private. The frog does not look.",
-            )}
-          </p>
-        </InfoNote>
-      </div>
-
-      {photos.length > 0 && <PhotoStrip photos={photos} />}
-
-      <Editor
-        selectedDate={selectedDate}
-        onDateChange={setSelectedDate}
-        entry={entry}
-        unit={unit}
-        onCommit={commit}
-      />
-
-      <Trends
-        measurements={measurements}
-        def={def}
-        unit={unit}
-        metricKey={metricKey}
-        onMetricChange={setMetricKey}
-        onEdit={setSelectedDate}
-      />
+      ) : (
+        <>
+          <Trends
+            measurements={measurements}
+            def={def}
+            units={units}
+            metricKey={metricKey}
+            onMetricChange={setMetricKey}
+            onAdd={() => setDay(localDate())}
+            onEdit={setDay}
+          />
+          {photos.length > 0 && <PhotoStrip photos={photos} />}
+          <Dialog open={day != null} onOpenChange={(o) => !o && setDay(null)}>
+            <DialogContent title="Measurements" aria-describedby={undefined}>
+              <Editor
+                selectedDate={formDay}
+                onDateChange={setDay}
+                entry={formEntry}
+                units={units}
+                onCommit={(key, value) =>
+                  upsert.mutate({
+                    measuredOn: formDay,
+                    patch: { [key]: value } as MeasurementPatch,
+                  })
+                }
+              />
+              <div className="mt-4 flex gap-2">
+                {formEntry && (
+                  <Button
+                    variant="danger"
+                    onClick={() => setConfirmDay(formDay)}
+                    data-testid={`measure-delete-${formDay}`}
+                  >
+                    Delete day
+                  </Button>
+                )}
+                <DialogClose asChild>
+                  <Button
+                    variant="primary"
+                    className="flex-1"
+                    data-testid="measure-done"
+                  >
+                    Done
+                  </Button>
+                </DialogClose>
+              </div>
+            </DialogContent>
+          </Dialog>
+          <ConfirmDialog
+            open={confirmDay != null}
+            onOpenChange={(o) => !o && setConfirmDay(null)}
+            title={confirmDay ? `Delete ${formatDay(confirmDay)}?` : ""}
+            description="Everything measured that day goes, including its progress photo."
+            confirmLabel="Delete day"
+            confirmTestId={`measure-delete-confirm-${confirmDay}`}
+            onConfirm={() => {
+              if (formEntry) del.mutate(formEntry.id);
+              setDay(null);
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -210,13 +275,13 @@ function Editor({
   selectedDate,
   onDateChange,
   entry,
-  unit,
+  units,
   onCommit,
 }: {
   selectedDate: string;
   onDateChange: (d: string) => void;
   entry: Measurement | undefined;
-  unit: Unit;
+  units: Units;
   onCommit: (key: MetricKey, value: number | null) => void;
 }) {
   const upsert = useUpsertMeasurement();
@@ -237,11 +302,14 @@ function Editor({
   }
 
   return (
-    <div className="rounded-md mt-4 bg-surface p-4">
+    <div>
+      <p className="mb-2 text-xs text-soft">
+        Fill in what you measured. Each value saves as you leave its box.
+      </p>
       <div className="flex items-center gap-2">
         <label
           htmlFor="measure-date"
-          className="flex h-11 min-w-11 items-center text-2xs font-medium tracking-widest text-faint uppercase"
+          className="flex h-11 min-w-11 items-center text-xs font-semibold text-soft"
         >
           Date
         </label>
@@ -268,7 +336,7 @@ function Editor({
               // Remount on date change (the Fragment key) so the field reloads that day's value.
               def={def}
               entry={entry}
-              unit={unit}
+              units={units}
               onCommit={onCommit}
               wide={def.kind !== "length"}
             />
@@ -305,21 +373,21 @@ function Editor({
 function Field({
   def,
   entry,
-  unit,
+  units,
   onCommit,
   wide,
 }: {
   def: MetricDef;
   entry: Measurement | undefined;
-  unit: Unit;
+  units: Units;
   onCommit: (key: MetricKey, value: number | null) => void;
   wide: boolean;
 }) {
-  const initial = metricDisplay(entry, def, unit);
+  const initial = metricDisplay(entry, def, units);
 
   function commit(el: HTMLInputElement) {
     if (el.value.trim() === initial) return; // no change → no write
-    onCommit(def.key, metricStore(el.value, def, unit));
+    onCommit(def.key, metricStore(el.value, def, units));
   }
 
   return (
@@ -340,8 +408,8 @@ function Field({
           className="num h-11 pr-9 md:h-11"
           data-testid={`measure-field-${def.key}`}
         />
-        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-2xs text-faint">
-          {metricSuffix(def.kind, unit)}
+        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-2xs text-soft">
+          {metricSuffix(def.kind, units)}
         </span>
       </div>
     </label>
@@ -352,30 +420,28 @@ function Field({
 function Trends({
   measurements,
   def,
-  unit,
+  units,
   metricKey,
   onMetricChange,
+  onAdd,
   onEdit,
 }: {
   measurements: Measurement[];
   def: MetricDef;
-  unit: Unit;
+  units: Units;
   metricKey: MetricKey;
   onMetricChange: (k: MetricKey) => void;
+  onAdd: () => void;
   onEdit: (d: string) => void;
 }) {
-  const del = useDeleteMeasurement();
-  // Keyed by day (one entry per day), not id: the optimistic row's client id
-  // is swapped for the server id, which must not remount the row or drop the
-  // open confirm.
-  const [confirmDay, setConfirmDay] = useState<string | null>(null);
+  const [shown, setShown] = useState(8);
 
   // Entries carrying the selected metric, with its display value attached.
   const rows = useMemo(() => {
     return measurements
-      .map((m) => ({ m, value: metricValue(m, def, unit) }))
+      .map((m) => ({ m, value: metricValue(m, def, units) }))
       .filter((r): r is { m: Measurement; value: number } => r.value != null);
-  }, [measurements, def, unit]);
+  }, [measurements, def, units]);
 
   // Chart wants chronological; the list is newest-first (measurements already
   // arrive sorted desc).
@@ -385,7 +451,7 @@ function Trends({
     [rows],
   );
   const latest = rows[0]?.value ?? null;
-  const suffix = metricSuffix(def.kind, unit);
+  const suffix = metricSuffix(def.kind, units);
   const { data: prefs } = useUserPrefs();
 
   const card = useMemo(() => {
@@ -420,56 +486,49 @@ function Trends({
 
   return (
     <div className="overflow-hidden rounded-md mt-4 bg-surface">
-      {/* Metric chips */}
-      <div className="flex gap-2 overflow-x-auto p-2">
-        {METRICS.map((m) => (
-          <button
-            key={m.key}
-            type="button"
-            onClick={() => onMetricChange(m.key)}
-            className={`h-11 shrink-0 whitespace-nowrap px-3 text-xs transition-colors duration-150 ${
-              m.key === metricKey
-                ? "bg-accent-soft text-accent-ink"
-                : "bg-translucent text-soft hover:bg-surface-hover hover:text-ink"
-            }`}
-            data-testid={`metric-chip-${m.key}`}
-          >
-            {m.chip}
-          </button>
-        ))}
-      </div>
-
       <div className="p-4">
-        <div className="flex items-baseline justify-between">
-          <span className="text-sm font-medium">{def.label}</span>
-          <div className="flex items-center gap-2">
-            <span className="num text-sm text-soft" data-testid="trend-latest">
-              {latest == null ? "—" : `${latest} ${suffix}`}
-            </span>
-            {card && (
-              <MeasurementShareGate
-                card={card}
-                filename={`measure-${def.key}`}
-              />
-            )}
-          </div>
+        <div className="flex items-start justify-between gap-2">
+          <Pick
+            options={METRICS.map((m) => m.key)}
+            value={metricKey}
+            onChange={onMetricChange}
+            labels={METRIC_LABELS}
+            label="Measurement"
+            testId="metric-select"
+          />
+          {card && (
+            <MeasurementShareGate card={card} filename={`measure-${def.key}`} />
+          )}
         </div>
+        <p
+          className="num mt-3 text-2xl font-semibold"
+          data-testid="trend-latest"
+        >
+          {latest == null ? "—" : `${latest} ${suffix}`}
+        </p>
+        {rows[0] && (
+          <p className="text-xs text-soft">{formatDay(rows[0].m.measuredOn)}</p>
+        )}
         <TrendChart series={series} />
+        <Button
+          variant="primary"
+          className="mt-4 w-full"
+          onClick={onAdd}
+          data-testid="measure-add"
+        >
+          <Plus className="size-4" /> Add measurements
+        </Button>
       </div>
 
       {/* Dated value list, newest first */}
       {rows.length > 0 && (
         <ul className="[&>*+*]:mt-2">
-          {rows.map(({ m, value }) => (
-            <li
-              key={m.measuredOn}
-              className="flex items-center"
-              data-testid={`measure-row-${m.measuredOn}`}
-            >
+          {rows.slice(0, shown).map(({ m, value }) => (
+            <li key={m.measuredOn} data-testid={`measure-row-${m.measuredOn}`}>
               <button
                 type="button"
                 onClick={() => onEdit(m.measuredOn)}
-                className={rowClass({ className: "min-w-0 flex-1 text-left" })}
+                className={rowClass({ className: "w-full text-left" })}
               >
                 <span className="truncate text-sm">
                   {formatDay(m.measuredOn)}
@@ -478,41 +537,20 @@ function Trends({
                   {value} {suffix}
                 </span>
               </button>
-              {confirmDay === m.measuredOn ? (
-                <span className="flex shrink-0 items-center gap-1 px-2">
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => {
-                      del.mutate(m.id);
-                      setConfirmDay(null);
-                    }}
-                    data-testid={`measure-delete-confirm-${m.measuredOn}`}
-                  >
-                    Delete
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setConfirmDay(null)}
-                  >
-                    Cancel
-                  </Button>
-                </span>
-              ) : (
-                <IconButton
-                  danger
-                  title="Delete entry"
-                  aria-label="Delete entry"
-                  onClick={() => setConfirmDay(m.measuredOn)}
-                  data-testid={`measure-delete-${m.measuredOn}`}
-                >
-                  <Trash className="size-4" />
-                </IconButton>
-              )}
             </li>
           ))}
         </ul>
+      )}
+      {rows.length > shown && (
+        <div className="p-3">
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => setShown((n) => n + 30)}
+          >
+            Show older
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -609,10 +647,10 @@ function TrendChart({
 
   if (series.length === 0) {
     return (
-      <div className="mt-2 flex h-[110px] items-center justify-center text-xs text-faint">
+      <div className="mt-2 flex h-[110px] items-center justify-center text-xs text-soft">
         {t(
-          "No data yet — log a value above.",
-          "No data yet. The frog refuses to speculate — log a value above.",
+          "No data yet — add your first.",
+          "No data yet. The frog refuses to speculate — add your first.",
         )}
       </div>
     );
@@ -702,9 +740,7 @@ function PhotoStrip({ photos }: { photos: Measurement[] }) {
 
   return (
     <div className="mt-4">
-      <h2 className="text-2xs font-medium tracking-widest text-faint uppercase">
-        Progress photos
-      </h2>
+      <h2 className="text-xs font-semibold text-soft">Progress photos</h2>
       <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
         {photos.map((m) => (
           <PhotoThumb
@@ -822,7 +858,7 @@ function PhotoViewer({
               measurement={measurement}
               className="max-h-[50dvh] w-full object-contain"
             />
-            <figcaption className="num mt-1 text-center text-2xs text-faint">
+            <figcaption className="num mt-1 text-center text-2xs text-soft">
               {formatDay(measurement.measuredOn)}
             </figcaption>
           </figure>
@@ -832,7 +868,7 @@ function PhotoViewer({
                 measurement={compare}
                 className="max-h-[50dvh] w-full object-contain"
               />
-              <figcaption className="num mt-1 text-center text-2xs text-faint">
+              <figcaption className="num mt-1 text-center text-2xs text-soft">
                 {formatDay(compare.measuredOn)}
               </figcaption>
             </figure>
@@ -907,7 +943,7 @@ function PhotoViewer({
             </Button>
           )}
         </div>
-        <p className="text-2xs text-faint">
+        <p className="text-2xs text-soft">
           {keepsData
             ? "Deleting removes only the photo — this day's measurements are kept."
             : "This entry is photo-only, so deleting removes the whole entry."}

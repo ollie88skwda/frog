@@ -39,17 +39,13 @@ test("nav badge shows an unseen entry, /changelog surfaces it in order, and visi
   await expect(profileTab.locator("span.bg-accent")).toBeVisible();
   await shot(page, "1-profile-badge-unseen");
 
-  // Reach /changelog the keyboard-free way: Profile → Settings gear →
-  // Changelog section's Browse link (same pattern as /tips).
+  // Reach /changelog the keyboard-free way: You → its Changelog row.
   await profileTab.click();
   await expect(page).toHaveURL(/\/you$/);
-  await page.getByTestId("profile-settings").click();
-  await expect(page).toHaveURL(/\/you\?s=settings$/);
-
   const changelogLink = page.getByTestId("changelog-link");
   await expect(page.getByTestId("changelog-unseen-dot")).toBeVisible();
   await changelogLink.scrollIntoViewIfNeeded();
-  await shot(page, "2-settings-changelog-section");
+  await shot(page, "2-you-changelog-row");
   await changelogLink.click();
   await expect(page).toHaveURL(/\/changelog$/);
   // Match the level too: react-router runs the navigation in a transition, so

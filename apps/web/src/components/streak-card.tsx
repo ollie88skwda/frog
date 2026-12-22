@@ -34,7 +34,7 @@ export function StreakCard({
       className={`rounded-md bg-surface p-4 ${className ?? ""}`}
       data-testid="streak-card"
     >
-      <div className="flex items-center gap-2 text-2xs font-medium tracking-widest text-faint uppercase">
+      <div className="flex items-center gap-2 text-xs font-semibold text-soft">
         <Flame className="size-3.5" />
         {t("Streak", "Consistency")}
       </div>
@@ -46,11 +46,11 @@ export function StreakCard({
           {weeks === 1 ? "week" : "weeks"}
         </span>
         <span className="num text-xs text-soft" data-testid="streak-rest">
-          · {rest}
+          {rest}
         </span>
       </p>
       {weeks > 0 && currentWeekPending && (
-        <p className="mt-1 text-2xs text-faint">
+        <p className="mt-1 text-2xs text-soft">
           {t(
             "Log this week to keep it going.",
             `Consistency, n=${weeks}. Log this week to keep it.`,
@@ -58,7 +58,7 @@ export function StreakCard({
         </p>
       )}
       {weeks === 0 && (
-        <p className="mt-1 text-2xs text-faint">
+        <p className="mt-1 text-2xs text-soft">
           {t(
             "Log a workout this week to start one.",
             "The frog refuses to speculate. Log a workout this week to start.",

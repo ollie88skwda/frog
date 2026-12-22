@@ -11,7 +11,7 @@ import {
 } from "@frog/core";
 import { CaretRight } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import {
   LabelList,
   Bar as RechartsBar,
@@ -21,7 +21,6 @@ import {
 } from "recharts";
 import { MonthHeatGrid } from "@/components/report-calendar";
 import { ShareButton } from "@/components/share-sheet";
-import { BackButton } from "@/components/ui/back-button";
 import {
   type ChartConfig,
   ChartContainer,
@@ -30,9 +29,11 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
+import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
 import { Row, rowClass } from "@/components/ui/row";
 import { formatDuration } from "@/lib/format";
+import { useGoBack } from "@/lib/go-back";
 import { useUserPrefs } from "@/lib/profile-queries";
 import {
   compactVolume,
@@ -64,7 +65,7 @@ const METRIC_LABELS: Record<Metric, string> = {
 };
 
 export default function MonthlyReportScreen() {
-  const navigate = useNavigate();
+  const goBack = useGoBack("/progress");
   const { data, isLoading, isLoadingError, error, refetch } = useReportData();
   const { unit } = useUnit();
   const { t } = useVoice();
@@ -106,14 +107,10 @@ export default function MonthlyReportScreen() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <div className="flex items-center gap-3">
-        <BackButton
-          onClick={() => navigate(-1)}
-          label="Back"
-          data-testid="monthly-back"
-        />
-        <h1 className="text-lg font-semibold tracking-tight">Monthly report</h1>
-      </div>
+      <PageHeader
+        title="Monthly report"
+        back={{ onClick: goBack, label: "Back", testId: "monthly-back" }}
+      />
 
       {months.length === 0 || !activeKey ? (
         <p className="mt-8 text-sm text-faint" data-testid="monthly-empty">

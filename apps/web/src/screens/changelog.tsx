@@ -1,7 +1,9 @@
 import entries from "virtual:changelog-entries";
 import type { ChangelogEntry } from "@frog/core";
 import { type ReactNode, useEffect, useState } from "react";
+import { PageHeader } from "@/components/ui/page-header";
 import { getChangelogLastSeen, markChangelogSeen } from "@/lib/changelog-prefs";
+import { useGoBack } from "@/lib/go-back";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, {
   timeZone: "UTC",
@@ -24,7 +26,7 @@ function renderInline(text: string): ReactNode[] {
     }
     if (part.startsWith("~~") && part.endsWith("~~")) {
       return (
-        <s key={key} className="text-faint">
+        <s key={key} className="text-soft">
           {part.slice(2, -2)}
         </s>
       );
@@ -48,6 +50,7 @@ function renderInline(text: string): ReactNode[] {
 // (the parsed, already-sorted-newest-first array) comes from the
 // `virtual:changelog-entries` module — see vite.config.ts's changelogPlugin.
 export default function ChangelogScreen() {
+  const goBack = useGoBack("/you");
   // Snapshot the marker BEFORE marking seen below, so this visit still shows
   // what was new *when it started* instead of the section vanishing the
   // instant the effect fires.
@@ -63,13 +66,14 @@ export default function ChangelogScreen() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <h1 className="text-lg font-semibold tracking-tight">Changelog</h1>
-      <p className="mt-1 text-xs text-faint">
-        Dev log of what shipped, pulled straight from docs/DECISIONS.md.
-      </p>
+      <PageHeader
+        title="Changelog"
+        sub="Every change to the app, newest first."
+        back={{ onClick: goBack, label: "Back" }}
+      />
 
       {entries.length === 0 ? (
-        <p className="mt-6 px-4 py-6 text-center text-xs text-faint">
+        <p className="mt-6 px-4 py-6 text-center text-xs text-soft">
           Nothing logged yet.
         </p>
       ) : (
@@ -90,7 +94,7 @@ export default function ChangelogScreen() {
             </>
           )}
 
-          <h2 className="mt-6 text-2xs font-medium tracking-widest text-faint uppercase">
+          <h2 className="mt-6 text-2xs font-medium tracking-widest text-soft uppercase">
             All decisions
           </h2>
           <div
@@ -125,10 +129,10 @@ function EntryCard({
       data-date={entry.date}
     >
       <div className="flex items-center gap-2">
-        <span className="num text-2xs font-medium text-faint">
+        <span className="num text-2xs font-medium text-soft">
           {formatEntryDate(entry.date)}
         </span>
-        <span className="text-2xs font-medium tracking-widest text-faint uppercase">
+        <span className="text-2xs font-medium tracking-widest text-soft uppercase">
           {entry.section}
         </span>
       </div>

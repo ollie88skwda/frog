@@ -8,7 +8,18 @@ import {
   unitLabel,
   type WarmupStep,
 } from "@frog/core";
-import { Copy, DownloadSimple, Plus, X } from "@phosphor-icons/react";
+import {
+  Barbell,
+  Bell,
+  Copy,
+  Database,
+  DownloadSimple,
+  Lightbulb,
+  Moon,
+  Plus,
+  UserCircle,
+  X,
+} from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -17,18 +28,21 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ImportCard } from "@/components/import-card";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { HintTip } from "@/components/ui/hint-tip";
 import { Input } from "@/components/ui/input";
+import { LinkList } from "@/components/ui/link-list";
+import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
 import { Row as ListRow } from "@/components/ui/row";
 import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { DELETE_CONFIRM_WORD, useDeleteAccount } from "@/lib/account";
 import { useSignOut } from "@/lib/auth";
-import { useChangelogHasUnseen } from "@/lib/changelog-prefs";
 import { formatDate } from "@/lib/format";
 import {
   ensureNotificationPermission,
@@ -85,15 +99,6 @@ function download(filename: string, mime: string, content: string) {
 
 // ── Shared building blocks ──────────────────────────────────────────────────
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-6">
-      <h2 className="text-xs font-semibold text-soft">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 function Section({
   title,
   hint,
@@ -105,7 +110,7 @@ function Section({
 }) {
   return (
     <div className="mt-4 rounded-md bg-surface p-4">
-      <h2 className="flex items-center gap-2 text-sm font-medium">
+      <h2 className="flex items-center gap-2 text-sm font-semibold">
         {title}
         {hint && <HintTip title={title}>{hint}</HintTip>}
       </h2>
@@ -130,13 +135,13 @@ function Row({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-3">
+    <div className="flex min-h-12 items-center justify-between gap-3">
       <div className="min-w-0">
-        <p className="flex items-center gap-2 text-xs font-medium">
+        <p className="flex items-center gap-2 text-sm">
           {label}
           {hint && <HintTip title={label}>{hint}</HintTip>}
         </p>
-        {note && <p className="mt-1 text-2xs text-faint">{note}</p>}
+        {note && <p className="mt-1 text-2xs text-soft">{note}</p>}
       </div>
       <div className="shrink-0">
         <RowLabel.Provider value={label}>{children}</RowLabel.Provider>
@@ -194,16 +199,18 @@ function Toggle({
   onChange: (v: boolean) => void;
   testid?: string;
 }) {
+  const label = useContext(RowLabel);
+  // The label is the touch target: the switch itself stays its usual size.
   return (
-    <Segmented
-      options={[
-        { label: "Off", value: "off" },
-        { label: "On", value: "on" },
-      ]}
-      value={on ? "on" : "off"}
-      onChange={(v) => onChange(v === "on")}
-      testid={testid}
-    />
+    // biome-ignore lint/a11y/noLabelWithoutControl: the Switch inside is the control
+    <label className="flex h-11 w-14 cursor-pointer items-center justify-end">
+      <Switch
+        checked={on}
+        onCheckedChange={onChange}
+        aria-label={label}
+        data-testid={testid}
+      />
+    </label>
   );
 }
 
@@ -234,51 +241,129 @@ function SelectField({
 
 // ── Screen ──────────────────────────────────────────────────────────────────
 
-export default function SettingsScreen() {
-  const signOut = useSignOut();
-
-  return (
-    <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <h1 className="text-lg font-semibold tracking-tight">Settings</h1>
-
-      <Group title="Training">
+const GROUPS = {
+  training: {
+    label: "Training",
+    sub: "Units, sets and records, warm-up steps",
+    icon: Barbell,
+    body: () => (
+      <>
         <UnitsSection />
         <WorkoutsSection />
+        <WarmupMethodEditor />
+      </>
+    ),
+  },
+  coach: {
+    label: "Coach",
+    sub: "Which suggestions you see",
+    icon: Lightbulb,
+    body: () => (
+      <>
+        <CoachSection />
+        <LearnSection />
+      </>
+    ),
+  },
+  look: {
+    label: "Look and voice",
+    sub: "Day or night, how the app talks",
+    icon: Moon,
+    body: () => (
+      <>
         <DisplaySection />
         <VoiceSection />
-      </Group>
-
-      <Group title="Coach">
-        <CoachSection />
-      </Group>
-
-      <Group title="Data">
+      </>
+    ),
+  },
+  notifications: {
+    label: "Notifications and install",
+    sub: "Alerts, add to home screen",
+    icon: Bell,
+    body: () => (
+      <>
         <NotificationsSection />
         <InstallSection />
-        <ExportSection />
+      </>
+    ),
+  },
+  data: {
+    label: "Your data",
+    sub: "Import, export, API tokens",
+    icon: Database,
+    body: () => (
+      <>
         <ImportCard />
+        <ExportSection />
         <ApiTokensSection />
-      </Group>
-
-      <Group title="Account">
-        <LearnSection />
-        <ChangelogSection />
+      </>
+    ),
+  },
+  account: {
+    label: "Account and help",
+    sub: "Report a problem, privacy, sign out, delete",
+    icon: UserCircle,
+    body: () => (
+      <>
         <ReportSection />
         <LegalSection />
-        <Section title="Sign out">
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => void signOut()}
-              data-testid="sign-out-btn"
-            >
-              Sign out
-            </Button>
-          </div>
-        </Section>
+        <SignOutSection />
         <DeleteAccountSection />
-      </Group>
+      </>
+    ),
+  },
+};
+type GroupKey = keyof typeof GROUPS;
+const KEYS = Object.keys(GROUPS) as GroupKey[];
+
+/** `?s=settings` lists the groups; `&g=<key>` opens one. */
+export default function SettingsScreen() {
+  const [params] = useSearchParams();
+  const key = KEYS.find((k) => k === params.get("g"));
+  const group = key && GROUPS[key];
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
+      <PageHeader
+        title={group ? group.label : "Settings"}
+        back={{
+          to: group ? "/you?s=settings" : "/you",
+          label: group ? "Back to Settings" : "Back to You",
+          testId: "settings-back",
+        }}
+      />
+      {group ? (
+        group.body()
+      ) : (
+        <LinkList
+          className="mt-4"
+          items={KEYS.map((k) => {
+            const Icon = GROUPS[k].icon;
+            return {
+              to: `/you?s=settings&g=${k}`,
+              label: GROUPS[k].label,
+              sub: GROUPS[k].sub,
+              icon: <Icon className="size-5" />,
+              testId: `settings-${k}`,
+            };
+          })}
+        />
+      )}
+    </div>
+  );
+}
+
+function SignOutSection() {
+  const signOut = useSignOut();
+  return (
+    <div className="mt-4">
+      <Button
+        variant="outline"
+        className="w-full"
+        onClick={() => void signOut()}
+        data-testid="sign-out-btn"
+      >
+        Sign out
+      </Button>
     </div>
   );
 }
@@ -409,7 +494,7 @@ function UnitsSection() {
         "Saved to your account, so every device matches. Display only. Underneath, the frog keeps everything canonical (kg, meters, cm).",
       )}
     >
-      <div className="mt-1 [&>*+*]:mt-2">
+      <div className="mt-1 [&>*+*]:mt-1">
         <Row label="Weight">
           <Segmented
             options={WEIGHT_UNITS.map((u) => ({
@@ -462,7 +547,7 @@ function VoiceSection() {
         "How the frog talks. The numbers never change.",
       )}
     >
-      <div className="mt-1 [&>*+*]:mt-2">
+      <div className="mt-1 [&>*+*]:mt-1">
         <Row label="Register">
           <Segmented
             options={REGISTERS}
@@ -558,7 +643,7 @@ function WorkoutsSection() {
 
   return (
     <Section title="Workouts">
-      <div className="mt-1 [&>*+*]:mt-2">
+      <div className="mt-1 [&>*+*]:mt-1">
         <RestReminderRow />
         <WidgetLoggingRow />
         <Row
@@ -630,8 +715,6 @@ function WorkoutsSection() {
           <Toggle on={keepAwake} onChange={setKeepAwake} testid="keep-awake" />
         </Row>
       </div>
-
-      <WarmupMethodEditor />
     </Section>
   );
 }
@@ -661,9 +744,11 @@ function WarmupMethodEditor() {
   }
 
   return (
-    <div className="mt-2 pt-3">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-medium">Warm-up method</p>
+    <Section title="Warm-up steps">
+      <div className="flex items-center justify-between gap-2">
+        <p className="mt-1 text-xs text-soft">
+          What “Add warm-up” fills in: a share of your working weight, and reps.
+        </p>
         {isCustom && (
           <Button
             size="sm"
@@ -675,9 +760,6 @@ function WarmupMethodEditor() {
           </Button>
         )}
       </div>
-      <p className="mt-1 text-2xs text-faint">
-        Percentage ramp used by “Add warm-up” on the logging screen.
-      </p>
 
       <div className="mt-2 space-y-2">
         {rows.map((row, i) => (
@@ -700,7 +782,7 @@ function WarmupMethodEditor() {
               className="num w-16"
               data-testid={`warmup-step-${i}-pct`}
             />
-            <span className="text-2xs text-faint">% ×</span>
+            <span className="text-2xs text-soft">% ×</span>
             <Input
               type="number"
               inputMode="numeric"
@@ -713,7 +795,7 @@ function WarmupMethodEditor() {
               className="num w-16"
               data-testid={`warmup-step-${i}-reps`}
             />
-            <span className="text-2xs text-faint">reps</span>
+            <span className="text-2xs text-soft">reps</span>
             <Button
               size="icon"
               variant="ghost"
@@ -737,7 +819,7 @@ function WarmupMethodEditor() {
         <Plus className="size-4" />
         Add step
       </Button>
-    </div>
+    </Section>
   );
 }
 
@@ -751,7 +833,7 @@ function DisplaySection() {
 
   return (
     <Section title="Display">
-      <div className="mt-1 [&>*+*]:mt-2">
+      <div className="mt-1 [&>*+*]:mt-1">
         <Row label="Appearance" hint="Device follows your phone or computer.">
           <Segmented
             options={[
@@ -837,7 +919,7 @@ function NotificationsSection() {
         "The frog has nothing to announce yet. Send a test and it croaks once; otherwise it sits still.",
       )}
     >
-      <div className="mt-1 [&>*+*]:mt-2">
+      <div className="mt-1 [&>*+*]:mt-1">
         <Row
           label="System notifications"
           hint={`Allow ${APP_NAME} to post notifications — only "Send test" posts one today.`}
@@ -910,7 +992,7 @@ function InstallSection() {
   if (installed) {
     return (
       <Section title="Install app">
-        <p className="mt-1 text-2xs text-faint" data-testid="install-status">
+        <p className="mt-1 text-2xs text-soft" data-testid="install-status">
           {t(
             `${APP_NAME} is installed on this device.`,
             `${APP_NAME} is installed. The frog lives here now.`,
@@ -939,11 +1021,11 @@ function InstallSection() {
           Install
         </Button>
       ) : ios ? (
-        <p className="mt-1 text-2xs text-faint" data-testid="install-hint">
+        <p className="mt-1 text-2xs text-soft" data-testid="install-hint">
           In Safari, tap the Share button, then “Add to Home Screen”.
         </p>
       ) : (
-        <p className="mt-1 text-2xs text-faint" data-testid="install-hint">
+        <p className="mt-1 text-2xs text-soft" data-testid="install-hint">
           Use your browser’s “Install app” menu option to add {APP_NAME}.
         </p>
       )}
@@ -959,10 +1041,12 @@ function ExportSection() {
   const [exporting, setExporting] = useState<
     "json" | "csv" | "measurements" | null
   >(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const exportingLabel = t("Exporting…", "The frog is exporting…");
 
   async function exportData(kind: "json" | "csv" | "measurements") {
     setExporting(kind);
+    setExportError(null);
     try {
       const bundle = await repo.exportAll();
       const stamp = new Date().toISOString().slice(0, 10);
@@ -985,6 +1069,8 @@ function ExportSection() {
           measurementsCsv(bundle.measurements ?? []),
         );
       }
+    } catch (e) {
+      setExportError(userFacingRepoError(e));
     } finally {
       setExporting(null);
     }
@@ -1015,7 +1101,7 @@ function ExportSection() {
           data-testid="export-csv-btn"
         >
           <DownloadSimple className="size-4" />
-          {exporting === "csv" ? exportingLabel : "sets.csv"}
+          {exporting === "csv" ? exportingLabel : "Every set (CSV)"}
         </Button>
         <Button
           size="sm"
@@ -1024,9 +1110,14 @@ function ExportSection() {
           data-testid="export-measurements-btn"
         >
           <DownloadSimple className="size-4" />
-          {exporting === "measurements" ? exportingLabel : "measurements.csv"}
+          {exporting === "measurements" ? exportingLabel : "Measurements (CSV)"}
         </Button>
       </div>
+      {exportError && (
+        <p className="mt-2 text-xs text-neg" role="alert">
+          The export did not finish: {exportError} Try again.
+        </p>
+      )}
     </Section>
   );
 }
@@ -1155,26 +1246,27 @@ function TokenRow({
   token: ApiToken;
   onRevoke: () => void;
 }) {
+  const [confirming, setConfirming] = useState(false);
   const revoked = token.revokedAt != null;
   return (
     <li>
       <ListRow interactive={false} className="text-sm">
-        <span className={cn(revoked && "text-faint line-through")}>
+        <span className={cn(revoked && "text-soft line-through")}>
           {token.name}
         </span>
         <span className="flex items-center gap-2">
-          <span className="num text-2xs text-faint">
+          <span className="num text-2xs text-soft">
             created {formatDate(token.createdAt)}
             {token.lastUsedAt != null &&
               ` · used ${formatDate(token.lastUsedAt)}`}
           </span>
           {revoked ? (
-            <span className="text-2xs text-faint uppercase">revoked</span>
+            <span className="text-2xs text-soft uppercase">revoked</span>
           ) : (
             <Button
               size="sm"
               variant="danger"
-              onClick={onRevoke}
+              onClick={() => setConfirming(true)}
               data-testid={`revoke-${token.name}`}
             >
               Revoke
@@ -1182,6 +1274,15 @@ function TokenRow({
           )}
         </span>
       </ListRow>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Revoke "${token.name}"?`}
+        description="Anything using this token stops working right away. You can create a new one."
+        confirmLabel="Revoke token"
+        confirmTestId="revoke-confirm"
+        onConfirm={onRevoke}
+      />
     </li>
   );
 }
@@ -1192,7 +1293,7 @@ function LearnSection() {
   const { t } = useVoice();
   return (
     <Section title={`How ${APP_NAME} decides`}>
-      <div className="mt-1 [&>*+*]:mt-2">
+      <div className="mt-1 [&>*+*]:mt-1">
         <Row
           label="Rules and evidence"
           hint={t(
@@ -1207,38 +1308,6 @@ function LearnSection() {
           >
             Browse
           </Link>
-        </Row>
-      </div>
-    </Section>
-  );
-}
-
-// ── Changelog ───────────────────────────────────────────────────────────────
-
-function ChangelogSection() {
-  const hasUnseen = useChangelogHasUnseen();
-  return (
-    <Section title="Changelog">
-      <div className="mt-1 [&>*+*]:mt-2">
-        <Row
-          label="What's new"
-          hint="Dev log of what shipped, pulled from docs/DECISIONS.md."
-        >
-          <span className="flex items-center gap-2">
-            {hasUnseen && (
-              <span
-                className="size-1.5 bg-accent"
-                data-testid="changelog-unseen-dot"
-              />
-            )}
-            <Link
-              to="/changelog"
-              className="flex h-11 items-center rounded-sm bg-secondary px-3 text-xs font-medium text-on-secondary transition-colors duration-150 ease-(--ease-out-quad) hover:bg-active md:h-8"
-              data-testid="changelog-link"
-            >
-              Browse
-            </Link>
-          </span>
         </Row>
       </div>
     </Section>
@@ -1282,12 +1351,12 @@ function CoachSection() {
 
   return (
     <Section
-      title="Coach"
+      title="Suggestions"
       hint="Quiet suggestions on Today and in your workout. Nothing changes your plan unless you apply it."
     >
-      <div className="mt-1 [&>*+*]:mt-2">
+      <div className="mt-1 [&>*+*]:mt-1">
         <Row
-          label="Coach suggestions"
+          label="Show suggestions"
           hint="Master switch for every rule below."
         >
           <Toggle
@@ -1333,10 +1402,10 @@ const SUPPORT_MAILTO = `mailto:niobium.co+frog@gmail.com?subject=${encodeURIComp
 
 function ReportSection() {
   return (
-    <Section title="Report a problem">
+    <Section title="Help">
       <div className="mt-1">
         <Row
-          label="Something wrong?"
+          label="Report a problem"
           hint={
             STORE_BUILD
               ? "Opens an email to support."
