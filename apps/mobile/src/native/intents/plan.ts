@@ -41,17 +41,20 @@ export function buildWidgetPlan(view: SessionView, opts: { enabled: boolean; now
     logged += done;
     for (const s of b.sets) if (lastLoggedAt == null || s.createdAt > lastLoggedAt) lastLoggedAt = s.createdAt;
     const total = Math.max(b.prefill.of ?? 0, b.planned.length, done + 1);
-    const g = b.ghost[0];
-    const lastW = toDisplay(g?.weightKg ?? null, unit);
+    let work = b.sets.filter((s) => s.setType !== "warmup").length;
     for (let i = done; i < total; i++) {
       const pre = i === done ? b.prefill : null;
       const planned = b.planned[i];
-      const w = toDisplay(pre?.weightKg ?? planned?.weightKg ?? g?.weightKg ?? null, unit);
-      const r = pre?.reps ?? planned?.repsMax ?? planned?.repsMin ?? g?.reps ?? null;
+      const setType = (pre?.setType ?? planned?.setType) === "warmup" ? "warmup" : "normal";
+      // last time's matching set; the routine's own numbers only for a warm-up or with no last time
+      const g = setType === "warmup" || !b.ghost.length ? undefined : b.ghost[Math.min(work++, b.ghost.length - 1)];
+      const lastW = toDisplay(g?.weightKg ?? null, unit);
+      const w = toDisplay(pre?.weightKg ?? (g ? g.weightKg : planned?.weightKg) ?? null, unit);
+      const r = pre?.reps ?? g?.reps ?? planned?.repsMax ?? planned?.repsMin ?? null;
       slots.push({
         seId: b.id, exercise: b.exercise.name, setNo: i, setIndex: i + 1, setCount: total,
-        weight: w, reps: r, rir: rirInt(pre?.rir ?? planned?.rirMin ?? b.prefill.rir ?? g?.rir ?? null), hasWeight, hasReps, supported,
-        setType: (pre?.setType ?? planned?.setType) === "warmup" ? "warmup" : "normal",
+        weight: w, reps: r, rir: rirInt(pre?.rir ?? g?.rir ?? planned?.rirMin ?? b.prefill.rir ?? null), hasWeight, hasReps, supported,
+        setType,
         last: g ? [lastW != null ? fmt(lastW) : null, g.reps != null ? String(g.reps) : null].filter(Boolean).join(" × ") || null : null,
       });
     }

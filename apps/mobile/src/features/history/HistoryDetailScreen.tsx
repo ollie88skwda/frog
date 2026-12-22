@@ -96,6 +96,14 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
     } catch (e) { setError(errText(e)); }
   }
 
+  function deleteSet(setId: Id, n: number) {
+    setSetSheet(null);
+    try {
+      call("set.delete", { setId });
+      toast(`Set ${n} deleted`, () => { try { call("set.restore", { setId }); } catch (e) { setError(errText(e)); } });
+    } catch (e) { setError(errText(e)); }
+  }
+
   const conds = d.conditions.filter((x) => x.value != null && x.value !== "");
   return (
     <Page id="screen-history-detail" title={s.title ?? "Session"} subtitle={`${fmtDate(s.startedAt)} · ${fmtTime(s.startedAt)}`} back
@@ -178,7 +186,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
 
       <SetEditSheet entry={setSheet} units={d.units.weight} onClose={() => setSetSheet(null)}
         onSave={(patch) => { try { call("set.update", { setId: setSheet!.set.id, patch }); } catch (e) { setError(errText(e)); } setSetSheet(null); }}
-        onDelete={() => { try { call("set.delete", { setId: setSheet!.set.id }); } catch (e) { setError(errText(e)); } setSetSheet(null); }} />
+        onDelete={() => deleteSet(setSheet!.set.id, setSheet!.n)} />
       <ExercisePicker visible={picker} onClose={() => setPicker(false)} onPick={(e) => { setPicker(false); try { call("session.addExercise", { sessionId: id, exerciseId: e.id }); } catch (er) { setError(errText(er)); } }} />
       <Dialog visible={rmBlock != null} onClose={() => setRmBlock(null)} title="Remove this exercise?" body="Its logged sets are removed from this workout." confirm="Remove" danger onConfirm={() => { try { call("session.deleteBlock", { sessionExerciseId: rmBlock! }); } catch (e) { setError(errText(e)); } }} />
       <Dialog visible={confirm} onClose={() => setConfirm(false)} title="Delete this session?" body="The session and its sets disappear from history and findings. Nothing is destroyed on the server." confirm="Delete session" danger onConfirm={doDelete} />
@@ -309,9 +317,12 @@ function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { se
   const [w, setW] = useState("");
   const [r, setR] = useState("");
   const [rir, setRir] = useState("");
+  const [confirm, setConfirm] = useState(false);
   const key = entry?.set.id;
+  useEffect(() => { if (!confirm) return; const t = setTimeout(() => setConfirm(false), 3000); return () => clearTimeout(t); }, [confirm]);
   useEffect(() => {
     if (!entry) return;
+    setConfirm(false);
     setW(entry.set.weightKg == null ? "" : String(displayWeight(entry.set.weightKg, units)));
     setR(entry.set.reps == null ? "" : String(entry.set.reps));
     setRir(entry.set.rir == null ? "" : String(entry.set.rir));
@@ -324,7 +335,7 @@ function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { se
         <View style={{ flex: 1 }}><View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}><InfoTip id="rir" /></View><TextField testID="set-edit-rir" label="RIR" value={rir} onChangeText={setRir} keyboardType="decimal-pad" selectTextOnFocus /></View>
       </View>
       <Button testID="set-edit-save" full label="Save" kind="ink" onPress={() => { const wv = parseNum(w); onSave({ weightKg: wv == null ? null : units === "lb" ? wv * KG_PER_LB : wv, reps: parseNum(r), rir: parseNum(rir) }); }} />
-      <Button testID="set-edit-delete" full label="Delete set" kind="ghost" onPress={onDelete} />
+      <Button testID="set-edit-delete" full label={confirm ? "Delete? tap again" : "Delete set"} kind="ghost" onPress={() => (confirm ? onDelete() : setConfirm(true))} />
     </Sheet>
   );
 }

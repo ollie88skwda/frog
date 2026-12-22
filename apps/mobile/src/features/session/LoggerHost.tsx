@@ -43,7 +43,8 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   const fields = useMemo(() => fieldsOf(blk.exercise.exerciseType, warm), [blk.exercise.exerciseType, warm]);
   const setNo = edit ? edit.setNo : sideNo ?? blk.prefill.setNo;
   const key = `${blk.id}:${edit?.id ?? "log"}:${warmHead ? `w${warmHead.weightKg}` : setNo}:${side ?? ""}`;
-  const base = useMemo(() => (edit ? valuesOfSet(edit, unit, du) : baseValues(blk, unit, du, warmHead, side)), [key, unit, du]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Read fresh each render: correcting set 1 must reach the open set 2. What he typed himself is the draft, on top.
+  const base = edit ? valuesOfSet(edit, unit, du) : baseValues(blk, unit, du, warmHead, side);
 
   const drafts = useRef<Drafts>(loadDrafts(view.session.id));
   const dkey = `${blk.id}:${setNo}:${side ?? ""}${warmHead ? ":w" : ""}`;

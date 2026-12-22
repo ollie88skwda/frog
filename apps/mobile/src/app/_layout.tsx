@@ -10,6 +10,9 @@ import { savedMode } from "../features/settings/device-prefs";
 import { ThemeProvider, useAppFonts, useTheme } from "../theme";
 import { ErrorBoundary, ToastProvider } from "../ui";
 
+/** A link that opens the app on a workout still has the tabs under it, so Close has somewhere to go. */
+export const unstable_settings = { initialRouteName: "(tabs)" };
+
 SplashScreen.preventAutoHideAsync();
 function Shell() {
   const { c, mode } = useTheme();

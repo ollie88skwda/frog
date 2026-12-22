@@ -1,11 +1,15 @@
-import type { Exercise, Laterality, NewRoutineInput, RoutineDetail, RoutineSetInput, SetType, WeightUnit } from "../../engine";
+import type { Exercise, Laterality, NewRoutineInput, RoutineDetail, RoutineSet, RoutineSetInput, SetType, WeightUnit } from "../../engine";
 import { fieldsOf } from "../library/taxonomy";
 import { displayToKg, fmtDuration, kgToDisplay, num, parseDuration } from "./format";
 
-export type DSet = { key: string; setType: SetType; weight: string; reps: string; repsMax: string; dur: string; dist: string; rirMin: string; rirMax: string; laterality: Laterality };
+type SetText = { weight: string; reps: string; repsMax: string; dur: string; dist: string; rirMin: string; rirMax: string };
+/** `from` = the stored set and the text it was shown as. A field whose text is untouched saves the stored value, never the rounded text. */
+export type DSet = { key: string; from?: { row: RoutineSet; text: SetText; lat: Laterality }; setType: SetType; weight: string; reps: string; repsMax: string; dur: string; dist: string; rirMin: string; rirMax: string; laterality: Laterality };
 export type DEx = {
   key: string; exerciseId: string; name: string; type: string; isCustom: boolean; machineId: string | null; machineName: string | null;
   defaultLaterality: Laterality; note: string; sets: DSet[];
+  /** Stored fields the editor has no control for: saving replaces the rows, so they travel with the draft. */
+  restSec: number | null; supersetGroup: number | null; repClass: string | null;
 };
 let k = 0;
 export const nk = () => `k${++k}`;
@@ -25,7 +29,7 @@ export function exFromExercise(e: Pick<Exercise, "id" | "name" | "exerciseType" 
   const lat: Laterality = e.laterality === "unilateral" ? "unilateral" : "bilateral";
   const f = fieldsOf(e.exerciseType);
   const base: Partial<DSet> = { reps: f.reps ? String(e.defaultRepsMin ?? 8) : "", repsMax: f.reps && e.defaultRepsMax && e.defaultRepsMax !== e.defaultRepsMin ? String(e.defaultRepsMax) : "", rirMin: f.reps ? "1" : "", rirMax: f.reps ? "2" : "" };
-  return { key: nk(), exerciseId: e.id, name: e.name, type: e.exerciseType, isCustom: e.isCustom, machineId: e.machineId, machineName, defaultLaterality: lat, note: "", sets: Array.from({ length: sets }, () => newSet(base, lat)) };
+  return { key: nk(), exerciseId: e.id, name: e.name, type: e.exerciseType, isCustom: e.isCustom, machineId: e.machineId, machineName, defaultLaterality: lat, note: "", restSec: null, supersetGroup: null, repClass: null, sets: Array.from({ length: sets }, () => newSet(base, lat)) };
 }
 
 export function draftFromDetail(d: RoutineDetail, u: WeightUnit, info: (id: string) => { type: string; isCustom: boolean; machineId: string | null; machineName: string | null; lat: Laterality }): DEx[] {
@@ -33,11 +37,15 @@ export function draftFromDetail(d: RoutineDetail, u: WeightUnit, info: (id: stri
     const i = info(re.exerciseId);
     return {
       key: nk(), exerciseId: re.exerciseId, name: re.exerciseName, type: i.type, isCustom: i.isCustom, machineId: i.machineId, machineName: i.machineName, defaultLaterality: i.lat, note: re.note ?? "",
-      sets: re.sets.slice().sort((a, b) => a.setNo - b.setNo).map((s) => ({
-        key: nk(), setType: s.setType, weight: s.targetWeightKg != null ? String(kgToDisplay(s.targetWeightKg, u)) : "", reps: s.targetReps != null ? String(s.targetReps) : "", repsMax: s.targetRepsMax != null ? String(s.targetRepsMax) : "",
+      restSec: re.restSec, supersetGroup: re.supersetGroup, repClass: re.repClass ?? null,
+      sets: re.sets.slice().sort((a, b) => a.setNo - b.setNo).map((s) => {
+        const text: SetText = {
+        weight: s.targetWeightKg != null ? String(kgToDisplay(s.targetWeightKg, u)) : "", reps: s.targetReps != null ? String(s.targetReps) : "", repsMax: s.targetRepsMax != null ? String(s.targetRepsMax) : "",
         dur: s.targetDurationSec != null ? fmtDuration(s.targetDurationSec) : "", dist: s.targetDistanceM != null ? String(Math.round(s.targetDistanceM / (u === "lb" ? 1609.344 : 1000) * 100) / 100) : "",
-        rirMin: s.targetRirMin != null ? String(s.targetRirMin) : "", rirMax: s.targetRirMax != null ? String(s.targetRirMax) : "", laterality: s.laterality ?? i.lat,
-      })),
+        rirMin: s.targetRirMin != null ? String(s.targetRirMin) : "", rirMax: s.targetRirMax != null ? String(s.targetRirMax) : "",
+        };
+        return { key: nk(), setType: s.setType, laterality: s.laterality ?? i.lat, ...text, from: { row: s, text, lat: s.laterality ?? i.lat } };
+      }),
     };
   });
 }
@@ -48,18 +56,23 @@ export function toInput(name: string, folderId: string | null, note: string, exs
     name: name.trim() || "Untitled routine", folderId, description: note.trim() || null,
     exercises: exs.map((e, i) => {
       const f = fieldsOf(e.type);
+      // keep the stored numbering (web counts from 0, generated programs from 1)
+      const stored = e.sets.flatMap((s) => (s.from ? [s.from.row.setNo] : []));
+      const firstNo = stored.length && Math.min(...stored) > 0 ? 1 : 0;
       return {
-        exerciseId: e.exerciseId, orderIndex: i, note: e.note.trim() || null,
+        exerciseId: e.exerciseId, orderIndex: i, note: e.note.trim() || null, restSec: e.restSec, supersetGroup: e.supersetGroup, repClass: e.repClass,
         sets: e.sets.map((s, n): RoutineSetInput => {
           const w = num(s.weight), r = num(s.reps), rm = num(s.repsMax), lo = num(s.rirMin), hi = num(s.rirMax), dist = num(s.dist);
           const inverted = lo != null && hi != null && lo > hi;
+          const f0 = s.from, same = (...k: (keyof SetText)[]) => !!f0 && k.every((x) => s[x] === f0.text[x]);
+          const reps = same("reps", "repsMax"), rir = same("rirMin", "rirMax");
           return {
-            setNo: n + 1, setType: s.setType,
-            targetWeightKg: f.weight && w != null ? Math.round(displayToKg(w, u) * 1000) / 1000 : null,
-            targetReps: f.reps ? r : null, targetRepsMax: f.reps && r != null && rm != null && rm > r ? rm : null,
-            targetDurationSec: f.duration ? parseDuration(s.dur) : null,
-            targetDistanceM: f.distance && dist != null ? Math.round(dist * (u === "lb" ? 1609.344 : 1000)) : null,
-            targetRirMin: f.reps && !inverted ? lo : null, targetRirMax: f.reps && !inverted ? hi : null, laterality: s.laterality,
+            setNo: firstNo + n, setType: s.setType,
+            targetWeightKg: same("weight") ? f0!.row.targetWeightKg : f.weight && w != null ? Math.round(displayToKg(w, u) * 1000) / 1000 : null,
+            targetReps: reps ? f0!.row.targetReps : f.reps ? r : null, targetRepsMax: reps ? f0!.row.targetRepsMax : f.reps && r != null && rm != null && rm > r ? rm : null,
+            targetDurationSec: same("dur") ? f0!.row.targetDurationSec : f.duration ? parseDuration(s.dur) : null,
+            targetDistanceM: same("dist") ? f0!.row.targetDistanceM : f.distance && dist != null ? Math.round(dist * (u === "lb" ? 1609.344 : 1000)) : null,
+            targetRirMin: rir ? f0!.row.targetRirMin : f.reps && !inverted ? lo : null, targetRirMax: rir ? f0!.row.targetRirMax : f.reps && !inverted ? hi : null, laterality: f0 && f0.lat === s.laterality ? f0.row.laterality : s.laterality,
           };
         }),
       };

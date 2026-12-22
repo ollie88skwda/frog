@@ -9,7 +9,7 @@ import { errMsg, Label, Row, ValueRow, Wrap } from "./sheetParts";
 const TYPES: { v: SetType; label: string }[] = [{ v: "normal", label: "Normal" }, { v: "warmup", label: "Warm-up" }, { v: "failure", label: "Failure" }, { v: "drop", label: "Drop" }];
 const RPES = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
-export function SetMenuSheet({ visible, set, block, view, unit, onClose, onDeleted }: { visible: boolean; set: LoggedSet | null; block: SessionBlockView; view: SessionView; unit: WeightUnit; onClose: () => void; onDeleted: () => void }) {
+export function SetMenuSheet({ visible, set, block, view, unit, onClose, onDelete }: { visible: boolean; set: LoggedSet | null; block: SessionBlockView; view: SessionView; unit: WeightUnit; onClose: () => void; onDelete: (s: LoggedSet) => void }) {
   const { c } = useTheme();
   const call = useCall();
   const toast = useToast();
@@ -30,7 +30,7 @@ export function SetMenuSheet({ visible, set, block, view, unit, onClose, onDelet
   const setMetric = (id: string, v: Json) => { const next = { ...mv, [id]: v }; setMv(next); patch({ metricValues: next }); };
   const del = () => {
     if (!confirm) { setConfirm(true); timer.current = setTimeout(() => setConfirm(false), 3000); return; }
-    try { call("set.delete", { setId: set.id }); onDeleted(); onClose(); } catch (e) { toast(errMsg(e)); }
+    onDelete(set);
   };
   const metrics = view.setMetrics.filter((m) => !m.exerciseIds?.length || m.exerciseIds.includes(block.exercise.id));
   const metricRow = (m: Metric) => {

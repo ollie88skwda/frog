@@ -386,6 +386,7 @@ export type RoutineExerciseInput = {
   supersetGroup?: number | null;
   restSec?: number | null;
   note?: string | null;
+  repClass?: string | null;
   sets: RoutineSetInput[];
 };
 export type NewRoutineInput = { name: string; folderId?: Id | null; description?: string | null; exercises: RoutineExerciseInput[] };
@@ -783,6 +784,8 @@ export interface EngineMethods {
   "set.log": M<{ sessionExerciseId: Id; set: NewSetInput; id: Id; setNo: number }, SetLogResult>;
   "set.update": M<{ setId: Id; patch: Partial<NewSetInput> }, void>;
   "set.delete": M<{ setId: Id }, void>;
+  /** Undo of set.delete: the same row comes back with every field. */
+  "set.restore": M<{ setId: Id }, void>;
   "import.sessions": M<{ sessions: ImportedSession[] }, ImportResult>;
   "condition.applySleep": M<{ sleepHoursByDate: Record<LocalDate, number> }, number>;
 

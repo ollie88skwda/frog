@@ -204,22 +204,6 @@ pub fn ghost(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str, routi
 /// Last time's working sets, for the session screen. Warm-ups never count as "last time": the newest prior block that
 /// has a working set wins, and its warm-ups are left out. (`ghost` above stays the raw web-parity read.)
 pub fn working_ghost(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str, routine_id: Option<&str>) -> Vec<GhostSet> {
-    let own = working_sets_before(src, exercise_id, exclude_block, routine_id);
-    if !own.is_empty() {
-        return own;
-    }
-    // Editing a built-in exercise mid-workout swaps in a private copy with the same name. Until the copy has its own
-    // history, last time comes from the original.
-    let Some(e) = src.exercise(exercise_id).filter(|e| e.is_custom) else { return vec![] };
-    src.exercises()
-        .iter()
-        .filter(|o| o.id != e.id && !o.is_custom && o.name == e.name && o.exercise_type == e.exercise_type)
-        .map(|o| working_sets_before(src, &o.id, exclude_block, routine_id))
-        .find(|g| !g.is_empty())
-        .unwrap_or_default()
-}
-
-fn working_sets_before(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str, routine_id: Option<&str>) -> Vec<GhostSet> {
     prior_blocks(src, exercise_id, exclude_block, routine_id)
         .into_iter()
         .map(|b| src.sets_of_block(&b.id).into_iter().filter(|s| s.set_type != "warmup").collect::<Vec<_>>())
@@ -344,7 +328,12 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
         if let Some(s) = p.sets { parts.push(format!("{} sets", n(s))); }
         if let Some(r) = format_range(p.reps_min, p.reps_max) { parts.push(format!("{r} reps")); }
         if let Some(r) = format_range(p.rir_min, p.rir_max) { parts.push(format!("@{r}")); }
-        if let Some(l) = p.load_kg { parts.push(format!("{} kg", n(l))); }
+        // what he lifted last time for this set; the routine's own weight only when there is no last time
+        let work_done = groups.iter().filter(|g| g[0].set_type != "warmup").count();
+        let last = ghost.get(work_done.min(ghost.len().saturating_sub(1))).and_then(|g| g.weight_kg);
+        let u = weight_unit_enum(&units(src));
+        if let Some(l) = last { parts.push(format!("last time {}", format_weight(l, u))); }
+        else if let (true, Some(l)) = (ghost.is_empty(), p.load_kg) { parts.push(format_weight(l, u)); }
         parts.join(" · ")
     });
     let snapshot = TargetSnapshotFields {

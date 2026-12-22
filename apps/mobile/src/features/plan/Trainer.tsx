@@ -56,7 +56,7 @@ export function TrainerScreen() {
         input: {
           name: d.routine.name, folderId: d.routine.folderId, description: d.routine.description,
           exercises: d.exercises.map((e, i) => ({
-            exerciseId: e.id === r.ex.routineExerciseId ? o.exerciseId : e.exerciseId, orderIndex: i, supersetGroup: e.supersetGroup, restSec: e.restSec, note: e.note,
+            exerciseId: e.id === r.ex.routineExerciseId ? o.exerciseId : e.exerciseId, orderIndex: i, supersetGroup: e.supersetGroup, restSec: e.restSec, note: e.note, repClass: e.repClass,
             sets: e.sets.map((s) => ({ setNo: s.setNo, setType: s.setType, targetWeightKg: e.id === r.ex.routineExerciseId ? null : s.targetWeightKg, targetReps: s.targetReps, targetRepsMax: s.targetRepsMax, targetDurationSec: s.targetDurationSec, targetDistanceM: s.targetDistanceM, targetRirMin: s.targetRirMin, targetRirMax: s.targetRirMax, laterality: s.laterality })),
           })),
         },
@@ -152,7 +152,7 @@ function RoutineCard({ r, u, primary, onStart, onApply, onReplace, onExclude }: 
         <View key={e.routineExerciseId} style={{ flexDirection: "row", alignItems: "center", minHeight: 48 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1}>{e.name}</Text>
-            <Text variant="label" tone="secondary">{e.sets} × {e.reps}{e.advance && e.nextWeightKg.find((x) => x != null) != null ? ` · next ${fmtWeight(e.nextWeightKg.find((x) => x != null), u)}` : ""}</Text>
+            <Text variant="label" tone="secondary">{e.sets} × {e.reps}</Text>
           </View>
           {e.advance ? <Pill label="Progress" tone="accent" /> : null}
           <IconButton testID={`trainer-ex-menu-${e.routineExerciseId}`} icon={DotsThree} label={`${e.name} options`} onPress={() => setOpen(e)} />

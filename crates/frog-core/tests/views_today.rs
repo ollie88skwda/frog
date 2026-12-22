@@ -38,17 +38,22 @@ fn run(zone: &str, tzid: Option<&str>, file: &str, with_coach: bool) -> usize {
     assert_eq!(sg.est_minutes, fx["estMinutes"].as_i64().unwrap()); n += 1;
     assert_eq!(sg.restart_gap_days, fx["restartGapDays"].as_i64()); n += 1;
     if with_coach {
-        // rows: the user's own targets; a coach prescription never changes them (native app, 2026-12-22)
+        // rows: last time first, the user's own target only with no history, never a coach prescription (native app, 2026-12-22)
         for (row, w) in sg.rows.iter().zip(fx["authoredRows"].as_array().unwrap()) {
             assert_eq!(row.exercise_id, w["exerciseId"].as_str().unwrap());
-            if w["loadKg"].is_number() { eqo(row.load_kg, w["loadKg"].as_f64(), "authored load"); }
+            let last = frog_core::views::session::working_ghost(&src, &row.exercise_id, "", None);
+            if let Some(g) = last.first() { eqo(row.load_kg, g.weight_kg, "last time"); } else { eqo(row.load_kg, w["loadKg"].as_f64(), "authored load"); }
             assert_eq!(row.reps.as_deref(), w["reps"].as_str());
             assert_eq!(row.rir.as_deref(), w["rir"].as_str());
             n += 1;
         }
         let cards = fx["coach"]["cards"].as_array().unwrap();
         assert_eq!(v.coach_cards.len(), cards.len(), "coach cards");
-        for (c, w) in v.coach_cards.iter().zip(cards) { assert_eq!(c.id, w["id"].as_str().unwrap()); assert_eq!(c.title, w["message"].as_str().unwrap()); n += 1; }
+        for (c, w) in v.coach_cards.iter().zip(cards) { assert_eq!(c.id, w["id"].as_str().unwrap()); 
+            // same card; the phone never names a weight to lift (B1)
+            let web = w["message"].as_str().unwrap();
+            if frog_domain::coach::phone_text::names_a_weight(web) { assert!(!frog_domain::coach::phone_text::names_a_weight(&c.title), "{}", c.title); } else { assert_eq!(c.title, web); }
+            assert!(!frog_domain::coach::phone_text::names_a_weight(&c.body), "{}", c.body); n += 1; }
     } else {
         for (row, w) in sg.rows.iter().zip(fx["authoredRows"].as_array().unwrap()) { assert_eq!(row.exercise_id, w["exerciseId"].as_str().unwrap()); n += 1; }
     }

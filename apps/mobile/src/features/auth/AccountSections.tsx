@@ -37,9 +37,11 @@ export function SignOutSection() {
     try {
       const jwt = await getJwt();
       if (!jwt) throw new Error("Can't reach your account. Check your connection, then try again.");
+      engine.call("sync.retryDead", {}); // rejected changes get one more try; what is refused again still counts
       const s = await engine.syncRun(jwt);
-      if (s.pendingOps === 0) { setWarn(null); await out(false); return; }
-      setWarn(s.pendingOps);
+      const left = s.pendingOps + s.deadOps;
+      if (left === 0) { setWarn(null); await out(false); return; }
+      setWarn(left);
       setError("Some changes still haven't synced. Try again with a connection, or sign out anyway.");
     } catch (e) { setError(errMsg(e)); } finally { setBusy(null); }
   }

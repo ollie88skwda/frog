@@ -213,7 +213,7 @@ function Session({ view }: { view: SessionView }) {
     try {
       call("set.delete", { setId: s.id });
       setEditId(null);
-      showUndo(`Set ${s.setNo + 1} deleted`, () => { try { call("set.log", { sessionExerciseId: block.id, id: s.id, setNo: s.setNo, set: { weightKg: s.weightKg, reps: s.reps, durationSec: s.durationSec, distanceM: s.distanceM, rir: s.rir, rirMin: s.rirMin, rirMax: s.rirMax, setType: s.setType, side: s.side, note: s.note, rpe: s.rpe, restSec: s.restSec } }); setUndo(null); } catch (e) { toast(errMsg(e)); } });
+      showUndo(`Set ${s.setNo + 1} deleted`, () => { try { call("set.restore", { setId: s.id }); setUndo(null); } catch (e) { toast(errMsg(e)); } });
     } catch (e) { toast(errMsg(e)); }
   };
 
@@ -358,7 +358,7 @@ function Session({ view }: { view: SessionView }) {
       <PlateSheet visible={sheet === "plates"} view={view} weightKg={menuBlock.prefill.weightKg} unit={blockUnit(menuBlock, view.units.weight)} onClose={() => setSheet(null)} />
       <RestSheet visible={sheet === "rest"} block={menuBlock} view={view} onClose={() => setSheet(null)} />
       <MachineAttachSheet visible={sheet === "machine"} title="Machine" currentId={menuBlock.exercise.machineId} onClose={() => setSheet(null)} onAttach={attachMachine} />
-      <SetMenuSheet visible={!!setMenu} set={setMenu} block={block} view={view} unit={unit} onClose={() => setSetMenu(null)} onDeleted={() => { setSetMenu(null); setEditId(null); }} />
+      <SetMenuSheet visible={!!setMenu} set={setMenu} block={block} view={view} unit={unit} onClose={() => setSetMenu(null)} onDelete={(x) => { setSetMenu(null); deleteSet(x); }} />
       <DetailsSheet visible={sheet === "details"} view={view} paused={!!pausedAt} onTogglePause={togglePause} onClose={() => setSheet(null)} />
       <OverviewSheet visible={sheet === "overview"} view={view} currentIndex={i} onClose={() => setSheet(null)} onJump={(n) => go(n)} onAdd={() => { setSheet(null); setPicker("add"); }} onBlockMenu={(bid) => { setMenuBlockId(bid); swapSheet("menu"); }} onDetails={() => swapSheet("details")} />
       <FinishSheet visible={sheet === "finish"} view={view} onClose={() => setSheet(null)}

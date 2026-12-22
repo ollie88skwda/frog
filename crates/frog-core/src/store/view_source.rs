@@ -51,6 +51,8 @@ impl Counters {
     }
 }
 
+/// Tables whose rows point at an exercise (see `MemSource::canon_rows`).
+const NAMES_LIFT: [&str; 6] = ["session_exercises", "routine_exercises", "metrics", "exercise_favorites", "exercise_prefs", "coach_events"];
 const RING_CAP: usize = 4096;
 const PENDING_CAP: usize = 8192;
 const HOT: [&str; 3] = ["sessions", "session_exercises", "set_logs"];
@@ -142,7 +144,10 @@ impl SnapshotSource {
     fn refresh(&mut self, store: &Store, cur: [u64; 18], feed: &mut Feed) -> R<Vec<&'static str>> {
         let first = self.loaded.iter().all(|l| l.is_none());
         let mut changed = vec![];
-        for (i, t) in VIEW_TABLES.iter().enumerate() {
+        // exercises first: they decide which rows stand for the same lift, so the tables naming a lift reload with them
+        let order = [3usize].into_iter().chain((0..VIEW_TABLES.len()).filter(|i| *i != 3));
+        for i in order {
+            let t = &VIEW_TABLES[i];
             if self.loaded[i] == Some(cur[i]) {
                 continue;
             }
@@ -155,6 +160,13 @@ impl SnapshotSource {
                     let (live, gone): (Vec<Exercise>, Vec<Exercise>) = Self::load_all::<Exercise>(store, t)?.into_iter().partition(|e| e.deleted_at.is_none());
                     m.exercises = live;
                     m.gone_exercises = gone;
+                    if m.merge_copies() {
+                        for (j, n) in VIEW_TABLES.iter().enumerate() {
+                            if NAMES_LIFT.contains(n) {
+                                self.loaded[j] = None;
+                            }
+                        }
+                    }
                 }
                 "machines" => m.machines = Self::load(store, t)?,
                 "metrics" => m.metrics = Self::load(store, t)?,
@@ -177,6 +189,7 @@ impl SnapshotSource {
         }
         let pending = std::mem::take(&mut feed.pending);
         if !changed.is_empty() {
+            self.mem.canon_rows();
             self.mem.reindex();
             self.patched = 0;
         }
@@ -235,6 +248,9 @@ impl ViewSource for SnapshotSource {
     }
     fn exercise_any(&self, id: &str) -> Option<&Exercise> {
         self.mem.exercise_any(id)
+    }
+    fn stands_in(&self, id: &str) -> bool {
+        self.mem.stands_in(id)
     }
     fn block(&self, id: &str) -> Option<&SessionExercise> {
         self.mem.block(id)

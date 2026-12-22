@@ -227,8 +227,12 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
                     sets: Some(working.len() as f64),
                     reps: fmt_reps(first.and_then(|f| f.target_reps), first.and_then(|f| f.target_reps_max)),
                     rir: fmt_rir(first.and_then(|f| f.target_rir_min), first.and_then(|f| f.target_rir_max)),
-                    // the user's own target, else what they did last time; never a coach projection (Oliver, 2026-12-22)
-                    load_kg: first.and_then(|f| f.target_weight_kg).or_else(|| super::session::working_ghost(src, &re.exercise_id, "", None).first().and_then(|g| g.weight_kg)),
+                    // what they did last time; their own target only with no history; never a coach projection (Oliver, 2026-12-22)
+                    load_kg: {
+                        let scope = src.user_prefs().and_then(|p| p.previous_values_scope.as_deref()).filter(|s| *s == "routine").map(|_| r.id.as_str());
+                        let last = super::session::working_ghost(src, &re.exercise_id, "", scope);
+                        if last.is_empty() { first.and_then(|f| f.target_weight_kg) } else { last[0].weight_kg }
+                    },
                     rule_id: None, is_deload: false,
                 };
                 rows.push(row);
@@ -250,7 +254,7 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
         let applied = |id: &str| src.coach_events().iter().filter(|e| e.suggestion_id == id && matches!(e.state.as_str(), "applied" | "undone")).max_by_key(|e| e.created_at).is_some_and(|e| e.state == "applied");
         v.into_iter().filter(|s| !applied(&s.id)).map(|s| CoachCard {
             id: s.id.clone(), rule_id: serde_json::to_value(s.rule_id).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default(),
-            title: s.message.clone(), body: s.why.first().map(|w| w.text.clone()).unwrap_or_default(),
+            title: frog_domain::coach::phone_text::text_without_weight(s), body: frog_domain::coach::phone_text::why_without_weight(s),
             exercise_id: s.exercise_id.clone(), evidence: Some(s.tier_note.clone()),
         }).collect()
     } else { vec![] };

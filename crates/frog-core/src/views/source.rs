@@ -190,6 +190,10 @@ pub trait ViewSource {
     fn exercise_any(&self, id: &str) -> Option<&Exercise> {
         self.exercise(id)
     }
+    /// True when this exercise is the user's own copy standing in for the built-in it was made from.
+    fn stands_in(&self, _id: &str) -> bool {
+        false
+    }
     fn block(&self, id: &str) -> Option<&SessionExercise> {
         self.session_exercises().iter().find(|b| b.id == id)
     }
@@ -253,6 +257,8 @@ pub struct MemSource {
     pub measurements: Vec<Measurement>,
     pub coach_events: Vec<CoachEvent>,
     pub session_media: Vec<SessionMedia>,
+    /// Exercise id -> the id that represents the same lift (see `merge_copies`). Only ids that differ are listed.
+    pub aliases: HashMap<String, String>,
     // indexes (positions into the vecs)
     ix_session: HashMap<String, usize>,
     ix_exercise: HashMap<String, usize>,
@@ -312,8 +318,85 @@ impl MemSource {
         m.routine_exercises.retain(|r| r.deleted_at.is_none());
         m.routine_sets.retain(|r| r.deleted_at.is_none());
         m.measurements.retain(|r| r.deleted_at.is_none());
+        m.merge_copies();
+        m.canon_rows();
         m.reindex();
         Ok(m)
+    }
+
+    /// Built-in lifts are read-only, so changing sides, setup notes or the machine makes a private copy with the same
+    /// name and type. They are one lift to the user: the newest live copy stands in for the built-in and every other
+    /// copy, here, when reading. Stored rows are never touched. Returns true when the mapping changed.
+    pub fn merge_copies(&mut self) -> bool {
+        let key = |e: &Exercise| (e.name.clone(), e.exercise_type.clone());
+        let copy = |e: &Exercise| e.is_custom && e.owner_id.is_some();
+        let mut newest: HashMap<(String, String), &Exercise> = HashMap::new();
+        for e in self.exercises.iter().filter(|e| copy(e)) {
+            let n = newest.entry(key(e)).or_insert(e);
+            if (e.created_at, &e.id) > (n.created_at, &n.id) {
+                *n = e;
+            }
+        }
+        // the group exists only around a built-in (or shared) original
+        let mut stand: HashMap<(String, String), String> = HashMap::new();
+        for e in self.exercises.iter().filter(|e| e.owner_id.is_none()) {
+            let k = key(e);
+            let id = newest.get(&k).map_or_else(|| e.id.clone(), |n| n.id.clone());
+            stand.entry(k).or_insert(id);
+        }
+        let mut map = HashMap::new();
+        for e in self.exercises.iter().filter(|e| e.owner_id.is_none() || copy(e)).chain(self.gone_exercises.iter().filter(|e| copy(e))) {
+            if let Some(id) = stand.get(&key(e)).filter(|id| **id != e.id) {
+                map.insert(e.id.clone(), id.clone());
+            }
+        }
+        // two originals with one name and no copy are not ours to merge
+        map.retain(|_, to| newest.values().any(|n| n.id == *to) || self.gone_exercises.iter().any(|g| copy(g) && stand.get(&key(g)) == Some(to)));
+        let changed = map != self.aliases;
+        self.aliases = map;
+        self.exercises.retain(|e| !self.aliases.contains_key(&e.id));
+        changed
+    }
+    fn canon<'a>(&'a self, id: &'a str) -> &'a str {
+        self.aliases.get(id).map_or(id, |s| s.as_str())
+    }
+    /// Points loaded rows at the lift that represents their exercise. Idempotent.
+    pub fn canon_rows(&mut self) {
+        if self.aliases.is_empty() {
+            return;
+        }
+        let al = std::mem::take(&mut self.aliases);
+        let fix = |id: &mut String| match al.get(id) {
+            Some(to) => {
+                *id = to.clone();
+                true
+            }
+            None => false,
+        };
+        self.session_exercises.iter_mut().for_each(|b| { fix(&mut b.exercise_id); });
+        self.routine_exercises.iter_mut().for_each(|b| { fix(&mut b.exercise_id); });
+        for e in &mut self.coach_events {
+            // the suggestion id names the exercise too, so an answered suggestion stays answered
+            if let Some(id) = &mut e.exercise_id {
+                let old = id.clone();
+                if fix(id) {
+                    e.suggestion_id = e.suggestion_id.replace(&old, id);
+                }
+            }
+        }
+        for m in &mut self.metrics {
+            m.exercise_ids.iter_mut().flatten().for_each(|id| { fix(id); });
+        }
+        // one favourite/preference per lift: its own row wins, else the most recent one on the original
+        let mut fav: Vec<(bool, ExerciseFavorite)> = std::mem::take(&mut self.favorites).into_iter().map(|mut f| (fix(&mut f.exercise_id), f)).collect();
+        fav.sort_by_key(|(moved, f)| (*moved, -f.updated_at));
+        let mut seen = std::collections::HashSet::new();
+        self.favorites = fav.into_iter().map(|(_, f)| f).filter(|f| seen.insert(f.exercise_id.clone())).collect();
+        let mut pref: Vec<(bool, ExercisePref)> = std::mem::take(&mut self.exercise_prefs).into_iter().map(|mut f| (fix(&mut f.exercise_id), f)).collect();
+        pref.sort_by_key(|(moved, f)| (*moved, -f.updated_at));
+        let mut seen = std::collections::HashSet::new();
+        self.exercise_prefs = pref.into_iter().map(|(_, f)| f).filter(|f| seen.insert(f.exercise_id.clone())).collect();
+        self.aliases = al;
     }
 
     /// Rebuild indexes; call after mutating the public vecs (and bump `version`).
@@ -438,7 +521,10 @@ impl MemSource {
         self.note(Change::Session { session_id: id.to_string() });
     }
     /// Insert or replace a block row.
-    pub fn upsert_block(&mut self, r: SessionExercise) {
+    pub fn upsert_block(&mut self, mut r: SessionExercise) {
+        if let Some(to) = self.aliases.get(&r.exercise_id) {
+            r.exercise_id = to.clone();
+        }
         let (block_id, session_id) = (r.id.clone(), r.session_id.clone());
         match self.ix_block.get(&block_id).copied() {
             Some(i) => {
@@ -550,7 +636,10 @@ impl ViewSource for MemSource {
         self.ix_session.get(id).and_then(|&i| self.sessions.get(i))
     }
     fn exercise(&self, id: &str) -> Option<&Exercise> {
-        self.ix_exercise.get(id).and_then(|&i| self.exercises.get(i))
+        self.ix_exercise.get(self.canon(id)).and_then(|&i| self.exercises.get(i))
+    }
+    fn stands_in(&self, id: &str) -> bool {
+        self.aliases.values().any(|v| v == id)
     }
     fn exercise_any(&self, id: &str) -> Option<&Exercise> {
         self.exercise(id).or_else(|| self.ix_gone.get(id).and_then(|&i| self.gone_exercises.get(i)))

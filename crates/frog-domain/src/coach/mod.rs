@@ -7,6 +7,7 @@ pub mod evaluate;
 pub mod grid;
 pub mod history;
 pub mod nudges;
+pub mod phone_text;
 pub mod resolve;
 pub mod time;
 pub mod types;

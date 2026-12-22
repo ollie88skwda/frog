@@ -94,7 +94,7 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
       const full = call("exercise.get", { id: e.id });
       patchEx(p.key, (old) => {
         const fresh = fromPick(e);
-        return { ...fresh, key: old.key, note: old.note, sets: old.sets.map((s) => ({ ...s, weight: "", laterality: fresh.defaultLaterality })), isCustom: full?.isCustom ?? false };
+        return { ...fresh, key: old.key, note: old.note, restSec: old.restSec, supersetGroup: old.supersetGroup, repClass: old.repClass, sets: old.sets.map((s) => ({ ...s, from: undefined, weight: "", laterality: fresh.defaultLaterality })), isCustom: full?.isCustom ?? false };
       });
     }
   };

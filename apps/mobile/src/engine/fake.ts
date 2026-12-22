@@ -325,7 +325,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
       activeSession: act ? { id: act.id, title: act.title, startedAt: act.startedAt, routineId: act.routineId, setCount: live(db.blocks).filter((b) => b.sessionId === act.id).reduce((n, b) => n + setsOf(b.id).length, 0), blockCount: live(db.blocks).filter((b) => b.sessionId === act.id).length } : null,
       suggestion: { routineId: next.id, routineName: next.name, reason: "Next in your rotation", rows, estMinutes: 55, restartGapDays: null },
       routines: db.routines.map((r) => ({ id: r.id, name: r.name, folderId: r.folderId, lastPerformedAt: finished().find((s) => s.routineId === r.id)?.startedAt ?? null, exerciseCount: db.rExercises.filter((x) => x.routineId === r.id).length })),
-      readiness: conditions(), coachCards: [{ id: "c1", ruleId: "C2c-progress", title: "Add 2.5 kg to Bench", body: "You hit the top of the range for 2 sessions.", exerciseId: db.exercises[0]!.id, evidence: "Progressive overload" }],
+      readiness: conditions(), coachCards: [{ id: "c1", ruleId: "C2c-progress", title: "Bench is ready for a small step up", body: "You hit the top of the range for 2 sessions.", exerciseId: db.exercises[0]!.id, evidence: "Progressive overload" }],
       weekMuscles: weekMuscles(), lastSession: last ? { id: last.id, title: last.title, startedAt: last.startedAt } : null, streakWeeks: 7, sessionCount: finished().length,
     };
   };
@@ -528,6 +528,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     },
     "set.update": ({ setId, patch }) => { const s = db.sets.find((x) => x.id === setId); if (!s) fail("NOT_FOUND", "set.update", setId); Object.assign(s, patch); touchRow(s); write(["set_logs"]); },
     "set.delete": ({ setId }) => { const s = db.sets.find((x) => x.id === setId); if (s) { s.deletedAt = clock(); write(["set_logs"]); } },
+    "set.restore": ({ setId }) => { const s = db.sets.find((x) => x.id === setId); if (s) { s.deletedAt = null; write(["set_logs"]); } },
     "import.sessions": ({ sessions }) => ({ sessionsImported: sessions.length, sessionsSkipped: 0, exercisesCreated: 0, setsImported: 0 }),
     "condition.applySleep": () => 0,
 

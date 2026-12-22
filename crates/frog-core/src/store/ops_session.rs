@@ -227,6 +227,8 @@ pub fn register(st: &Store) {
             Ok(Value::Null)
         })
     });
+    // Undo of a delete: the row still holds every field, so only the tombstone is lifted (and sent, or the server keeps it deleted).
+    w!("set.restore", |st, a| st.write("local", |tx| tx.patch("set_logs", s(a, "setId")?, row(&[("deletedAt", Value::Null)])).map(|_| Value::Null)));
     w!("set.delete", |st, a| st.write("local", |tx| tx.soft_delete("set_logs", s(a, "setId")?).map(|_| Value::Null)));
 }
 

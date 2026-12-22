@@ -3,7 +3,7 @@ import { count } from "../history/format";
 import { useRouter } from "expo-router";
 import { CaretDown, CaretRight, DotsThree, FolderSimple, Play } from "phosphor-react-native";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useCall, useEngine, type Id, type RoutineFolder, type RoutineListItem } from "../../engine";
 import { TAB_BAR_CLEAR, useTheme } from "../../theme";
 import { ImportLink } from "../history/ImportLink";
@@ -56,6 +56,7 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
   const [delF, setDelF] = useState<RoutineFolder | null>(null);
   const [name, setName] = useState("");
   const [reorder, setReorder] = useState(false);
+  const rowRoom = useWindowDimensions().width - 40 - 24 - 104; // page padding, row padding, the two buttons
 
   const menuId = menu?.routine?.id;
   const menuName = menu?.routine?.name;
@@ -72,9 +73,9 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
     <View key={r.routine.id} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <Pressable testID={`routine-row-${r.routine.id}`} accessibilityRole="button" accessibilityLabel={`${r.routine.name}, ${r.exerciseCount} exercises`} onPress={() => router.push(`/routines/${r.routine.id}`)}
         style={({ pressed }) => [{ flex: 1, minHeight: 64, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, justifyContent: "center" }, pressed && { backgroundColor: c.hover }]}>
-        <Text variant="bodyStrong" numberOfLines={1}>{r.routine.name}</Text>
-        <Text variant="label" tone="secondary" numberOfLines={1}>{count(r.exerciseCount, "lift")} · {count(r.setCount, "set")} · {ago(r.lastPerformedAt)}</Text>
-        {r.exerciseNames.length ? <Text variant="caption" tone="secondary" numberOfLines={1}>{r.exerciseNames.join(", ")}</Text> : null}
+        <Text variant="bodyStrong" wordWidth={rowRoom} numberOfLines={1}>{r.routine.name}</Text>
+        <Text variant="label" tone="secondary" wordWidth={rowRoom} numberOfLines={1}>{count(r.exerciseCount, "lift")} · {count(r.setCount, "set")} · {ago(r.lastPerformedAt)}</Text>
+        {r.exerciseNames.length ? <Text variant="caption" tone="secondary" wordWidth={rowRoom} numberOfLines={1}>{r.exerciseNames.join(", ")}</Text> : null}
       </Pressable>
       <IconButton testID={`routine-start-${r.routine.id}`} icon={Play} label={`Start ${r.routine.name}`} tone="filled" onPress={() => start(r.routine.id)} />
       <IconButton testID={`routine-menu-${r.routine.id}`} icon={DotsThree} label={`${r.routine.name} options`} onPress={() => setMenu(r)} />
@@ -128,7 +129,7 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
                 <Pressable testID={`folder-toggle-${f.id}`} accessibilityRole="button" accessibilityLabel={`${f.name}, ${list.length} routines`} accessibilityState={{ expanded: !closed }} onPress={() => setCollapsed((x) => ({ ...x, [f.id]: !closed }))}
                   style={{ flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8 }}>
                   {closed ? <CaretRight size={20} color={c.text2} /> : <CaretDown size={20} color={c.text2} />}
-                  <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>{f.name}</Text>
+                  <Text variant="heading" wordWidth={rowRoom} numberOfLines={1} style={{ flexShrink: 1 }}>{f.name}</Text>
                   {prog?.folderId === f.id ? <Text variant="caption" tone="accent" weight="semibold">PROGRAM</Text> : null}
                   <Text variant="label" tone="secondary">{list.length}</Text>
                 </Pressable>

@@ -63,11 +63,12 @@ fn mt_of(e: &crate::views::source::Exercise) -> Option<Vec<AMuscleTarget>> {
     let t = e.muscle_targets.as_ref()?;
     Some(t.iter().filter_map(|x| serde_json::from_value::<AMuscleTarget>(x.clone()).ok()).collect())
 }
-fn selectable_one(e: &crate::views::source::Exercise) -> SelectableExercise {
+/// A copy standing in for a built-in counts as built-in: programs and swaps look built-ins up by name.
+fn selectable_one(src: &dyn ViewSource, e: &crate::views::source::Exercise) -> SelectableExercise {
     SelectableExercise {
         id: e.id.clone(),
         name: e.name.clone(),
-        is_custom: e.is_custom,
+        is_custom: e.is_custom && !src.stands_in(&e.id),
         equipment: e.equipment.clone(),
         exercise_type: e.exercise_type.clone(),
         mechanic: e.mechanic.clone(),
@@ -77,7 +78,7 @@ fn selectable_one(e: &crate::views::source::Exercise) -> SelectableExercise {
     }
 }
 fn selectable(src: &dyn ViewSource) -> Vec<SelectableExercise> {
-    src.exercises().iter().map(selectable_one).collect()
+    src.exercises().iter().map(|e| selectable_one(src, e)).collect()
 }
 fn excluded_ids(src: &dyn ViewSource) -> Vec<String> {
     src.exercise_prefs().iter().filter(|p| p.generator_excluded).map(|p| p.exercise_id.clone()).collect()
@@ -98,11 +99,11 @@ fn starting_weights(v: &ViewState) -> BTreeMap<String, f64> {
     }
     m
 }
-fn swap_candidate(e: &crate::views::source::Exercise) -> SwapCandidate {
+fn swap_candidate(src: &dyn ViewSource, e: &crate::views::source::Exercise) -> SwapCandidate {
     SwapCandidate {
         id: e.id.clone(),
         name: e.name.clone(),
-        is_custom: e.is_custom,
+        is_custom: e.is_custom && !src.stands_in(&e.id),
         equipment: e.equipment.clone(),
         exercise_type: e.exercise_type.clone(),
         muscle_targets: mt_of(e),
@@ -281,14 +282,14 @@ fn program_swap_options(v: &ViewState, a: &Value) -> Res<Value> {
     let Some(cur) = current.as_deref().and_then(|id| src.exercise(id)) else { return Ok(json!([])) };
     let equipment: HashSet<String> = b.answers.equipment.iter().cloned().collect();
     let excl: HashSet<String> = excluded_ids(src).into_iter().collect();
-    let pool: Vec<SwapCandidate> = src.exercises().iter().filter(|e| exercise_available(&selectable_one(e), Some(&equipment), &excl)).map(swap_candidate).collect();
+    let pool: Vec<SwapCandidate> = src.exercises().iter().filter(|e| exercise_available(&selectable_one(src, e), Some(&equipment), &excl)).map(|e| swap_candidate(src, e)).collect();
     // region per exercise from the template menus (web regionByExercise)
     let mut region_by: HashMap<String, String> = HashMap::new();
     for ts in &b.template.sessions {
         for sl in &ts.slots {
             let r = region_str(sl.region);
             for m in &sl.menu {
-                if let Some(hit) = src.exercises().iter().find(|x| !x.is_custom && x.name.eq_ignore_ascii_case(&m.match_key)) {
+                if let Some(hit) = src.exercises().iter().find(|x| (!x.is_custom || src.stands_in(&x.id)) && x.name.eq_ignore_ascii_case(&m.match_key)) {
                     region_by.insert(hit.id.clone(), r.clone());
                 }
             }
@@ -301,7 +302,7 @@ fn program_swap_options(v: &ViewState, a: &Value) -> Res<Value> {
     let region_of = |id: &str| region_by.get(id).cloned();
     let used: HashSet<String> = routine.map(|r| r.exercises.iter().map(|e| e.exercise_id.clone()).collect()).unwrap_or_default();
     let ctx = SwapContext { region_of: Some(&region_of), current_region: cur_region, exclude_ids: Some(used), limit: Some(15) };
-    Ok(swap_json(rank_swaps(&swap_candidate(cur), &pool, &ctx)))
+    Ok(swap_json(rank_swaps(&swap_candidate(src, cur), &pool, &ctx)))
 }
 
 struct Plan {
@@ -481,9 +482,9 @@ fn trainer_alternatives(v: &ViewState, a: &Value) -> Res<Value> {
     let cur = src.exercise(&re.exercise_id).ok_or_else(|| EngineError::not_found("exercises", &re.exercise_id))?;
     let mut used: HashSet<String> = src.routine_exercises_of(&re.routine_id).iter().map(|x| x.exercise_id.clone()).collect();
     used.extend(excluded_ids(src));
-    let pool: Vec<SwapCandidate> = src.exercises().iter().map(swap_candidate).collect();
+    let pool: Vec<SwapCandidate> = src.exercises().iter().map(|e| swap_candidate(src, e)).collect();
     let ctx = SwapContext { region_of: None, current_region: None, exclude_ids: Some(used), limit: Some(15) };
-    Ok(swap_json(rank_swaps(&swap_candidate(cur), &pool, &ctx)))
+    Ok(swap_json(rank_swaps(&swap_candidate(src, cur), &pool, &ctx)))
 }
 
 // ───────────────────────── paste parser + meter ─────────────────────────

@@ -133,6 +133,7 @@ pub fn detail(src: &dyn ViewSource, env: &ViewEnv, id: &str) -> VResult<Option<E
 
 pub fn detail_with(cache: &Cache, src: &dyn ViewSource, env: &ViewEnv, id: &str) -> VResult<Option<ExerciseDetailView>> {
     let Some(e) = src.exercise(id) else { return Ok(None) };
+    let id = e.id.as_str(); // a built-in's id may open the user's own copy of it
     let h = cache.hist(src);
     let u = units(src);
     let wu = weight_unit_enum(&u);
