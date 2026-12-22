@@ -4,7 +4,7 @@ import { memo, useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { useTheme } from "../../theme";
+import { radius, useTheme } from "../../theme";
 import { Text } from "../../ui";
 import { mark } from "../session/perf";
 
@@ -21,10 +21,12 @@ const Tape = memo(function Tape({ anchor, step, min, max, labelEvery, format, co
     if (v < min - 1e-9 || v > max + 1e-9) continue;
     const idx = Math.round(v / step);
     const major = idx % every === 0;
+    const lens = Math.exp(-(((o * SP) / 34) ** 2)); // Gaussian pinned under the pill
+    const h = (major ? 16 : 10) + Math.round(8 * lens);
     out.push(
-      <View key={o} style={{ position: "absolute", left: "50%", marginLeft: o * SP - SP / 2, width: SP, height: "100%", alignItems: "center", justifyContent: "flex-end" }}>
-        {major && o !== 0 ? <Text variant="caption" numberOfLines={1} style={{ position: "absolute", top: 0, width: 56, textAlign: "center", color: majorColor, fontVariant: ["tabular-nums"] }}>{format ? format(v) : String(v)}</Text> : null}
-        <View style={{ width: o === 0 ? 3 : 2, height: o === 0 ? 28 : major ? 20 : 12, borderRadius: 2, backgroundColor: o === 0 ? mark : color }} />
+      <View key={o} style={{ position: "absolute", left: "50%", marginLeft: o * SP - SP / 2, width: SP, height: "100%", alignItems: "center" }}>
+        {major && Math.abs(o) > 1 ? <Text variant="caption" numberOfLines={1} style={{ position: "absolute", top: 0, width: 56, textAlign: "center", color: majorColor, fontVariant: ["tabular-nums"] }}>{format ? format(v) : String(v)}</Text> : null}
+        <View style={{ marginTop: 22, width: o === 0 ? 3 : 2, height: h, borderRadius: 2, backgroundColor: lens > 0.5 ? mark : color }} />
       </View>,
     );
   }
@@ -77,13 +79,15 @@ export function Ruler({ value, step, min = 0, max, labelEvery, onChange, format 
   const tape = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }] }));
   return (
     <GestureDetector gesture={pan}>
-      <View style={{ flex: 1, height: 48, overflow: "hidden" }} accessible accessibilityRole="adjustable" accessibilityLabel="Ruler" accessibilityValue={{ text: format ? format(value) : String(value) }}
+      <View style={{ flex: 1, height: 96, overflow: "hidden" }} accessible accessibilityRole="adjustable" accessibilityLabel="Ruler" accessibilityValue={{ text: format ? format(value) : String(value) }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
         onAccessibilityAction={(e) => onChange(Math.min(max, Math.max(min, value + (e.nativeEvent.actionName === "increment" ? step : -step) * Math.max(1, Math.round(labelEvery / step)))))}>
-        <Animated.View style={[{ position: "absolute", inset: 0 }, tape]}>
+        <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: 52, bottom: 0 }, tape]}>
           <Tape anchor={anchor} step={step} min={min} max={max} labelEvery={labelEvery} format={format} color={c.field} major={c.text2} mark={c.accentText} />
         </Animated.View>
-        <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 28, opacity: 0 }} />
+        <View pointerEvents="none" style={{ position: "absolute", top: 0, left: "50%", marginLeft: -42, width: 84, height: 44, borderRadius: radius.md, backgroundColor: c.accentSelected, alignItems: "center", justifyContent: "center" }}>
+          <Text variant="title" style={{ fontVariant: ["tabular-nums"], color: c.text }}>{format ? format(value) : String(value)}</Text>
+        </View>
       </View>
     </GestureDetector>
   );

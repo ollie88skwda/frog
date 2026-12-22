@@ -118,7 +118,7 @@ function Row({ si, ctx, block, index, now, sub, onJump, onMenu, onDragStart, onD
           onAccessibilityAction={(e) => onMove(e.nativeEvent.actionName === "moveUp" ? -1 : 1)}
           style={{ width: hit, height: ROW, alignItems: "center", justifyContent: "center" }}
         >
-          <DotsSixVertical size={24} color={c.text2} weight="bold" />
+          <DotsSixVertical size={24} color={c.text2} />
         </View>
       </GestureDetector>
       <Pressable
