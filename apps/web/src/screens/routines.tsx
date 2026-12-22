@@ -1,24 +1,35 @@
 import type { Routine, RoutineFolder } from "@frog/core";
 import {
+  Barbell,
   CaretDown,
   CaretRight,
+  Copy,
   DotsThree,
   Folder,
   FolderPlus,
+  PencilSimple,
   Play,
   Plus,
+  SlidersHorizontal,
+  Trash,
 } from "@phosphor-icons/react";
-import { useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router";
 import { ImportWorkoutsLink } from "@/components/import-workouts-link";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { QueryState } from "@/components/ui/query-state";
-import { Toolbar } from "@/components/ui/toolbar";
 import { useActiveProgram } from "@/lib/program-queries";
-import { useRepo } from "@/lib/repo";
+import { userFacingRepoError } from "@/lib/repo-error";
 import {
   formatRoutineSummary,
   type RoutineSummary,
@@ -32,53 +43,34 @@ import {
   useRoutineSummaries,
   useRoutines,
 } from "@/lib/routine-queries";
+import { useStartRoutineSession } from "@/lib/start-session";
 import { cn } from "@/lib/utils";
 import { useVoice } from "@/lib/voice";
 
-// Routine management lives on its own Routines tab (/routines) since
-// 2026-08-08 (docs/DECISIONS.md) — the folders, the list, and the create/edit
-// entry points moved here from the Training screen; Training keeps starting
-// and resuming sessions.
-
-// Hand-rolled popup menus (no shared Popover component in this app yet) —
-// flip upward when there isn't enough viewport room below. A fixed height is
-// a pragmatic call: item counts here are small, developer-controlled, and
-// bounded. Each constant must stay at or above the real rendered height
-// (44px per h-11 row + 8px p-1 + 2px border + 4px offset) — an underestimate
-// renders downward and clips the last row off-viewport; a small overestimate
-// only flips slightly more eagerly than strictly required at the boundary.
-const FOLDER_MENU_HEIGHT = 104; // 2 items (Rename/Delete folder): 2×44 + 8 + 2 + 4 = 102
-const ROUTINE_MENU_HEIGHT = 192; // up to 4 items (Edit/Duplicate/Move/Delete): 4×44 + 8 + 2 + 4 = 190
-
-// One owner for the collision rule shared by both menus below: measure the
-// trigger on open, and flip only when the room below can't fit the popup.
-function useFlippableMenu(height: number) {
-  const [open, setOpen] = useState(false);
-  const [upward, setUpward] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  function toggle() {
-    if (!open && wrapRef.current) {
-      const r = wrapRef.current.getBoundingClientRect();
-      setUpward(window.innerHeight - r.bottom < height);
-    }
-    setOpen((o) => !o);
-  }
-
-  return { open, upward, wrapRef, toggle, close: () => setOpen(false) };
-}
+// Plan › Routines. The active program is the first group and carries its own
+// actions (change it, coach settings); every other folder follows. A card opens
+// its routine; Start stays one tap away.
 
 export default function RoutinesScreen() {
   const navigate = useNavigate();
   const { t } = useVoice();
   const foldersQ = useRoutineFolders();
   const routinesQ = useRoutines();
-  const folders = foldersQ.data ?? [];
+  const activeProgram = useActiveProgram();
+  const programFolderId = activeProgram.data?.folderId;
+  // The program you are on comes first; the rest keep their order.
+  const folders = useMemo(
+    () =>
+      [...(foldersQ.data ?? [])].sort(
+        (a, b) =>
+          Number(b.id === programFolderId) - Number(a.id === programFolderId),
+      ),
+    [foldersQ.data, programFolderId],
+  );
   const routines = routinesQ.data ?? [];
   const isError = foldersQ.isLoadingError || routinesQ.isLoadingError;
   const isLoading = !isError && (foldersQ.isPending || routinesQ.isPending);
   const summaries = useRoutineSummaries(routines);
-  const activeProgram = useActiveProgram();
   const createFolder = useCreateRoutineFolder();
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [folderName, setFolderName] = useState("");
@@ -95,31 +87,28 @@ export default function RoutinesScreen() {
   const unfiled = byFolder.get(null) ?? [];
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
+    <div className="px-4 pt-2 pb-6">
       <h1 className="sr-only">Routines</h1>
-      <div className="flex items-center justify-end">
-        <Toolbar>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="New folder"
-            onClick={() => setNewFolderOpen(true)}
-            data-testid="new-folder-btn"
-          >
-            <FolderPlus className="size-4" />
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate("/routines/new")}
-            data-testid="new-routine-btn"
-          >
-            <Plus className="size-4" /> New routine
-          </Button>
-        </Toolbar>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="primary"
+          size="lg"
+          className="flex-1"
+          onClick={() => navigate("/routines/new")}
+          data-testid="new-routine-btn"
+        >
+          <Plus className="size-4" /> New routine
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-lg"
+          title="New folder"
+          onClick={() => setNewFolderOpen(true)}
+          data-testid="new-folder-btn"
+        >
+          <FolderPlus className="size-5" />
+        </Button>
       </div>
-
-      <ImportWorkoutsLink className="mt-3" />
 
       {/* Folders */}
       <QueryState
@@ -131,7 +120,27 @@ export default function RoutinesScreen() {
           void routinesQ.refetch();
         }}
       >
-        <div className="mt-6 flex flex-col gap-4">
+        <div className="mt-4 flex flex-col gap-5">
+          {!activeProgram.isPending && !activeProgram.data && (
+            <section
+              className="flex items-center gap-3 rounded-md bg-surface p-4"
+              data-testid="plan-program-card"
+            >
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-semibold">Pick how you train</h2>
+                <p className="text-xs text-soft">
+                  A few questions, then a full program.
+                </p>
+              </div>
+              <Button
+                variant="accent"
+                onClick={() => navigate("/plan/build")}
+                data-testid="plan-build-btn"
+              >
+                Build program
+              </Button>
+            </section>
+          )}
           {folders.map((f) => (
             <FolderSection
               key={f.id}
@@ -139,7 +148,7 @@ export default function RoutinesScreen() {
               routines={byFolder.get(f.id) ?? []}
               folders={folders}
               summaries={summaries}
-              isProgram={activeProgram.data?.folderId === f.id}
+              isProgram={programFolderId === f.id}
             />
           ))}
 
@@ -147,7 +156,7 @@ export default function RoutinesScreen() {
             <div data-testid="unfiled-routines">
               {folders.length > 0 && (
                 <p className="mb-2 text-2xs font-medium tracking-widest text-faint uppercase">
-                  Routines
+                  Other routines
                 </p>
               )}
               <div className="flex flex-col gap-2">
@@ -180,6 +189,7 @@ export default function RoutinesScreen() {
               </Button>
             </div>
           )}
+          <ImportWorkoutsLink />
         </div>
       </QueryState>
 
@@ -237,8 +247,7 @@ function FolderSection({
 }) {
   const { t } = useVoice();
   const [open, setOpen] = useState(true);
-  // Mobile-first: a menu clipped below the fold must never be unreachable.
-  const menu = useFlippableMenu(FOLDER_MENU_HEIGHT);
+  const navigate = useNavigate();
   const [renaming, setRenaming] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [name, setName] = useState(folder.name);
@@ -246,61 +255,67 @@ function FolderSection({
   const del = useDeleteRoutineFolder();
 
   return (
-    <div data-testid={`folder-${folder.name}`}>
+    <div
+      data-testid={`folder-${folder.name}`}
+      data-program={isProgram ? "true" : undefined}
+    >
       <div className="flex items-center gap-1">
         <button
           type="button"
-          className="flex h-11 flex-1 items-center gap-2 rounded-sm px-1 text-left hover:bg-surface-2"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm px-1 text-left hover:bg-surface-2"
           onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
         >
           {open ? (
             <CaretDown className="size-4 text-faint" />
           ) : (
             <CaretRight className="size-4 text-faint" />
           )}
-          <Folder className="size-4 text-faint" />
-          <span className="text-sm font-medium">{folder.name}</span>
+          <span className="line-clamp-2 min-w-0 text-sm font-semibold">
+            {folder.name}
+          </span>
           <span className="num text-2xs text-faint">{routines.length}</span>
           {isProgram && (
             <span className="inline-flex h-5 items-center rounded-xs bg-accent-soft px-2 text-2xs font-semibold text-accent-ink">
-              Program
+              Your program
             </span>
           )}
         </button>
-        <div className="relative" ref={menu.wrapRef}>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Folder menu"
-            onClick={menu.toggle}
-          >
-            <DotsThree className="size-4" />
-          </Button>
-          {menu.open && (
-            <div
-              className={cn(
-                "absolute right-0 z-10 flex w-36 flex-col rounded-sm bg-surface p-1 shadow-md",
-                menu.upward ? "bottom-full mb-1" : "top-full mt-1",
-              )}
-            >
-              <MenuItem
-                label="Rename"
-                onClick={() => {
-                  menu.close();
-                  setRenaming(true);
-                }}
-              />
-              <MenuItem
-                label="Delete folder"
-                destructive
-                onClick={() => {
-                  menu.close();
-                  setConfirmDelete(true);
-                }}
-              />
-            </div>
-          )}
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton title={`${folder.name} options`}>
+              <DotsThree className="size-5" weight="bold" />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-56">
+            {isProgram && (
+              <>
+                <DropdownMenuItem
+                  onSelect={() => navigate("/programs/edit")}
+                  data-testid="program-edit-menu"
+                >
+                  <SlidersHorizontal className="size-4 text-soft" />
+                  Change program
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => navigate("/trainer")}
+                  data-testid="program-coach-menu"
+                >
+                  <Barbell className="size-4 text-soft" />
+                  Weights and progress
+                </DropdownMenuItem>
+              </>
+            )}
+            <DropdownMenuItem onSelect={() => setRenaming(true)}>
+              <PencilSimple className="size-4 text-soft" />
+              Rename folder
+            </DropdownMenuItem>
+            <DropdownMenuItem danger onSelect={() => setConfirmDelete(true)}>
+              <Trash className="size-4" />
+              Delete folder
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <ConfirmDialog
@@ -334,7 +349,7 @@ function FolderSection({
       )}
 
       {open && (
-        <div className="mt-2 flex flex-col gap-2 pl-6">
+        <div className="mt-1 flex flex-col gap-2">
           {routines.map((r) => (
             <RoutineCard
               key={r.id}
@@ -364,13 +379,11 @@ function RoutineCard({
   summary?: RoutineSummary;
 }) {
   const navigate = useNavigate();
-  const repo = useRepo();
-  // The last card in a long list otherwise renders its menu entirely below
-  // the fold, with no scroll gesture that can reach it (mobile-first).
-  const menu = useFlippableMenu(ROUTINE_MENU_HEIGHT);
+  const start = useStartRoutineSession();
   const [moveOpen, setMoveOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [startingR, setStartingR] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
   const duplicate = useDuplicateRoutine();
   const move = useMoveRoutine();
   const del = useDeleteRoutine();
@@ -378,9 +391,12 @@ function RoutineCard({
   async function startRoutine() {
     if (startingR) return;
     setStartingR(true);
+    setStartError(null);
     try {
-      const session = await repo.startRoutineSession(routine.id);
+      const session = await start(routine.id);
       navigate(`/session/${session.id}`);
+    } catch (e) {
+      setStartError(userFacingRepoError(e));
     } finally {
       setStartingR(false);
     }
@@ -388,23 +404,30 @@ function RoutineCard({
 
   return (
     <div
-      className="flex items-center gap-2 rounded-md bg-surface p-3"
+      className="flex flex-wrap items-center gap-2 rounded-md bg-surface p-2"
       data-testid={`routine-card-${routine.name}`}
     >
-      <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-sm font-medium">{routine.name}</p>
+      <Link
+        to={`/routines/${routine.id}/edit`}
+        aria-label={`Open ${routine.name}`}
+        className="flex min-h-14 min-w-0 flex-1 flex-col justify-center rounded-sm px-2 py-1 transition-colors duration-150 hover:bg-surface-hover"
+        data-testid={`routine-open-${routine.name}`}
+      >
+        <span className="line-clamp-2 text-sm font-medium">{routine.name}</span>
         {summary && (
-          <p
+          <span
             className="num text-xs text-soft"
             data-testid={`routine-summary-${routine.name}`}
           >
             {formatRoutineSummary(summary)}
-          </p>
+          </span>
         )}
         {routine.description && (
-          <p className="truncate text-2xs text-faint">{routine.description}</p>
+          <span className="truncate text-xs text-soft">
+            {routine.description}
+          </span>
         )}
-      </div>
+      </Link>
       <Button
         variant="outline"
         size="sm"
@@ -412,59 +435,53 @@ function RoutineCard({
         onClick={() => void startRoutine()}
         data-testid={`routine-start-${routine.name}`}
       >
-        <Play className="size-4" /> Start
+        <Play className="size-4" /> {startingR ? "Starting…" : "Start"}
       </Button>
-      <div className="relative" ref={menu.wrapRef}>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Routine menu"
-          onClick={menu.toggle}
-          data-testid={`routine-menu-${routine.name}`}
-        >
-          <DotsThree className="size-4" />
-        </Button>
-        {menu.open && (
-          <div
-            className={cn(
-              "absolute right-0 z-10 flex w-40 flex-col rounded-sm bg-surface p-1 shadow-md",
-              menu.upward ? "bottom-full mb-1" : "top-full mt-1",
-            )}
-            data-testid={`routine-menu-${routine.name}-popup`}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton
+            title={`${routine.name} options`}
+            data-testid={`routine-menu-${routine.name}`}
           >
-            <MenuItem
-              label="Edit"
-              onClick={() => navigate(`/routines/${routine.id}/edit`)}
-            />
-            <MenuItem
-              label="Duplicate"
-              onClick={() => {
-                menu.close();
-                duplicate.mutate(routine.id);
-              }}
-            />
-            {folders.length > 0 && (
-              <MenuItem
-                label="Move to folder…"
-                onClick={() => {
-                  menu.close();
-                  setMoveOpen(true);
-                }}
-              />
-            )}
-            <MenuItem
-              label="Delete"
-              destructive
-              onClick={() => {
-                menu.close();
-                setConfirmDelete(true);
-              }}
-              testId={`routine-delete-${routine.name}`}
-            />
-          </div>
-        )}
-      </div>
+            <DotsThree className="size-5" weight="bold" />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          className="w-56"
+          data-testid={`routine-menu-${routine.name}-popup`}
+        >
+          <DropdownMenuItem
+            onSelect={() => navigate(`/routines/${routine.id}/edit`)}
+          >
+            <PencilSimple className="size-4 text-soft" />
+            Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => duplicate.mutate(routine.id)}>
+            <Copy className="size-4 text-soft" />
+            Duplicate
+          </DropdownMenuItem>
+          {folders.length > 0 && (
+            <DropdownMenuItem onSelect={() => setMoveOpen(true)}>
+              <Folder className="size-4 text-soft" />
+              Move to folder
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            danger
+            onSelect={() => setConfirmDelete(true)}
+            data-testid={`routine-delete-${routine.name}`}
+          >
+            <Trash className="size-4" />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
+      {startError && (
+        <p role="alert" className="w-full px-2 text-xs text-neg">
+          Workout not started. {startError}
+        </p>
+      )}
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -505,31 +522,5 @@ function RoutineCard({
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function MenuItem({
-  label,
-  onClick,
-  destructive,
-  testId,
-}: {
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-  testId?: string;
-}) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "flex h-11 items-center rounded-sm px-2 text-left text-xs hover:bg-surface-2",
-        destructive && "text-neg",
-      )}
-      onClick={onClick}
-      data-testid={testId}
-    >
-      {label}
-    </button>
   );
 }

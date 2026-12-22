@@ -69,10 +69,10 @@ function ProgramCatalog() {
     : undefined;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
+    <div className="px-4 pt-2 pb-6">
       <h1 className="sr-only">Programs</h1>
       {active.config && activeTemplate && (
-        <Card size="sm" className="mt-5 bg-surface-2">
+        <Card size="sm" className="bg-surface-2">
           <div className="flex items-center gap-3 px-(--card-spacing)">
             <div className="min-w-0 flex-1">
               <p className="text-xs text-soft">Your program</p>
@@ -88,15 +88,21 @@ function ProgramCatalog() {
               data-testid="program-edit"
               className="inline-flex h-11 items-center rounded-sm bg-secondary px-3 text-xs font-semibold text-on-secondary transition-colors duration-150 hover:bg-hover md:h-8"
             >
-              Edit
+              Change
             </Link>
           </div>
         </Card>
       )}
 
-      {/* The one "Build my program" call to action is the Plan screen's
-          program card above this catalog (iOS sim report #7: a new user saw
-          two stacked). */}
+      {!active.config && (
+        <Link
+          to="/plan/build"
+          className="flex h-12 items-center justify-center gap-2 rounded-sm bg-action px-4 text-sm font-semibold text-on-action transition-colors duration-150 hover:bg-action-hover"
+          data-testid="programs-build"
+        >
+          Build a program for me
+        </Link>
+      )}
       <SectionHeader title="Templates" />
       <div className="flex flex-col gap-2" data-testid="template-list">
         {PROGRAM_TEMPLATES.map((tp) => (

@@ -32,7 +32,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { BackButton } from "@/components/ui/back-button";
 import { Button } from "@/components/ui/button";
 import {
   type ChartConfig,
@@ -43,6 +42,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
 import { Select } from "@/components/ui/select";
 import { useMeasurements } from "@/lib/measure-queries";
@@ -91,15 +91,11 @@ export default function TrainerScreen() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <div className="flex items-center gap-3">
-        <BackButton to="/train" label="Back to training" />
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">Trainer</h1>
-          <p className="text-2xs text-faint">
-            A rule-based program that progresses your weights automatically.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Weights and progress"
+        sub="Your program adds weight by a fixed rule."
+        back={{ to: "/plan", label: "Back to Plan" }}
+      />
 
       <QueryState
         isLoading={isPending}
@@ -486,7 +482,7 @@ function TrainerDashboard({ program }: { program: Program }) {
           onClick={() => setSettingsOpen(true)}
           data-testid="program-settings-btn"
         >
-          <Gear className="size-4" /> Gear
+          <Gear className="size-4" /> Settings
         </Button>
       </div>
 
