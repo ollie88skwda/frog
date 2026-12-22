@@ -34,7 +34,7 @@ import { cancelRestReminder, endWidgetPlan, scheduleRestReminder, useKeepAwakePr
 import { blockUnit, fmtNum, fmtW, kgToUnit } from "./units";
 import { useSetupNote } from "./useSetupNote";
 import { useVoiceLog } from "./useVoiceLog";
-import { compareToLast, structureInput, templateChanges } from "./routineDiff";
+import { beatText, compareToLast, structureInput, templateChanges } from "./routineDiff";
 
 const errMsg = (e: unknown) => (e as EngineError | undefined)?.message ?? "Something went wrong. Try again.";
 
@@ -292,8 +292,7 @@ function Session({ view }: { view: SessionView }) {
     if (!s || !gh) return null;
     const w = compareToLast(s.weightKg != null ? kgToUnit(s.weightKg, unit) : null, gh.weightKg != null ? kgToUnit(gh.weightKg, unit) : null, unit);
     const r = compareToLast(s.reps, gh.reps ?? null, "");
-    const up = [w, r].filter((x) => x.state === "up");
-    return up.length ? `${up.map((x) => x.text).join(" · ")} · beat last time` : null;
+    return beatText([w, r]);
   })();
   const leftG = groups.filter((g) => !g.warm).at(-1);
   const sideNow: "left" | "right" = half ? other : first;

@@ -14,6 +14,12 @@ export function compareToLast(current: number | null, last: number | null, unitT
   return delta > 0 ? { text: `▲ +${Math.abs(delta)}${suffix} on last`, state: "up" } : { text: `▼ −${Math.abs(delta)}${suffix} on last`, state: "down" };
 }
 
+/** "Beat last time" only when something went up and nothing went down: more reps at a lighter weight is not a win. */
+export function beatText(parts: Comparison[]): string | null {
+  const up = parts.filter((x) => x.state === "up");
+  return up.length && !parts.some((x) => x.state === "down") ? `${up.map((x) => x.text).join(" · ")} · beat last time` : null;
+}
+
 const working = (b: SessionBlockView) => groupSets(b.sets).filter((g) => !g.warm);
 
 export function templateChanges(blocks: SessionBlockView[], detail: RoutineDetail | null): string[] {

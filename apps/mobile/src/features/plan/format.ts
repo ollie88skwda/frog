@@ -1,3 +1,4 @@
+import { daysAgo } from "../history/format";
 import { useEngine, type RoutineSet, type WeightUnit } from "../../engine";
 
 const LB = 2.2046226218;
@@ -32,8 +33,4 @@ export function setSummary(s: Pick<RoutineSet, "targetWeightKg" | "targetReps" |
   if (s.targetDistanceM != null) parts.push(`${trim(s.targetDistanceM / 1000)} km`);
   return parts.join(" ");
 }
-export function ago(ms: number | null, now = Date.now()) {
-  if (ms == null) return "never";
-  const d = Math.floor((now - ms) / 86_400_000);
-  return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 14 ? `${d} days ago` : d < 60 ? `${Math.round(d / 7)} weeks ago` : `${Math.round(d / 30)} months ago`;
-}
+export const ago = (ms: number | null, now = Date.now()) => (ms == null ? "never" : daysAgo(ms, now));
