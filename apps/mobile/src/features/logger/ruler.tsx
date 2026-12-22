@@ -21,7 +21,7 @@ const Tape = memo(function Tape({ anchor, step, min, max, labelEvery, format, co
     if (v < min - 1e-9 || v > max + 1e-9) continue;
     const idx = Math.round(v / step);
     const major = idx % every === 0;
-    const lens = Math.exp(-((o * SP) / 34) ** 2); // Gaussian pinned under the pill
+    const lens = Math.exp(-(((o * SP) / 34) ** 2)); // Gaussian pinned under the pill
     const h = (major ? 16 : 10) + Math.round(8 * lens);
     out.push(
       <View key={o} style={{ position: "absolute", left: "50%", marginLeft: o * SP - SP / 2, width: SP, height: "100%", alignItems: "center" }}>
