@@ -39,7 +39,7 @@ function Check({ def, value, onChange }: { def: ConditionDef; value: boolean | u
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52 }}>
       <Text>{def.name}</Text>
       <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!value }} accessibilityLabel={def.name} onPress={() => onChange(!value)}
-        style={{ minHeight: 44, minWidth: 64, borderRadius: radius.full, alignItems: "center", justifyContent: "center", backgroundColor: value ? c.accentSelected : c.hover, paddingHorizontal: 16 }}>
+        style={{ minHeight: 44, minWidth: 64, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: value ? c.accentSelected : c.hover, paddingHorizontal: 16 }}>
         <Text variant="label" tone={value ? "accent" : "secondary"}>{value ? "Yes" : "No"}</Text>
       </Pressable>
     </View>

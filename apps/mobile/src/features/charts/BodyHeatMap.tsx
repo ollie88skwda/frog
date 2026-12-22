@@ -49,7 +49,7 @@ export function BodyHeatMap({ regionSets, testID }: { regionSets: Record<Region,
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {ORDER.map((r) => (
           <Pressable key={r} testID={`heatmap-chip-${r}`} accessibilityRole="button" accessibilityState={{ selected: sel === r }} accessibilityLabel={`${REGION_LABEL[r]} ${f(regionSets[r])} sets`} onPress={() => setSel(r)}
-            style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: radius.full, justifyContent: "center", backgroundColor: sel === r ? c.accentSelected : c.hover }}>
+            style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: radius.sm, justifyContent: "center", backgroundColor: sel === r ? c.accentSelected : c.hover }}>
             <Text variant="label">{REGION_LABEL[r]} <Text variant="label" tone="secondary">{f(regionSets[r])}</Text></Text>
           </Pressable>
         ))}

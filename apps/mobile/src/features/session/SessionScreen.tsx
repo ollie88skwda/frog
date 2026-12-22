@@ -1,7 +1,7 @@
 "use no memo";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import { CaretDown, DotsThree, Plus } from "phosphor-react-native";
+import { CaretDown, DotsThree, Fire, Plus } from "phosphor-react-native";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
@@ -21,6 +21,7 @@ import { OverviewSheet } from "./OverviewSheet";
 import { PlateSheet } from "./PlateSheet";
 import { RestSheet } from "./RestSheet";
 import { SessionPicker } from "./SessionPicker";
+import { Row } from "./sheetParts";
 import { SetMenuSheet } from "./SetMenuSheet";
 import { SetupSheet } from "./SetupSheet";
 import { VoicePicker } from "./VoicePicker";
@@ -71,7 +72,7 @@ function Session({ view }: { view: SessionView }) {
   const i = Math.min(idx, Math.max(0, blocks.length - 1));
   const block = blocks[i];
   const [editId, setEditId] = useState<Id | null>(null);
-  const [sheet, setSheet] = useState<null | "menu" | "overview" | "setup" | "warmup" | "plates" | "rest" | "details" | "finish" | "machine" | "why">(null);
+  const [sheet, setSheet] = useState<null | "menu" | "overview" | "setup" | "warmup" | "plates" | "rest" | "details" | "finish" | "machine" | "why" | "sets">(null);
   const [setMenu, setSetMenu] = useState<LoggedSet | null>(null);
   const [picker, setPicker] = useState<null | "add" | "swap">(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -290,7 +291,7 @@ function Session({ view }: { view: SessionView }) {
   return (
     <View testID="screen-session" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <Glass tone="surface" solid="transparent" interactive style={{ width: 44, height: 44, marginLeft: 16, borderRadius: radius.sm, overflow: "hidden" }}><Pressable testID="session-close" accessibilityRole="button" accessibilityLabel="Close workout view, keeps it running" onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><CaretDown size={24} color={c.text} /></Pressable></Glass>
+        <Glass tone="surface" solid={c.secondary} interactive style={{ width: 44, height: 44, marginLeft: 16, borderRadius: radius.sm, overflow: "hidden" }}><Pressable testID="session-close" accessibilityRole="button" accessibilityLabel="Close workout view, keeps it running" onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><CaretDown size={24} color={c.text} /></Pressable></Glass>
         <View style={{ flex: 1 }}>
           <TopBar clock={<Clock startedAt={view.session.startedAt} pausedMs={view.session.pausedMs} pausedAt={pausedAt} onPress={() => setSheet("details")} />}
             position={`${i + 1} of ${blocks.length}`} listening={false} onOverview={() => setSheet("overview")} onMic={() => (voice.listening ? voice.stop() : voice.start())} />
@@ -301,11 +302,11 @@ function Session({ view }: { view: SessionView }) {
         <View style={{ flex: 1 }} collapsable={false}>
           <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Text testID="session-exercise-title" variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{block.exercise.name}</Text>
-              <Pressable testID="session-menu" accessibilityRole="button" accessibilityLabel="Exercise menu" onPress={() => { setMenuBlockId(block.id); setSheet("menu"); }} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><DotsThree size={28} color={c.text} /></Pressable>
+              <Text testID="session-exercise-title" variant="display" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{block.exercise.name}</Text>
+              <Pressable testID="session-menu" accessibilityRole="button" accessibilityLabel="Exercise menu" onPress={() => { setMenuBlockId(block.id); setSheet("menu"); }} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, backgroundColor: c.secondary }}><DotsThree size={28} color={c.text} /></Pressable>
             </View>
             <Pressable testID="session-set-no" accessibilityRole="button" accessibilityLabel={`${sub}. Why this target`} disabled={!block.prescription && !block.nudge} onPress={() => setSheet("why")} style={{ minHeight: 24 }}>
-              <Text variant="label" tone="secondary" numberOfLines={1}>{sub}</Text>
+              <Text variant="label" numberOfLines={1}>{sub}</Text>
             </Pressable>
             <SetupLine text={setupNote || null} onPress={() => { setMenuBlockId(block.id); setSheet("setup"); }} />
           </View>
@@ -332,9 +333,18 @@ function Session({ view }: { view: SessionView }) {
       {kbd ? null : (
         <LoggerHost view={view} block={block} edit={editing} warmHead={warmHead} bottomInset={bottom} compact={compact}
           onLogged={onLogged} onSaved={() => setEditId(null)} onDeleted={deleteSet} onExitEdit={() => setEditId(null)} onTouch={onTouch}
-          onError={setSaveErr} onMenu={(s) => setSetMenu(s)} apply={apply} getRestSec={getRestSec} />
+          onError={setSaveErr} onMenu={(s) => setSetMenu(s)} apply={apply} getRestSec={getRestSec}
+          onNow={() => setSheet("sets")} topSet={!!block.snapshot.plannedFirstSetMax && done === 0} />
       )}
 
+      <Sheet visible={sheet === "sets"} onClose={() => setSheet(null)} title="Sets">
+        <ScrollView testID="session-sets-menu" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {groups.map((g, gi) => { const f0 = g.sets[0]!; const n = groups.slice(0, gi + 1).filter((x) => !x.warm).length; return <Row key={f0.id} label={g.warm ? "Warm-up" : `Set ${n}`} value={setText(g, unit, du, block.exercise.exerciseType)} onPress={() => { setEditId(f0.id); setSheet(null); }} />; })}
+          <Row testID="session-sets-now" label={`Now · Set ${Math.min(done + 1, total)} of ${total}`} onPress={() => { setEditId(null); setSheet(null); }} />
+          <Row testID="session-sets-add" icon={Plus} label="Add a set" onPress={() => { setExtra((x) => ({ ...x, [block.id]: (x[block.id] ?? 0) + 1 })); setSheet(null); }} />
+          <Row testID="session-sets-warmup" icon={Fire} label="Warm-up sets" onPress={() => { setMenuBlockId(block.id); swapSheet("warmup"); }} />
+        </ScrollView>
+      </Sheet>
       <ExerciseMenuSheet visible={sheet === "menu"} block={menuBlock} view={view} onClose={() => setSheet(null)} onAction={action} />
       <SetupSheet visible={sheet === "setup"} block={menuBlock} onClose={() => setSheet(null)} />
       <WarmupSheet visible={sheet === "warmup"} block={menuBlock} view={view} unit={blockUnit(menuBlock, view.units.weight)} onClose={() => setSheet(null)} onApply={warmApply} />

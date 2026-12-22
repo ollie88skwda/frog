@@ -73,7 +73,7 @@ export function RulesScreen() {
           const on = open?.id === r.id;
           return (
             <Pressable key={r.id} testID={`rule-${r.id}`} accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={`Rule ${r.id}, evidence tier ${r.tier}. ${r.plain}`} onPress={() => setOpen(on ? null : r)}
-              style={({ pressed }) => ({ backgroundColor: pressed ? c.hover : c.subtle, borderRadius: radius.lg, padding: 16, gap: 8, minHeight: 56 })}>
+              style={({ pressed }) => ({ backgroundColor: pressed ? c.hover : c.surface, borderRadius: radius.lg, padding: 16, gap: 8, minHeight: 56 })}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <Text variant="bodyStrong" style={{ minWidth: 44 }}>{r.id}</Text>
                 <View style={{ minHeight: 24, paddingHorizontal: 8, justifyContent: "center", borderRadius: radius.xs, backgroundColor: c.accentSoft }}>

@@ -1,6 +1,6 @@
 "use no memo";
 import * as Haptics from "expo-haptics";
-import { CaretDown, CaretUp, Check, DotsThree, Minus, Play, Plus, Stop, Trash, Backspace } from "phosphor-react-native";
+import { CaretDown, CaretUp, Check, DotsThree, Minus, Notepad, Play, Plus, Stop, Trash, Backspace } from "phosphor-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
@@ -11,7 +11,7 @@ import { clock, fieldValueText, num, stepOf, summary } from "./format";
 import { Ruler } from "./ruler";
 import type { FieldKey, LoggerProps } from "./types";
 
-const LABEL: Record<FieldKey, string> = { weight: "WEIGHT", reps: "REPS", time: "TIME", distance: "DISTANCE", rir: "RIR" };
+const LABEL: Record<FieldKey, string> = { weight: "Weight", reps: "Reps", time: "Time", distance: "Distance", rir: "RIR" };
 /** Literal ids so the e2e runner (greps src for testIDs) finds the templated ones. */
 export const TAB_IDS = { weight: "session-tab-weight", reps: "session-tab-reps", rir: "session-tab-rir", time: "session-tab-time", distance: "session-tab-distance" } as const;
 const RIR_CHIPS = [0, 1, 2, 3, 4, 5];
@@ -66,19 +66,29 @@ export function Logger(p: LoggerProps) {
   }
 
   const typing = state === "typing";
-  const cardH = sm ? 64 : 76;
   return (
     <Animated.View entering={FadeIn.duration(120)} testID="session-logger" style={{ shadowColor: "#3b2921", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 }}>
     <Glass tone="surface" style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: 16, paddingBottom: Math.max(p.bottomInset, 12), gap: 8 }}>
       <GestureDetector gesture={handle}>
         <View collapsable={false}>
           <View style={{ alignItems: "center", height: 8, justifyContent: "center" }}><View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: c.field, opacity: 0.5 }} /></View>
-          <View style={{ flexDirection: "row", alignItems: "center", minHeight: 40, gap: 8 }}>
-            <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{p.exercise}</Text>
-            <Text variant="label" tone="secondary" numberOfLines={1} testID="session-set-label">{p.setLabel}</Text>
-            {p.side ? <View style={{ height: 28, paddingHorizontal: 10, borderRadius: radius.xs, backgroundColor: c.accent, justifyContent: "center" }}><Text variant="caption" weight="semibold" style={{ color: c.onAccent }}>{p.side}</Text></View> : null}
+          <View style={{ flexDirection: "row", alignItems: "center", minHeight: 52, gap: 8, marginHorizontal: -16, paddingLeft: 16, paddingRight: 8, marginTop: 6, backgroundColor: c.accentSoft }}>
+            <View style={{ width: 24, height: 24, borderRadius: radius.xs, backgroundColor: warm ? c.attnSoft : c.accent, alignItems: "center", justifyContent: "center" }}>
+              <Text variant="caption" weight="bold" style={{ color: warm ? c.attn : c.onAccent, fontVariant: ["tabular-nums"] }}>{warm ? "W" : p.setNumber}</Text>
+            </View>
+            <Pressable testID="session-now-menu" accessibilityRole="button" accessibilityLabel={`${p.setLabel}. Choose a set`} onPress={p.onNow} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Text variant="bodyStrong" testID="session-set-label" numberOfLines={1}>{edit ? p.setLabel : warm ? "Warm-up" : "Now"}</Text>
+              <CaretDown size={16} color={c.accentText} />
+            </Pressable>
+            {p.side ? <View style={{ height: 28, paddingHorizontal: 8, borderRadius: radius.xs, backgroundColor: c.accent, justifyContent: "center" }}><Text variant="caption" weight="semibold" style={{ color: c.onAccent }}>{p.side}</Text></View> : null}
             {p.draft ? <View testID="session-draft-indicator" accessibilityLabel="Unlogged draft" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.accentText }} /> : null}
             <View style={{ flex: 1 }} />
+            <Pressable testID="session-set-note" accessibilityRole="button" accessibilityLabel={p.note ? "Edit set note" : "Add set note"} onPress={p.onNote}
+              style={{ minHeight: 44, paddingHorizontal: 10, borderRadius: radius.sm, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: p.note ? c.accentSelected : c.surface }}>
+              <Notepad size={18} color={p.note ? c.accentText : c.text2} weight={p.note ? "fill" : "regular"} />
+              <Text variant="label" tone={p.note ? "accent" : "secondary"}>Note</Text>
+            </Pressable>
+            {p.topSet && !warm ? <Text testID="session-top-set" variant="caption" weight="bold" tone="accent" numberOfLines={1} style={{ letterSpacing: 1 }}>TOP SET</Text> : null}
             {edit && p.onMenu ? <IconBtn label="Set menu" testID="session-set-menu-open" onPress={p.onMenu}><DotsThree size={24} color={c.text} /></IconBtn> : null}
             <IconBtn label="Collapse logger" testID="session-logger-close" onPress={() => p.onState(typing ? "open" : "peek")}><CaretDown size={22} color={c.text} /></IconBtn>
           </View>
@@ -87,7 +97,7 @@ export function Logger(p: LoggerProps) {
 
       <View style={{ flexDirection: "row", gap: 8 }}>
         {fields.map((f) => (
-          <Card key={f} f={f} p={p} h={cardH} sm={sm} on={f === sel} typing={typing && f === sel} warm={warm && f === "weight"}
+          <Card key={f} f={f} p={p} sm={sm} on={f === sel} typing={typing && f === sel} warm={warm && f === "weight"}
             flex={f === "weight" ? 1.35 : 1} />
         ))}
       </View>
@@ -120,9 +130,9 @@ function LogButton({ label, full, onPress, flex, width, height, testID }: { labe
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={full} onPress={onPress}
-      style={({ pressed }) => [{ height, width, flex: flex ? 1 : undefined, borderRadius: radius.lg, backgroundColor: c.action, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 12, opacity: pressed ? 0.8 : 1 }]}>
-      <Check size={22} color={c.onAction} />
-      <Text testID="session-log-label" variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: c.onAction, fontVariant: ["tabular-nums"], flexShrink: 1 }}>{label}</Text>
+      style={({ pressed }) => [{ height, width, flex: flex ? 1 : undefined, borderRadius: radius.sm, backgroundColor: c.accent, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 12, opacity: pressed ? 0.8 : 1 }]}>
+      <Check size={22} color={c.onAccent} />
+      <Text testID="session-log-label" variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: c.onAccent, fontVariant: ["tabular-nums"], flexShrink: 1 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -140,27 +150,29 @@ function DeleteButton({ onConfirm, h }: { onConfirm: () => void; h: number }) {
   );
 }
 
-function Card({ f, p, h, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProps; h: number; sm: boolean; on: boolean; typing: boolean; warm: boolean; flex: number }) {
+function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProps; sm: boolean; on: boolean; typing: boolean; warm: boolean; flex: number }) {
   const { c } = useTheme();
   const v = p.values[f] ?? null;
-  const bg = on ? (warm ? c.attnSoft : c.accent) : warm ? c.attnSoft : c.subtle;
-  const fg = on ? c.onAccent : c.text;
+  const fg = warm ? c.attn : v == null ? c.text2 : c.text;
   const hint = f === "rir" ? (p.rirSource === "last" ? "last time" : p.rirSource === "plan" ? (p.rirPlan ? `plan ${p.rirPlan}` : "plan") : p.rirSource === "history" ? "your usual" : null) : f === "weight" && v == null && p.kind !== "warmup" ? "Bodyweight" : null;
+  const cmp = hint ? null : p.compare?.[f] ?? null;
+  const line = hint ?? cmp?.text ?? " ";
   const txt = f === "weight" && v == null && !p.fields.includes("reps") ? "–" : fieldValueText(f, v);
   const sub = f === "weight" ? p.unit : f === "distance" ? p.distanceUnit ?? "km" : null;
   const a11yName = f === "rir" ? "RIR" : f === "weight" ? "Weight" : f === "reps" ? "Reps" : f === "time" ? "Time" : "Distance";
   return (
     <Pressable
-      testID={TAB_IDS[f]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${a11yName}${sub ? `, ${sub}` : ""}`} accessibilityValue={{ text: txt }}
+      testID={TAB_IDS[f]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${a11yName}${sub ? `, ${sub}` : ""}`} accessibilityValue={{ text: txt }} accessibilityHint={line.trim() || undefined}
       onPress={() => { if (!on) { Haptics.selectionAsync(); p.onSelect(f); if (p.state === "typing" && f === "rir") p.onState("open"); } else if (f !== "rir" && p.state === "open") p.onState("typing"); }}
       onLongPress={() => { Haptics.selectionAsync(); p.onAdjust(f, null); }}
-      style={{ flex, height: h, borderRadius: radius.lg, backgroundColor: bg, paddingHorizontal: 12, paddingTop: 8, justifyContent: "flex-start" }}>
-      <Text variant="caption" weight="semibold" style={{ color: on ? c.onAccent : c.text2, letterSpacing: 0.6 }}>{LABEL[f]}</Text>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 4 }}>
-        <Text weight="bold" numberOfLines={1} style={{ fontSize: sm ? 34 : 40, lineHeight: sm ? 38 : 46, color: fg, fontVariant: ["tabular-nums"], flexShrink: 1 }}>{txt}{typing ? "▏" : ""}</Text>
-        {sub && v != null ? <Text variant="label" tone="secondary" style={{ color: on ? c.onAccent : c.text2, paddingBottom: sm ? 4 : 6 }}>{sub}</Text> : null}
+      style={{ flex, alignItems: "center", paddingHorizontal: 2 }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 4, maxWidth: "100%" }}>
+        <Text weight="bold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontSize: sm ? 34 : 40, lineHeight: sm ? 38 : 46, color: fg, fontVariant: ["tabular-nums"], flexShrink: 1 }}>{txt}{typing ? "▏" : ""}</Text>
+        {sub && v != null ? <Text variant="label" tone="secondary" style={{ paddingBottom: sm ? 4 : 6 }}>{sub}</Text> : null}
       </View>
-      {hint && !sm ? <Text variant="caption" numberOfLines={1} style={{ color: on ? c.onAccent : c.text2, marginTop: -4 }}>{hint}</Text> : null}
+      <Text variant="label" tone={on ? "primary" : "secondary"}>{LABEL[f]}</Text>
+      <Text variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={1} style={{ color: cmp?.state === "up" ? c.accentText : c.text2 }}>{line}</Text>
+      <View style={{ alignSelf: "stretch", marginHorizontal: 8, marginTop: 4, height: 3, borderRadius: 2, backgroundColor: on ? c.accent : "transparent" }} />
     </Pressable>
   );
 }

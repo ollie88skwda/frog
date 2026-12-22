@@ -33,7 +33,7 @@ export function HistoryScreen() {
               <Pressable key={s.id} testID={`history-row-${s.id}`} accessibilityRole="button"
                 accessibilityLabel={`${title}, ${fmtDate(s.startedAt)}, ${s.setCount} sets${s.prCount ? `, ${s.prCount} records` : ""}`}
                 onPress={() => openHistory(router, s.id)}
-                style={({ pressed }) => ({ minHeight: 72, flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: radius.lg, backgroundColor: pressed ? c.hover : c.subtle })}>
+                style={({ pressed }) => ({ minHeight: 72, flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: radius.lg, backgroundColor: pressed ? c.hover : c.surface })}>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Text variant="bodyStrong" numberOfLines={1}>{title}</Text>
                   <Text variant="label" tone="secondary" numberOfLines={2} style={{ fontVariant: ["tabular-nums"] }}>{sub}</Text>

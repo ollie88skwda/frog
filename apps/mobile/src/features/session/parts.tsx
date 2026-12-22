@@ -17,7 +17,7 @@ export function Clock({ startedAt, pausedMs, pausedAt, onPress }: { startedAt: n
   const sec = Math.max(0, (now - startedAt - pausedMs - (pausedAt ? now - pausedAt : 0)) / 1000);
   return (
     <Pressable testID="session-timer" accessibilityRole="button" accessibilityLabel={`Session ${fmtClock(sec)}${pausedAt ? ", paused" : ""}. Workout details`} onPress={onPress}
-      style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 8, flexShrink: 1 }}>
+      style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, borderRadius: radius.sm, backgroundColor: c.secondary, flexShrink: 1 }}>
       <ClockClockwise size={22} color={c.text2} />
       <Text variant="bodyStrong" tone="secondary" numberOfLines={1} style={{ fontVariant: ["tabular-nums"], flexShrink: 1 }}>{width < 390 || sec >= 36000 ? "" : "Session "}{fmtClock(sec)}{pausedAt ? (width < 390 ? " ⏸" : " · paused") : ""}</Text>
     </Pressable>
@@ -27,14 +27,14 @@ export function Clock({ startedAt, pausedMs, pausedAt, onPress }: { startedAt: n
 export function TopBar({ clock, position, listening, onOverview, onMic }: { clock: React.ReactNode; position: string; listening: boolean; onOverview: () => void; onMic: () => void }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, paddingLeft: 12, paddingRight: 16 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, paddingLeft: 8, paddingRight: 16 }}>
       {clock}
       <View style={{ flex: 1 }} />
-      <Pressable testID="session-progress" accessibilityRole="button" accessibilityLabel={`${position}. Workout overview`} onPress={onOverview} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8 }}>
+      <Pressable testID="session-progress" accessibilityRole="button" accessibilityLabel={`${position}. Workout overview`} onPress={onOverview} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, marginRight: 8, borderRadius: radius.sm, backgroundColor: c.secondary }}>
         <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{position}</Text>
         <List size={24} color={c.text} />
       </Pressable>
-      <Pressable testID="session-mic" accessibilityRole="button" accessibilityLabel={listening ? "Stop listening" : "Log a set by voice"} onPress={onMic} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, backgroundColor: listening ? c.accent : "transparent" }}>
+      <Pressable testID="session-mic" accessibilityRole="button" accessibilityLabel={listening ? "Stop listening" : "Log a set by voice"} onPress={onMic} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, backgroundColor: listening ? c.accent : c.secondary }}>
         <Microphone size={24} color={listening ? c.onAccent : c.text} weight={listening ? "fill" : "regular"} />
       </Pressable>
     </View>
@@ -44,7 +44,7 @@ export function TopBar({ clock, position, listening, onOverview, onMic }: { cloc
 export function SetupLine({ text, onPress }: { text: string | null; onPress: () => void }) {
   const { c } = useTheme();
   return (
-    <Pressable testID="session-setup-line" accessibilityRole="button" accessibilityLabel={text ? `Setup notes: ${text}` : "Add setup notes"} onPress={onPress} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}>
+    <Pressable testID="session-setup-line" accessibilityRole="button" accessibilityLabel={text ? `Setup notes: ${text}` : "Add setup notes"} onPress={onPress} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: c.surface }}>
       <Gear size={18} color={text ? c.accentText : c.text2} />
       <Text variant="label" weight="semibold" numberOfLines={1} style={{ flex: 1, color: text ? c.accentText : c.text2 }}>{text ? (text.length > 40 ? `${text.slice(0, 40)}…` : text) : "+ Add setup notes"}</Text>
     </Pressable>
@@ -127,10 +127,11 @@ export function RestBar({ startedAt, onSkip }: { startedAt: number; onSkip: () =
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
   return (
-    <Glass tone="accent" solid={c.accentSoft} testID="session-rest" accessible accessibilityLabel={`Rest ${fmtClock(sec)}`} accessibilityValue={{ text: String(sec) }} style={{ minHeight: 48, borderRadius: radius.lg, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16, overflow: "hidden" }}>
-      <Text variant="caption" weight="semibold" style={{ color: c.accentText, letterSpacing: 0.6 }}>REST</Text>
-      <Text variant="heading" weight="semibold" style={{ fontVariant: ["tabular-nums"] }}>{fmtClock(sec)}</Text>
-      <View style={{ flex: 1 }} />
+    <Glass tone="soft" style={{ minHeight: 48, borderRadius: radius.lg, flexDirection: "row", alignItems: "center", overflow: "hidden" }}>
+      <View testID="session-rest" accessible accessibilityLabel={`Rest ${fmtClock(sec)}`} accessibilityValue={{ text: String(sec) }} style={{ flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16 }}>
+        <Text variant="caption" weight="semibold" style={{ color: c.accentText, letterSpacing: 0.6 }}>REST</Text>
+        <Text variant="heading" weight="semibold" style={{ fontVariant: ["tabular-nums"] }}>{fmtClock(sec)}</Text>
+      </View>
       <Pressable testID="session-rest-skip" accessibilityRole="button" accessibilityLabel="Skip rest" onPress={onSkip} style={{ minHeight: 44, minWidth: 64, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 }}><Text variant="bodyStrong" tone="accent">Skip</Text></Pressable>
     </Glass>
   );

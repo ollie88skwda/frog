@@ -6,7 +6,8 @@ import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type Goal, type TrainingStatus, useEngine } from "../../engine";
 import { fontFamily, radius, useTheme } from "../../theme";
-import { Chip, IconButton, Text, useToast } from "../../ui";
+import { Chip, IconButton, Text, useToast, Pill } from "../../ui";
+import { InfoNote } from "../lessons/InfoTip";
 import { useAccount } from "../auth/clerk-safe";
 import { BarChart } from "../charts/BarChart";
 import { errMsg } from "../plan/parts";
@@ -62,15 +63,19 @@ export function YouScreen() {
 
   return (
     <ScrollView testID="screen-you" style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: top + 16, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Pill testID="you-tab-profile" label="Profile" on onPress={() => {}} />
+        <Pill testID="you-tab-settings" label="Settings" on={false} onPress={() => router.push("/settings" as never)} />
+      </View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text variant="title" accessibilityRole="header">You</Text>
+        <Text variant="title" accessibilityRole="header">Profile</Text>
         <IconButton testID="you-settings" icon={GearSix} label="Settings" tone="filled" onPress={() => router.push("/settings" as never)} />
       </View>
 
       <Block>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.accentSelected, alignItems: "center", justifyContent: "center" }}>
-            <Text variant="heading" tone="accent">{(displayName[0] ?? "?").toUpperCase()}</Text>
+          <View style={{ width: 56, height: 56, borderRadius: radius.sm, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }}>
+            <Text variant="title" style={{ color: c.onAccent }}>{(displayName[0] ?? "?").toUpperCase()}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             {editing ? (
@@ -95,7 +100,10 @@ export function YouScreen() {
       </Block>
 
       <Block testID="goal-fields">
-        <Text variant="label" weight="semibold">Goal</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", marginVertical: -12 }}>
+          <Text variant="label" weight="semibold">Goal</Text>
+          <InfoNote testID="goal-info" title="Goal" lines={["Optional. Weight-rate notes only appear when your goal is cut or bulk."]} />
+        </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {GOALS.map((g) => <Chip key={g.value} label={g.label} selected={prefs.goal === g.value} onPress={() => safe(() => update({ goal: prefs.goal === g.value ? null : g.value }))} />)}
         </View>
@@ -107,11 +115,11 @@ export function YouScreen() {
 
       <View style={{ flexDirection: "row", gap: 12 }}>
         <Block style={{ flex: 1 }}>
-          <Text variant="caption" tone="secondary">Workouts</Text>
+          <Text variant="caption" tone="secondary" weight="semibold" style={{ letterSpacing: 1.3 }}>WORKOUTS</Text>
           <Text variant="numLg" testID="workout-count">{today?.sessionCount ?? hist?.total ?? 0}</Text>
         </Block>
         <Block style={{ flex: 1 }}>
-          <Text variant="caption" tone="secondary">Streak</Text>
+          <Text variant="caption" tone="secondary" weight="semibold" style={{ letterSpacing: 1.3 }}>STREAK</Text>
           <Text variant="numLg" testID="streak-weeks">{today?.streakWeeks ?? 0}<Text variant="label" tone="secondary"> wk</Text></Text>
         </Block>
       </View>

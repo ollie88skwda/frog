@@ -72,21 +72,29 @@ export function SparkRow({ title, sub, points, value, delta, glyph, onPress }: {
   );
 }
 
-export function StatTile({ label, value, unit, delta, basis, onPress }: { label: string; value: string; unit?: string; delta?: ReactNode; basis?: string; onPress?: () => void }) {
+/** Web stat tile: label, then value with its chip, then the basis line. `info` sits top-right, outside the tile's own press target. */
+export function StatTile({ label, value, unit, delta, basis, onPress, info }: { label: string; value: string; unit?: string; delta?: ReactNode; basis?: string; onPress?: () => void; info?: ReactNode }) {
   const { c } = useTheme();
   const inner = (
     <>
-      <Text variant="label" tone="secondary">{label}</Text>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
-        <Text variant="numLg">{value}</Text>
-        {unit ? <Text variant="label" tone="secondary">{unit}</Text> : null}
+      <Text variant="caption" weight="semibold" tone="secondary" style={info ? { paddingRight: 28 } : undefined}>{label}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
+          <Text variant="numLg">{value}</Text>
+          {unit ? <Text variant="label" tone="secondary">{unit}</Text> : null}
+        </View>
+        {delta}
       </View>
-      {delta}
-      {basis ? <Text variant="caption" tone="secondary">{basis}</Text> : null}
+      {basis ? <Text variant="caption" tone="secondary">{basis}</Text> : <View />}
     </>
   );
-  const st = { flex: 1, minHeight: 112, gap: 4, padding: 16, borderRadius: radius.md, backgroundColor: c.subtle, alignItems: "flex-start" as const };
-  return onPress
-    ? <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${value}${unit ?? ""}`} onPress={onPress} style={({ pressed }) => [st, pressed && { backgroundColor: c.hover }]}>{inner}</Pressable>
-    : <View style={st}>{inner}</View>;
+  const st = { flexGrow: 1, minHeight: 112, gap: 8, padding: 16, borderRadius: radius.lg, backgroundColor: c.surface, alignItems: "flex-start" as const, justifyContent: "space-between" as const };
+  return (
+    <View style={{ flex: 1 }}>
+      {onPress
+        ? <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${value}${unit ?? ""}`} onPress={onPress} style={({ pressed }) => [st, pressed && { backgroundColor: c.hover }]}>{inner}</Pressable>
+        : <View style={st}>{inner}</View>}
+      {info ? <View style={{ position: "absolute", top: 2, right: 2 }}>{info}</View> : null}
+    </View>
+  );
 }

@@ -40,7 +40,7 @@ export function ProgramsList({ header, pad }: { header: ReactElement; pad: { pad
         ) : null}
         <SectionHeader title="Templates" />
         {TEMPLATES.map((t) => (
-          <View key={t.id} style={{ flexDirection: "row", alignItems: "stretch", backgroundColor: c.subtle, borderRadius: 12 }}>
+          <View key={t.id} style={{ flexDirection: "row", alignItems: "stretch", backgroundColor: c.surface, borderRadius: 12 }}>
             <Pressable testID={`program-row-${t.id}`} accessibilityRole="button" accessibilityLabel={`${t.name}. ${t.short}`} onPress={() => router.push({ pathname: "/programs/build", params: { template: t.id } })} style={{ flex: 1, padding: 16, gap: 2, minHeight: 72 }}>
               <Text variant="bodyStrong">{t.name}</Text>
               <Text variant="label" tone="secondary">{t.short}</Text>

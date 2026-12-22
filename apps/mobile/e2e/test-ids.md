@@ -60,3 +60,14 @@ Widget bundle id `com.olivernguyen.frog.FrogWidget`. Elements by accessibilityId
 
 ## Dev hooks (WP5, only when FROG_E2E=1)
 `dev-engine-probe` screen (route `/dev/probe`) with: `probe-outbox-count` (text), `probe-set-count` (text), `probe-sync-run` (button), `probe-kill-network` (toggle), `probe-seed-21k` (button), `probe-wipe`. Perf and sim flows use these; real screens must not depend on them.
+
+## Brand restyle (web parity)
+| id | what |
+|---|---|
+| `session-now-menu` | "Now" strip set menu |
+| `session-sets-menu` `session-sets-now` `session-sets-add` `session-sets-warmup` | that menu and its rows |
+| `session-set-note` `session-set-note-input` `session-set-note-done` | per-set note (exercise note stays `session-note`) |
+| `session-top-set` | TOP SET mark |
+| `you-tab-profile` `you-tab-settings` | You tab chips |
+| `tile-info-<tile id>` `goal-info` `progress-section-info` | info buttons |
+

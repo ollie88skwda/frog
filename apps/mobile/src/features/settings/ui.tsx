@@ -10,7 +10,7 @@ export { SegBar } from "../plan/SegBar";
 /** Surface card (accepts testID, unlike plan/parts Block). */
 export function Block({ children, style, testID }: { children: ReactNode; style?: import("react-native").StyleProp<import("react-native").ViewStyle>; testID?: string }) {
   const { c } = useTheme();
-  return <View testID={testID} style={[{ backgroundColor: c.subtle, borderRadius: radius.lg, padding: 16, gap: 12 }, style]}>{children}</View>;
+  return <View testID={testID} style={[{ backgroundColor: c.surface, borderRadius: radius.lg, padding: 16, gap: 12 }, style]}>{children}</View>;
 }
 
 /** Settings group header (Training / Coach / Data / Account). */

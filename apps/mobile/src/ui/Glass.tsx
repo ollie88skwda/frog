@@ -6,7 +6,7 @@ import { useTheme } from "../theme";
 /** True on iOS 26+ (Liquid Glass). Everywhere else surfaces keep the solid brand style. */
 export const glassOn: boolean = (() => { try { return isLiquidGlassAvailable(); } catch { return false; } })();
 
-type Tone = "bg" | "surface" | "accent" | "action";
+type Tone = "bg" | "surface" | "accent" | "soft" | "action";
 
 /**
  * One glass surface for the whole app. iOS 26: real Liquid Glass tinted with the brand colour (alpha keeps text >= 4.5:1).
@@ -17,7 +17,7 @@ export function Glass({ children, style, tone = "bg", interactive, clear, solid,
   /** Fallback fill when glass is unavailable (defaults to the tone's palette colour). */ solid?: string;
 }) {
   const { c, mode } = useTheme();
-  const base = { bg: c.bg, surface: c.surface, accent: c.accent, action: c.action }[tone];
+  const base = { bg: c.bg, surface: c.surface, accent: c.accent, soft: c.accentSoft, action: c.action }[tone];
   if (!glassOn) return <View {...rest} style={[{ backgroundColor: solid ?? base }, style]}>{children}</View>;
   // translucent brand tint over glass; opaque enough that body text over any content stays readable
   const alpha = tone === "action" ? "e6" : tone === "accent" ? "b3" : "cc";

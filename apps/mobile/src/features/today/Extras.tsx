@@ -8,26 +8,34 @@ import { Card, Text } from "../../ui";
 import { getPref, setPref } from "../settings/device-prefs";
 import { MONTHS } from "../progress/format";
 
-/** Coach suggestion with two quiet text actions; both record a coach event, so a dismissed card stays away. */
+/** Compact coach suggestion (tap for the reason); both record a coach event, so a dismissed card stays away. */
 export function CoachNote({ card }: { card: CoachCard }) {
   const call = useCall();
   const { c } = useTheme();
   const [gone, setGone] = useState(false);
+  const [open, setOpen] = useState(false);
   if (gone) return null;
   const rec = (state: "applied" | "dismissed") => {
     try { call("coach.record", { input: { suggestionId: card.id, ruleId: card.ruleId, exerciseId: card.exerciseId, state, scope: state === "dismissed" ? "once" : null } }); } catch {}
     setGone(true);
   };
+  const act = (kind: "apply" | "dismiss", label: string, state: "applied" | "dismissed") => (
+    <Pressable testID={`coach-${kind}-${card.id}`} accessibilityRole="button" accessibilityLabel={`${label} suggestion`} onPress={() => rec(state)}
+      style={{ minHeight: 44, minWidth: 80, paddingHorizontal: 14, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: kind === "apply" ? c.accentSoft : c.secondary }}>
+      <Text variant="label" tone={kind === "apply" ? "accent" : "primary"}>{label}</Text>
+    </Pressable>
+  );
   return (
-    <Card style={{ gap: 4 }}>
-      <Text variant="bodyStrong">{card.title}</Text>
-      <Text tone="secondary">{card.body}</Text>
-      {card.evidence ? <Text variant="caption" tone="secondary">{card.evidence}</Text> : null}
-      <View style={{ flexDirection: "row", gap: 4, marginTop: 4, marginLeft: -12 }}>
-        <Pressable testID={`coach-apply-${card.id}`} accessibilityRole="button" accessibilityLabel="Apply suggestion" onPress={() => rec("applied")} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}><Text variant="label" tone="accent" weight="semibold">Apply</Text></Pressable>
-        <Pressable testID={`coach-dismiss-${card.id}`} accessibilityRole="button" accessibilityLabel="Dismiss suggestion" onPress={() => rec("dismissed")} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}><Text variant="label" tone="secondary">Dismiss</Text></Pressable>
+    <Card style={{ padding: 12, gap: 8 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={card.title} accessibilityHint={open ? "Shows less" : "Shows the reason"} onPress={() => setOpen((v) => !v)} style={{ minHeight: 44, justifyContent: "center", gap: 4 }}>
+        <Text variant="label" numberOfLines={open ? undefined : 2}>{card.title}</Text>
+        {open ? <Text variant="label" weight="regular" tone="secondary">{card.body}</Text> : null}
+        {open && card.evidence ? <Text variant="caption" tone="secondary">{card.evidence}</Text> : null}
+      </Pressable>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {act("apply", "Apply", "applied")}
+        {act("dismiss", "Dismiss", "dismissed")}
       </View>
-      <View style={{ height: 0, backgroundColor: c.bg }} />
     </Card>
   );
 }
@@ -81,7 +89,7 @@ export function FindingsTeaser() {
   const text = top ? `${top.title}: ${top.body}` : `${Math.max(0, f.minSessions - f.sessionCount)} more sessions of any lift for your first finding`;
   return (
     <Pressable testID="train-findings-card" accessibilityRole="button" accessibilityLabel={`Findings. ${text}`} onPress={() => router.push({ pathname: "/progress", params: { s: "lab" } })}
-      style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: pressed ? c.hover : c.subtle })}>
+      style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: pressed ? c.hover : c.surface })}>
       <Flask size={24} color={c.text2} />
       <Text tone="secondary" style={{ flex: 1 }} numberOfLines={2}>{text}</Text>
     </Pressable>

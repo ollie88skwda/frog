@@ -5,7 +5,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall, useEngine, useSyncStatus, type EngineError, type Json } from "../../engine";
 import { TAB_BAR_CLEAR, radius, useTheme } from "../../theme";
-import { Button, Card, Chip, EmptyState, SectionHeader, Skeleton, Text } from "../../ui";
+import { Button, Card, EmptyState, SectionHeader, Skeleton, Text } from "../../ui";
 import { daysAgo, fmtDate, fmtLongDate, fmtTime, fmtWeight } from "../history/format";
 import { openSession } from "../history/nav";
 import { MuscleMeter } from "./MuscleMeter";
@@ -78,16 +78,16 @@ export function TodayScreen() {
           <Readiness defs={t.readiness} values={values} onChange={setValues} skipped={skipped} onSkip={() => setSkipped((s) => !s)} />
           <Card padded={false}>
             <View style={{ backgroundColor: c.accentSoft, paddingHorizontal: 16, paddingVertical: 8 }}>
-              <Text variant="label" tone="accent">{selected?.id === t.suggestion?.routineId ? (t.suggestion?.reason ?? "Today's session").toUpperCase() : "YOUR PICK"}</Text>
+              <Text variant="caption" weight="semibold" tone="accent" style={{ letterSpacing: 1.3 }}>{selected?.id === t.suggestion?.routineId ? (t.suggestion?.reason ?? "Today's session").toUpperCase() : "YOUR PICK"}</Text>
             </View>
             <View style={{ padding: 16, gap: 4 }}>
-              <Text variant="title" numberOfLines={1} testID="today-plan-name">{selected?.name ?? "Workout"}</Text>
+              <Text variant="display" numberOfLines={1} testID="today-plan-name">{selected?.name ?? "Workout"}</Text>
               <Text tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>
                 {selected && selected.id === t.suggestion?.routineId ? `~${t.suggestion.estMinutes} min · ` : ""}{selected?.exerciseCount ?? 0} lift{selected?.exerciseCount === 1 ? "" : "s"} · {selected?.lastPerformedAt == null ? "never run" : `last ${daysAgo(selected.lastPerformedAt, t.now)}`}
               </Text>
               {rows.length > 0 ? (
                 <Pressable testID="today-lifts-toggle" accessibilityRole="button" accessibilityState={{ expanded: showLifts }} accessibilityLabel={showLifts ? "Hide lifts" : "See lifts"} onPress={() => setShowLifts((v) => !v)}
-                  style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: c.hover, marginTop: 8 }}>
+                  style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: c.subtle, marginTop: 8 }}>
                   <Text variant="label">{showLifts ? "Hide lifts" : "See lifts"}</Text>
                   <CaretDown size={20} color={c.text2} style={{ transform: [{ rotate: showLifts ? "180deg" : "0deg" }] }} />
                 </Pressable>
@@ -102,9 +102,20 @@ export function TodayScreen() {
               {error ? <Text variant="label" tone="danger" accessibilityRole="alert">{error}</Text> : null}
             </View>
             <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 8 }}>
-              <Text variant="label" tone="secondary">OR RUN</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -16 }} contentInset={{ left: 16, right: 16 }} contentOffset={{ x: -16, y: 0 }}>
-                {t.routines.map((r, i) => <View key={r.id} testID={`today-pick-${i}`}><Chip label={r.name} selected={r.id === selected?.id} onPress={() => setPicked(r.id)} /></View>)}
+              <Text variant="caption" weight="semibold" tone="secondary" style={{ letterSpacing: 1.3 }}>OR RUN</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} style={{ marginHorizontal: -16 }}>
+                {t.routines.map((r, i) => {
+                  const on = r.id === selected?.id;
+                  return (
+                    <View key={r.id} testID={`today-pick-${i}`}>
+                      <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={r.name} onPress={() => setPicked(r.id)}
+                        style={{ width: 144, minHeight: 52, padding: 8, borderRadius: radius.sm, justifyContent: "center", backgroundColor: on ? c.accentSoft : c.subtle }}>
+                        <Text variant="label" numberOfLines={1}>{r.name}</Text>
+                        <Text variant="caption" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{r.lastPerformedAt == null ? "never run" : daysAgo(r.lastPerformedAt, t.now)}</Text>
+                      </Pressable>
+                    </View>
+                  );
+                })}
               </ScrollView>
             </View>
           </Card>
@@ -113,8 +124,8 @@ export function TodayScreen() {
       )}
       {t.activeSession && error ? <Text variant="label" tone="danger">{error}</Text> : null}
 
-      <ReportPromo now={t.now} />
       {t.coachCards.map((cc) => <CoachNote key={cc.id} card={cc} />)}
+      <ReportPromo now={t.now} />
 
       <Card style={{ gap: 0 }}>
         <SectionHeader title="This week" action={<Pressable testID="today-all-muscles" accessibilityRole="button" accessibilityLabel="All muscles" onPress={() => router.push("/progress")} style={{ minHeight: 44, justifyContent: "center" }}><Text variant="label" tone="accent">All muscles</Text></Pressable>} />
@@ -159,7 +170,7 @@ function NavRow({ title, right, icon, onPress, testID }: { title: string; right?
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={right ? `${title}, ${right}` : title} onPress={onPress}
-      style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderRadius: radius.lg, backgroundColor: pressed ? c.hover : c.subtle })}>
+      style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderRadius: radius.lg, backgroundColor: pressed ? c.hover : c.surface })}>
       {icon}
       <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{title}</Text>
       {right ? <Text tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{right}</Text> : null}

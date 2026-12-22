@@ -8,6 +8,7 @@ import { Button, Card, Chip, DeltaChip, EmptyState, Row, Sheet, SparkRow, StatTi
 import { BarChart } from "../charts/BarChart";
 import { BodyHeatMap, type Region } from "../charts/BodyHeatMap";
 import { LineChart } from "../charts/LineChart";
+import { InfoNote } from "../lessons/InfoTip";
 import { fmtSets, fmtWeight, shortDate, values } from "./format";
 
 type Over = Extract<ProgressView, { segment: "overview" }>;
@@ -39,18 +40,34 @@ export function useProgress<S extends "overview" | "strength" | "lab">(segment: 
   return useEngine("progress.get", { segment, range }) as { data: Extract<ProgressView, { segment: S }> | undefined; error: unknown; refetch: () => void };
 }
 
+/** Where each tile drills to, and the web's explanation behind its "i" (web progress/sections.tsx). */
+const TILE: Record<string, { go?: string; info: string[] }> = {
+  hard_sets_7d: { go: "volume", info: ["Working sets at your hard-set RIR or closer, plus sets with no RIR logged, compared with the 7 days before. Warm-ups never count."] },
+  sessions_7d: { info: ["Sessions logged in the last 7 days, compared with the 7 before."] },
+  lifts_progressing: { go: "strength", info: ["A best guess per lift, with a confidence percentage that rises as you log more sessions of each lift."] },
+  rir_logged: { go: "effort", info: ["Share of working sets in this scope that have an RIR logged."] },
+  bodyweight: { go: "body", info: ["Mean of your weigh-ins in the last 7 days, with the weekly rate of change. The average needs 4 weigh-ins."] },
+  streak_weeks: { go: "lab", info: ["Consecutive weeks (Sunday start) with at least one session."] },
+};
+
 export function Tiles({ range, go }: { range: ProgressRange; go: (s: string) => void }) {
   const { data } = useProgress("overview", range);
   if (!data) return null;
-  const to: Record<string, string> = { volume: "volume", sessions: "volume", bodyweight: "body", rir: "effort", lifts: "strength" };
   return (
     <View testID="progress-tiles" style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-      {data.tiles.map((t) => (
-        <View key={t.id} style={{ width: "47.5%", flexGrow: 1 }}>
-          <StatTile label={t.label} value={t.value} basis={t.deltaLabel ?? undefined}
-            delta={t.delta != null ? <DeltaChip delta={t.delta} noise={1} basis={t.deltaLabel ?? ""} /> : undefined} onPress={to[t.id] ? () => go(to[t.id]!) : undefined} />
-        </View>
-      ))}
+      {data.tiles.map((t) => {
+        const meta = TILE[t.id];
+        // For lifts progressing the engine sends the average confidence, not a change.
+        const chip = t.delta == null ? undefined
+          : t.id === "lifts_progressing" ? <ConfidencePill pct={Math.round(t.delta)} low={t.delta < 50} />
+          : <DeltaChip delta={t.delta} noise={t.id === "sessions_7d" ? 0 : 1} basis={t.deltaLabel ?? ""} />;
+        return (
+          <View key={t.id} style={{ width: "47%", flexGrow: 1 }}>
+            <StatTile label={t.label} value={t.value} unit={t.id === "streak_weeks" ? (t.value === "1" ? "wk" : "wks") : undefined} basis={t.deltaLabel ?? undefined} delta={chip}
+              info={meta ? <InfoNote testID={`tile-info-${t.id}`} title={t.label} lines={meta.info} /> : undefined} onPress={meta?.go ? () => go(meta.go!) : undefined} />
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -86,8 +103,9 @@ export function Strength({ range }: { range: ProgressRange }) {
   );
 }
 
-function ConfidencePill({ pct, low, onPress }: { pct: number; low: boolean; onPress: () => void }) {
+function ConfidencePill({ pct, low, onPress }: { pct: number; low: boolean; onPress?: () => void }) {
   const { c } = useTheme();
+  if (!onPress) return <View style={{ minHeight: 24, paddingHorizontal: 8, justifyContent: "center", borderRadius: radius.xs, backgroundColor: low ? c.attnSoft : c.accentSoft }}><Text variant="caption" weight="semibold" accessibilityLabel={`${pct}% confident`} style={{ color: low ? c.attn : c.accentText, fontVariant: ["tabular-nums"] }}>{pct}%</Text></View>;
   return (
     <Pressable testID="confidence-badge" accessibilityRole="button" accessibilityLabel={`${pct}% confident${low ? ", tentative" : ""}. Tap for evidence.`} onPress={onPress} hitSlop={6}
       style={{ minHeight: 24, paddingHorizontal: 8, justifyContent: "center", borderRadius: radius.xs, backgroundColor: low ? c.attnSoft : c.accentSoft }}>
