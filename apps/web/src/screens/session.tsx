@@ -31,7 +31,7 @@ import {
   formatWeight,
   fractionalHardSets,
   type GhostSet,
-  ghostFor,
+  ghostForSet,
   groupByPrimaryMuscle,
   groupSetsBySetNo,
   isBarLoaded,
@@ -79,11 +79,13 @@ import {
   CaretDown,
   CaretLeft,
   CaretRight,
+  CaretUp,
   Check,
   Clock,
   ClockCounterClockwise,
   DotsThree,
   Flame,
+  ListBullets,
   MagnifyingGlass,
   Medal,
   Microphone,
@@ -94,7 +96,6 @@ import {
   PencilSimple,
   Play,
   Plus,
-  SlidersHorizontal,
   Square,
   Trash,
   Wrench,
@@ -183,6 +184,7 @@ import {
 } from "@/components/session-photos";
 import { Button } from "@/components/ui/button";
 import { ChipGroup, ChipItem } from "@/components/ui/chip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -232,6 +234,7 @@ import {
   useUpdateExercise,
 } from "@/lib/queries";
 import { useRepo } from "@/lib/repo";
+import { userFacingRepoError } from "@/lib/repo-error";
 import { useRoutineDetail } from "@/lib/routine-queries";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/session-draft";
 import {
@@ -1451,6 +1454,40 @@ export default function SessionScreen() {
     );
   }
 
+  /** Move an exercise one place up or down and save the new order. A failed
+   *  write puts the list back; the sheet says so. */
+  async function moveBlock(seId: string, delta: -1 | 1): Promise<void> {
+    const before = blocks ?? [];
+    const from = before.findIndex((b) => b.seId === seId);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= before.length) return;
+    const next = [...before];
+    [next[from], next[to]] = [next[to], next[from]];
+    setBlocks(next);
+    const order = (list: BlockState[]) =>
+      setBlocks((now) =>
+        now
+          ? [...now].sort(
+              (a, b) =>
+                list.findIndex((x) => x.seId === a.seId) -
+                list.findIndex((x) => x.seId === b.seId),
+            )
+          : now,
+      );
+    try {
+      // Every row, not just the two swapped: removals leave gaps and ties in
+      // the stored order, and this makes it exactly what is on screen.
+      await Promise.all(
+        next.map((b, orderIndex) =>
+          repo.updateSessionExercise(b.seId, { orderIndex }),
+        ),
+      );
+    } catch (e) {
+      order(before);
+      throw e;
+    }
+  }
+
   function swapBlockExercise(
     seId: string,
     exerciseId: string,
@@ -1819,7 +1856,8 @@ export default function SessionScreen() {
         </div>
       )}
 
-      {/* 1. Top bar — the one clock, voice, and a ⋯ menu (Finish lives here). */}
+      {/* 1. Top bar: the one clock, voice, the workout overview, and Finish at
+          the top right, always visible. */}
       <header className="sticky top-0 z-10 bg-bg">
         <div className="mx-auto flex h-[clamp(52px,6.6dvh,56px)] max-w-2xl items-center justify-between gap-2 px-4">
           <h1 className="sr-only">{session?.title ?? "Session"}</h1>
@@ -1883,56 +1921,22 @@ export default function SessionScreen() {
                 </span>
               </span>
             )}
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  title="Session menu"
-                  className={CHROME_BTN}
-                  data-testid="session-menu"
-                >
-                  <DotsThree weight="bold" className="size-6" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56">
-                {activeBlock && (
-                  <DropdownMenuItem
-                    className="min-h-11"
-                    onSelect={() =>
-                      navigate(`/exercises/${activeBlock.exerciseId}`)
-                    }
-                    data-testid="session-menu-history"
-                  >
-                    <ClockCounterClockwise className="size-4" />
-                    History
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  className="min-h-11"
-                  onSelect={() => setPicking(true)}
-                  data-testid="open-exercise-picker"
-                >
-                  <Plus className="size-4" />
-                  Add exercise
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="min-h-11"
-                  onSelect={() => setConditionsOpen(true)}
-                  data-testid="conditions-chip"
-                >
-                  <Notebook className="size-4" />
-                  {conditionsSummary ?? "Log conditions"}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  danger
-                  className="min-h-11"
-                  onSelect={() => setFinishOpen(true)}
-                  data-testid="session-finish"
-                >
-                  <Square className="size-4" />
-                  Finish workout
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <IconButton
+              title="Workout overview"
+              className={CHROME_BTN}
+              onClick={() => setSwitcherOpen(true)}
+              data-testid="session-menu"
+            >
+              <ListBullets className="size-5" />
+            </IconButton>
+            <Button
+              variant="accent"
+              size="lg"
+              onClick={() => setFinishOpen(true)}
+              data-testid="session-finish"
+            >
+              Finish
+            </Button>
           </div>
         </div>
       </header>
@@ -2030,6 +2034,10 @@ export default function SessionScreen() {
         ) : (
           <div className="flex flex-col items-center gap-3 px-4 py-16">
             <p className="text-center text-sm text-soft">No exercises yet.</p>
+            <Button size="lg" onClick={() => setPicking(true)}>
+              <Plus className="size-4" />
+              Add exercise
+            </Button>
           </div>
         )}
       </div>
@@ -2053,9 +2061,12 @@ export default function SessionScreen() {
           setSwitcherOpen(false);
           setPicking(true);
         }}
-        onFinish={() => {
+        plannedOf={(b) => (seedOverride[b.seId] ?? seedFor(b)).length}
+        onMove={moveBlock}
+        conditionsSummary={conditionsSummary}
+        onConditions={() => {
           setSwitcherOpen(false);
-          setFinishOpen(true);
+          setConditionsOpen(true);
         }}
       />
 
@@ -2199,20 +2210,23 @@ function FinishOverlay({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title="Finish workout" className="md:max-w-sm">
         <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between pb-3">
-            <span
-              className="num text-sm text-soft"
+          <div className="grid grid-cols-2 gap-2">
+            <p
+              className="num rounded-sm bg-surface-2 p-3 text-lg font-semibold"
               data-testid="finish-summary"
             >
-              {setCount} {setCount === 1 ? "set" : "sets"} ·{" "}
-              {volume.toLocaleString()} {unitLabel(unit)}
-            </span>
-            <span
-              className="num text-sm text-soft"
+              {setCount} {setCount === 1 ? "set" : "sets"}{" "}
+              <span className="block text-xs font-normal text-soft">
+                {volume.toLocaleString()} {unitLabel(unit)} lifted
+              </span>
+            </p>
+            <p
+              className="num rounded-sm bg-surface-2 p-3 text-lg font-semibold"
               data-testid="finish-duration"
             >
               {formatDurationSeconds(durationMs)}
-            </span>
+              <span className="block text-xs font-normal text-soft">time</span>
+            </p>
           </div>
 
           <div className="flex flex-col gap-1">
@@ -2224,36 +2238,6 @@ function FinishOverlay({
               data-testid="finish-title"
             />
           </div>
-
-          <div className="flex flex-col gap-1">
-            <span className={labelCls}>Start</span>
-            <Input
-              type="datetime-local"
-              // iOS gives date inputs an intrinsic min width wider than the
-              // sheet (iOS sim report issue 6); let it shrink to the column.
-              className="num w-full max-w-full min-w-0 appearance-none"
-              value={toLocalInput(startedDraft)}
-              onChange={(e) => {
-                const ms = new Date(e.target.value).getTime();
-                if (Number.isFinite(ms)) setStartedDraft(ms);
-              }}
-              data-testid="finish-started-at"
-            />
-          </div>
-
-          <label className="flex flex-col gap-1">
-            <span className={labelCls}>Notes</span>
-            <Textarea
-              rows={3}
-              value={notesDraft}
-              onChange={(e) => setNotesDraft(e.target.value)}
-              placeholder="How did it go? PRs, aches, focus…"
-              data-testid="finish-notes"
-              className="w-full resize-y rounded-sm border border-field bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-focus"
-            />
-          </label>
-
-          <FinishPhotoStrip photos={photos} onChange={setPhotos} />
 
           {isRoutine && (
             <label className="flex items-start gap-2 rounded-sm bg-surface-2 p-2">
@@ -2311,57 +2295,103 @@ function FinishOverlay({
             </div>
           )}
 
-          {failedSetCount > 0 && (
-            <div
-              className="rounded-sm flex items-center justify-between gap-2 bg-danger-soft px-3 py-2"
-              data-testid="finish-unsaved"
-            >
+          <label className="flex flex-col gap-1">
+            <span className={labelCls}>Notes</span>
+            <Textarea
+              rows={3}
+              value={notesDraft}
+              onChange={(e) => setNotesDraft(e.target.value)}
+              placeholder="How did it go? PRs, aches, focus…"
+              data-testid="finish-notes"
+              className="w-full resize-y rounded-sm border border-field bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-focus"
+            />
+          </label>
+
+          <FinishPhotoStrip photos={photos} onChange={setPhotos} />
+
+          <div className="flex flex-col gap-1">
+            <span className={labelCls}>Started</span>
+            <Input
+              type="datetime-local"
+              // iOS gives date inputs an intrinsic min width wider than the
+              // sheet (iOS sim report issue 6); let it shrink to the column.
+              className="num w-full max-w-full min-w-0 appearance-none"
+              value={toLocalInput(startedDraft)}
+              onChange={(e) => {
+                const ms = new Date(e.target.value).getTime();
+                if (Number.isFinite(ms)) setStartedDraft(ms);
+              }}
+              data-testid="finish-started-at"
+            />
+          </div>
+
+          {confirmDiscard ? (
+            <div className="flex items-center justify-between gap-2 rounded-sm bg-danger-soft py-1 pr-1 pl-3">
               <span className="text-xs text-danger">
-                {failedSetCount} set{failedSetCount === 1 ? "" : "s"} not saved:
-                retry
+                Delete this workout and its sets?
               </span>
-              <Button variant="outline" size="sm" onClick={onRetryFailed}>
-                Retry
-              </Button>
+              <span className="flex shrink-0 gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirmDiscard(false)}
+                >
+                  Keep
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => void onDiscard()}
+                  data-testid="finish-discard-confirm"
+                >
+                  Discard
+                </Button>
+              </span>
             </div>
-          )}
-          {unsavedSetCount > failedSetCount && (
-            <p className="text-xs text-soft" data-testid="finish-saving">
-              Saving {unsavedSetCount - failedSetCount} set
-              {unsavedSetCount - failedSetCount === 1 ? "" : "s"}…
-            </p>
+          ) : (
+            <Button
+              variant="danger"
+              className="w-full"
+              onClick={() => setConfirmDiscard(true)}
+              data-testid="finish-discard"
+            >
+              <Trash className="size-4" />
+              Discard workout
+            </Button>
           )}
 
-          <div className="flex items-center justify-between pt-3">
-            {confirmDiscard ? (
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => void onDiscard()}
-                data-testid="finish-discard-confirm"
+          {/* Save stays on screen however long the sheet gets. */}
+          <div className="sticky -bottom-4 -mx-4 -mb-4 flex flex-col gap-2 bg-raised p-4">
+            {failedSetCount > 0 && (
+              <div
+                className="rounded-sm flex items-center justify-between gap-2 bg-danger-soft px-3 py-2"
+                data-testid="finish-unsaved"
               >
-                <Trash className="size-3.5" />
-                Confirm discard
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setConfirmDiscard(true)}
-                data-testid="finish-discard"
-              >
-                <Trash className="size-3.5" />
-                Discard
-              </Button>
+                <span className="text-xs text-danger">
+                  {failedSetCount} set{failedSetCount === 1 ? "" : "s"} not
+                  saved: retry
+                </span>
+                <Button variant="outline" size="sm" onClick={onRetryFailed}>
+                  Retry
+                </Button>
+              </div>
             )}
+            {unsavedSetCount > failedSetCount && (
+              <p className="text-xs text-soft" data-testid="finish-saving">
+                Saving {unsavedSetCount - failedSetCount} set
+                {unsavedSetCount - failedSetCount === 1 ? "" : "s"}…
+              </p>
+            )}
+
             <Button
               variant="primary"
-              size="sm"
+              size="lg"
+              className="h-13 w-full text-base font-semibold"
               disabled={saving || unsavedSetCount > 0}
               onClick={() => void save()}
               data-testid="finish-save"
             >
-              <Check className="size-4" />
+              <Check className="size-5" />
               {saving ? "Saving…" : "Save workout"}
             </Button>
           </div>
@@ -2687,89 +2717,177 @@ function PickerHistory({
 
 // ── Exercise switcher — the bottom sheet the exercise-header name opens ────
 
+/** The whole workout: every exercise with its progress, order, Add exercise and
+ *  the day's conditions. Opens from the header, the title and the strip. */
 function ExerciseSwitcher({
   open,
   onOpenChange,
   blocks,
   activeSeId,
+  plannedOf,
   onJump,
   onAddExercise,
-  onFinish,
+  onMove,
+  conditionsSummary,
+  onConditions,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   blocks: BlockState[];
   activeSeId: string | null;
+  /** Sets the routine (or copied workout) asks for; 0 = no plan. */
+  plannedOf: (b: BlockState) => number;
   onJump: (seId: string) => void;
   onAddExercise: () => void;
-  onFinish: () => void;
+  onMove: (seId: string, delta: -1 | 1) => Promise<void>;
+  conditionsSummary: string | null;
+  onConditions: () => void;
 }) {
+  const [reordering, setReordering] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  useEffect(() => {
+    if (open) return;
+    setReordering(false);
+    setMoveError(null);
+  }, [open]);
+  async function move(seId: string, delta: -1 | 1) {
+    setMoving(true);
+    setMoveError(null);
+    try {
+      await onMove(seId, delta);
+    } catch (e) {
+      setMoveError(`Order not saved. ${userFacingRepoError(e)}`);
+    } finally {
+      setMoving(false);
+    }
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="Switch exercise" className="md:max-w-md">
-        <ul className="flex flex-col" data-testid="exercise-sheet">
+      <DialogContent title="Workout overview" className="md:max-w-md">
+        {blocks.length > 1 && (
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="num text-xs text-soft">
+              {blocks.length} exercises
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={reordering}
+              onClick={() => setReordering((v) => !v)}
+              data-testid="overview-reorder"
+            >
+              {reordering ? "Done" : "Reorder"}
+            </Button>
+          </div>
+        )}
+        <ul className="flex flex-col gap-1" data-testid="exercise-sheet">
           {blocks.map((b, i) => {
             const done = countSets(b.committed);
+            const planned = plannedOf(b);
+            const complete = planned > 0 && done >= planned;
             return (
               <li
                 key={b.seId}
                 className={cn(
-                  "",
-                  b.seId === activeSeId ? "bg-accent-soft" : "bg-surface",
+                  "flex items-center rounded-sm",
+                  b.seId === activeSeId ? "bg-accent-soft" : "bg-surface-2",
                 )}
               >
                 <button
                   type="button"
                   onClick={() => onJump(b.seId)}
-                  className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-100 hover:bg-surface-hover"
+                  aria-current={b.seId === activeSeId ? "true" : undefined}
+                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-sm px-3 py-2 text-left transition-colors duration-100 hover:bg-surface-hover"
                   data-testid={`exercise-sheet-row-${i}`}
                 >
-                  <span className="min-w-0 flex-1 truncate text-sm text-ink">
-                    {b.name}
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 block text-sm font-medium text-ink">
+                      {b.name}
+                    </span>
+                    <span
+                      className="num block text-xs text-soft"
+                      data-testid={`switcher-progress-${b.name}`}
+                    >
+                      {planned > 0
+                        ? `${done} of ${planned} sets`
+                        : done === 0
+                          ? "No sets yet"
+                          : `${done} ${done === 1 ? "set" : "sets"}`}
+                    </span>
                   </span>
-                  <span
-                    className={cn(
-                      "num shrink-0 text-xs tabular-nums",
-                      done > 0 ? "text-accent-ink" : "text-faint",
-                    )}
-                    data-testid={`switcher-progress-${b.name}`}
-                  >
-                    {done === 0
-                      ? "Empty"
-                      : `${done} ${done === 1 ? "set" : "sets"}`}
-                  </span>
-                  <CaretRight className="size-3.5 shrink-0 text-faint" />
+                  {!reordering &&
+                    (complete ? (
+                      <Check
+                        className="size-4 shrink-0 text-accent-ink"
+                        weight="bold"
+                      />
+                    ) : (
+                      <CaretRight className="size-4 shrink-0 text-soft" />
+                    ))}
                 </button>
+                {reordering && (
+                  <span className="flex shrink-0 gap-1 pr-2">
+                    <IconButton
+                      title={`Move ${b.name} up`}
+                      className="md:size-11"
+                      disabled={i === 0 || moving}
+                      onClick={() => void move(b.seId, -1)}
+                      data-testid={`overview-up-${i}`}
+                    >
+                      <CaretUp className="size-5" />
+                    </IconButton>
+                    <IconButton
+                      title={`Move ${b.name} down`}
+                      className="md:size-11"
+                      disabled={i === blocks.length - 1 || moving}
+                      onClick={() => void move(b.seId, 1)}
+                      data-testid={`overview-down-${i}`}
+                    >
+                      <CaretDown className="size-5" />
+                    </IconButton>
+                  </span>
+                )}
               </li>
             );
           })}
           {blocks.length === 0 && (
-            <li className="px-3 py-4 text-center text-xs text-faint">
-              No exercises yet — add one below.
+            <li className="px-3 py-4 text-center text-sm text-soft">
+              No exercises yet. Add one below.
             </li>
           )}
         </ul>
-        <div className="mt-3 flex flex-col gap-2">
-          <Button
-            size="lg"
-            className="w-full"
-            onClick={onAddExercise}
-            data-testid="switcher-add-exercise"
-          >
-            <Plus className="size-4" />
-            Add exercise
-          </Button>
-          <Button
-            variant="outline"
-            size="lg"
-            className="w-full"
-            onClick={onFinish}
-            data-testid="switcher-finish"
-          >
-            <Square className="size-3" />
-            Finish workout
-          </Button>
-        </div>
+        {moveError && (
+          <p role="alert" className="mt-2 text-xs text-neg">
+            {moveError}
+          </p>
+        )}
+        <Button
+          size="lg"
+          className="mt-3 w-full"
+          onClick={onAddExercise}
+          data-testid="open-exercise-picker"
+        >
+          <Plus className="size-4" />
+          Add exercise
+        </Button>
+        <button
+          type="button"
+          onClick={onConditions}
+          className="mt-3 flex min-h-14 w-full items-center gap-3 rounded-sm bg-surface-2 px-3 py-2 text-left transition-colors duration-100 hover:bg-surface-hover"
+          data-testid="conditions-chip"
+        >
+          <Notebook className="size-5 shrink-0 text-soft" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-ink">
+              Today&apos;s conditions
+            </span>
+            <span className="num block text-xs text-soft">
+              {conditionsSummary ?? "Sleep, stress, caffeine, bodyweight"}
+            </span>
+          </span>
+          <CaretRight className="size-4 shrink-0 text-soft" />
+        </button>
       </DialogContent>
     </Dialog>
   );
@@ -3196,7 +3314,14 @@ function ExerciseSettingsMenu({
   hasMachine,
   onPickMachine,
   busy,
+  loggedSets,
+  onOpenExercise,
+  onEditNotes,
 }: {
+  /** Logged sets that removing the exercise would delete. */
+  loggedSets: number;
+  onOpenExercise: () => void;
+  onEditNotes: () => void;
   hasMachine: boolean;
   onPickMachine: () => void;
   blockName: string;
@@ -3208,6 +3333,7 @@ function ExerciseSettingsMenu({
   busy: boolean;
 }) {
   const [warmupOpen, setWarmupOpen] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   return (
     <>
       <DropdownMenu modal={false}>
@@ -3217,13 +3343,30 @@ function ExerciseSettingsMenu({
             className={CHROME_BTN}
             data-testid={`block-${blockName}-menu`}
           >
-            <SlidersHorizontal className="size-5" />
+            <DotsThree weight="bold" className="size-6" />
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           className="max-h-[min(26rem,var(--radix-dropdown-menu-content-available-height))] w-60 overflow-y-auto"
           data-testid={`block-${blockName}-menu-popup`}
         >
+          <DropdownMenuItem
+            className="min-h-11"
+            onSelect={onOpenExercise}
+            data-testid="session-menu-history"
+          >
+            <ClockCounterClockwise className="size-4 shrink-0 text-soft" />
+            History and records
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="min-h-11"
+            disabled={busy}
+            onSelect={onEditNotes}
+            data-testid={`block-${blockName}-notes`}
+          >
+            <Notepad className="size-4 shrink-0 text-soft" />
+            Setup and form notes
+          </DropdownMenuItem>
           <DropdownMenuItem
             className="min-h-11"
             disabled={busy}
@@ -3247,7 +3390,9 @@ function ExerciseSettingsMenu({
             danger
             className="mt-1 min-h-11"
             disabled={busy}
-            onSelect={onRemoveBlock}
+            onSelect={() =>
+              loggedSets > 0 ? setConfirmRemove(true) : onRemoveBlock()
+            }
             data-testid={`remove-block-${blockName}`}
           >
             <Trash className="size-4 shrink-0" />
@@ -3262,6 +3407,14 @@ function ExerciseSettingsMenu({
         unit={unit}
         prefill={heaviestDisplay}
         onInsert={onAddWarmup}
+      />
+      <ConfirmDialog
+        open={confirmRemove}
+        onOpenChange={setConfirmRemove}
+        title={`Remove ${blockName}?`}
+        description={`This also deletes the ${loggedSets} ${loggedSets === 1 ? "set" : "sets"} you logged for it in this workout.`}
+        confirmLabel="Remove exercise"
+        onConfirm={onRemoveBlock}
       />
     </>
   );
@@ -3539,6 +3692,7 @@ function ExerciseSpotlight({
   const updateExercise = useUpdateExercise();
   const deleteExercise = useDeleteExercise();
   const repo = useRepo();
+  const navigate = useNavigate();
   const [plateTarget, setPlateTarget] = useState<number | null>(null);
   const [plateOpen, setPlateOpen] = useState(false);
   const activeIndex = countSets(block.committed);
@@ -3548,6 +3702,9 @@ function ExerciseSpotlight({
   // there is exactly one spotlight on screen, never a second modal copy.
   const [manualFocus, setManualFocus] = useState<number | null>(null);
   const focusedIndex = manualFocus ?? activeIndex;
+  const typesBefore = groupSetsBySetNo(block.committed)
+    .slice(0, focusedIndex)
+    .map((g) => g[0].setType);
   // Which side of a per-side pair the user tapped in the set list; the
   // spotlight opens with that side's reps selected.
   const [focusSide, setFocusSide] = useState<"left" | "right" | null>(null);
@@ -4003,6 +4160,12 @@ function ExerciseSpotlight({
             hasMachine={machine != null}
             onPickMachine={() => setMachineOpen(true)}
             busy={copying || copyError != null}
+            loggedSets={committedGroups.length}
+            onOpenExercise={() => navigate(`/exercises/${block.exerciseId}`)}
+            onEditNotes={() => {
+              setSetupDraft(exercise?.notes ?? "");
+              setSetupOpen(true);
+            }}
           />
         </div>
         {(() => {
@@ -4014,22 +4177,37 @@ function ExerciseSpotlight({
             committed: committedGroups.length,
           });
           return (
-            <p
-              className="num flex items-center gap-1.5 text-sm font-semibold text-ink"
-              data-testid="exercise-progress"
-            >
-              <span data-testid="set-counter">{c.label}</span>
-              {c.detail && (
-                <>
-                  <span aria-hidden="true" className="text-faint">
-                    ·
-                  </span>
-                  <span className="text-soft" data-testid="set-counter-left">
-                    {c.detail}
-                  </span>
-                </>
-              )}
-            </p>
+            <div className="flex items-center mt-1 justify-between gap-2">
+              <p
+                className="num flex items-center gap-1.5 text-sm font-semibold text-ink"
+                data-testid="exercise-progress"
+              >
+                <span data-testid="set-counter">{c.label}</span>
+                {c.detail && (
+                  <>
+                    <span aria-hidden="true" className="text-faint">
+                      ·
+                    </span>
+                    <span className="text-soft" data-testid="set-counter-left">
+                      {c.detail}
+                    </span>
+                  </>
+                )}
+              </p>
+              {/* Beside the count it changes (2026-12-22). */}
+              <button
+                type="button"
+                onClick={() => {
+                  onAddSet();
+                  focusLive();
+                }}
+                className="flex min-h-11 shrink-0 items-center gap-1 rounded-sm bg-surface-2 px-3 text-sm font-medium text-ink press duration-100 hover:bg-surface-hover"
+                data-testid="add-set"
+              >
+                <Plus className="size-4" />
+                Add set
+              </button>
+            </div>
           );
         })()}
         {total > 1 && (
@@ -4045,33 +4223,20 @@ function ExerciseSpotlight({
             >
               <CaretLeft className="size-5" weight="bold" />
             </IconButton>
-            <div
-              className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1"
+            <button
+              type="button"
+              onClick={onOpenSwitcher}
+              className="num flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-sm bg-surface-2 text-sm font-semibold text-ink transition-colors duration-100 hover:bg-surface-hover"
               data-testid="exercise-strip"
             >
-              <span
-                className="num text-xs font-semibold text-soft"
-                data-testid="exercise-position"
-              >
-                {position} of {total}
+              <span>
+                Exercise{" "}
+                <span data-testid="exercise-position">
+                  {position} of {total}
+                </span>
               </span>
-              <span
-                aria-hidden="true"
-                className="flex max-w-full items-center justify-center gap-1 overflow-hidden"
-              >
-                {Array.from({ length: total }, (_, i) => i).map((i) => (
-                  <span
-                    key={i}
-                    className={cn(
-                      "h-1 shrink-0 rounded-xs transition-colors duration-150",
-                      i + 1 === position
-                        ? "w-4 bg-accent-ink"
-                        : "w-1 bg-surface-2",
-                    )}
-                  />
-                ))}
-              </span>
-            </div>
+              <CaretDown className="size-4 shrink-0 text-soft" />
+            </button>
             <IconButton
               onClick={() => onSwipe(1)}
               disabled={nextName == null}
@@ -4297,7 +4462,13 @@ function ExerciseSpotlight({
                       </span>
                     )}
                     {(() => {
-                      const g = ghostFor(ghost, lastWorking[0].setNo);
+                      const g = ghostForSet(
+                        ghost,
+                        committedGroups
+                          .slice(0, lastWorking[0].setNo)
+                          .map((grp) => grp[0].setType),
+                        lastWorking[0].setType,
+                      );
                       const w = lastWorking[0].weightKg;
                       if (g.weightKg == null || w == null) return null;
                       const d = toDisplayWeight(w - g.weightKg, blockUnit);
@@ -4345,28 +4516,6 @@ function ExerciseSpotlight({
             {/* 3. Set band: the last block above the entry panel; the live Now
                 row is the panel's own header (SetRows variant="tab"). */}
             <div className="pt-2">
-              {(() => {
-                // The set counter lives in the header (setCounter); this row
-                // keeps Add a set above the list.
-                return (
-                  <div className="flex items-center justify-end gap-2 px-4 pb-2">
-                    {/* Sits above the list so the Now row can stay the last row,
-                      attached to the entry panel. */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onAddSet();
-                        focusLive();
-                      }}
-                      className="flex min-h-11 shrink-0 items-center gap-1 rounded-md bg-surface-2 px-3 text-sm font-medium text-ink press duration-100 hover:bg-surface-hover"
-                      data-testid="add-set"
-                    >
-                      <Plus className="size-4" />
-                      Add a set
-                    </button>
-                  </div>
-                );
-              })()}
               <SetRows {...setRowProps} />
             </div>
             <MachinePickerDialog
@@ -4548,7 +4697,8 @@ function ExerciseSpotlight({
                 (plan?.firstSetMax ?? mechanic === "compound")
               }
               nextSeedType={seedSets[focusedIndex + 1]?.setType ?? null}
-              ghost={ghostFor(ghost, focusedIndex)}
+              ghostWorking={ghostForSet(ghost, typesBefore, "normal")}
+              ghostWarmup={ghostForSet(ghost, typesBefore, "warmup")}
               prevSet={(() => {
                 // The set before this one in this session (not a warm-up): the
                 // placeholder when there is no last time yet, so set 2 of a new
@@ -4679,7 +4829,8 @@ function Spotlight({
   plan,
   topSet,
   nextSeedType,
-  ghost,
+  ghostWorking,
+  ghostWarmup,
   committedGroup,
   barLoaded,
   weightRequired,
@@ -4727,7 +4878,10 @@ function Spotlight({
   /** Oliver's method: the first working set of a compound is the top set. */
   topSet: boolean;
   nextSeedType: string | null;
-  ghost: GhostSet;
+  /** Last time's matching set, for a working set and for a warm-up: which one
+   * applies follows this set's own type (W3, 2026-12-22). */
+  ghostWorking: GhostSet;
+  ghostWarmup: GhostSet;
   /** The previous working set of this session, the placeholder fallback when
    * `ghost` (last time) is empty. */
   prevSet?: GhostSet | null;
@@ -4765,6 +4919,14 @@ function Spotlight({
   const left = committedGroup?.[0] ?? null;
   const right = committedGroup?.[1] ?? null;
   const draft = isEditing ? null : loadDraft(seId);
+  const [setType, setSetType] = useState<SetType>(
+    () =>
+      (left?.setType as SetType | undefined) ??
+      draft?.setType ??
+      seed?.setType ??
+      "normal",
+  );
+  const ghost = setType === "warmup" ? ghostWarmup : ghostWorking;
   const initialUnilateral = isEditing
     ? right != null
     : (lateralityOverride ?? exerciseLaterality) === "unilateral";
@@ -4872,13 +5034,6 @@ function Spotlight({
   const [rpe] = useState(
     () => draft?.rpe ?? (left?.rpe != null ? String(left.rpe) : ""),
   );
-  const [setType, setSetType] = useState<SetType>(
-    () =>
-      (left?.setType as SetType | undefined) ??
-      draft?.setType ??
-      seed?.setType ??
-      "normal",
-  );
   const [isUnilateral, setIsUnilateral] = useState(initialUnilateral);
   // The ruler panel (weight/reps/RIR) vs. the generic stacked panel for
   // time/distance types.
@@ -4928,7 +5083,12 @@ function Spotlight({
   // else the shared one.
   const rightWeight = splitWeight ? weight2 : weight;
   // Per-side mode validates reps per side; names the side that's missing.
-  const [repsError, setRepsError] = useState<"left" | "right" | null>(null);
+  // "both" = a set that is not split by side.
+  const [repsError, setRepsError] = useState<"left" | "right" | "both" | null>(
+    null,
+  );
+  /** Log was tapped with nothing entered: only grey values, or none. */
+  const [nothingEntered, setNothingEntered] = useState(false);
   // Scoped by training session (not exercise) so it survives switching
   // exercises within one session but starts fresh for a new session opened
   // in the same tab — an unscoped key would otherwise carry a stale
@@ -5124,7 +5284,10 @@ function Spotlight({
       (f.reps && v.reps != null) ||
       (f.duration && v.durationSec != null) ||
       (f.distance && v.distanceM != null);
-    if (!anyPresent) return;
+    if (!anyPresent) {
+      setNothingEntered(true);
+      return;
+    }
     if (!validSides(v)) return;
     done.current = true;
     clearDraft(seId);
@@ -5164,6 +5327,11 @@ function Spotlight({
     if (weightRequired && v.weightKg == null) {
       if (isUnilateral) setActiveCol("weight");
       setWeightError(true);
+      return false;
+    }
+    if (!isUnilateral && simple && f.reps && v.reps == null) {
+      setRepsError("both");
+      setActiveCol("reps");
       return false;
     }
     if (!isUnilateral || !(isEditing ? right : true)) return true;
@@ -5228,6 +5396,51 @@ function Spotlight({
     }
     onFocusLive();
   }
+
+  /** Takes the grey weight and reps, on request only. RIR stays the user's to
+   *  confirm. */
+  function takeGhosts() {
+    setNothingEntered(false);
+    if (f.weight && weight.trim() === "") setWeight(ghostText("weight"));
+    if (f.reps && reps.trim() === "") setReps(ghostText("reps"));
+    if (f.duration && duration.trim() === "")
+      setDuration(ghostText("duration"));
+    if (f.distance && distance.trim() === "")
+      setDistance(ghostText("distance"));
+    if (isUnilateral && f.reps && reps2.trim() === "")
+      setReps2(ghostText("reps", true));
+  }
+  const hasGhost = fields.some((k) => ghostText(k) !== "");
+  const untouched =
+    fields.every(
+      (k) =>
+        ({ weight, reps, duration: durationDisplay, distance })[k].trim() ===
+        "",
+    ) && reps2.trim() === "";
+  const nothingMsg =
+    nothingEntered && untouched ? (
+      <div
+        role="alert"
+        className="mt-2 flex items-center justify-between gap-3 rounded-sm bg-attn-soft py-1 pr-1 pl-3 text-xs font-medium text-attn"
+        data-testid="nothing-entered"
+      >
+        <span>
+          {hasGhost
+            ? "Grey numbers are from last time. Enter yours, or use them."
+            : "Enter this set first, then log it."}
+        </span>
+        {hasGhost && (
+          <Button
+            size="sm"
+            className="shrink-0"
+            onClick={takeGhosts}
+            data-testid="take-ghosts"
+          >
+            Use them
+          </Button>
+        )}
+      </div>
+    ) : null;
 
   function submit() {
     if (isEditing) submitEdit();
@@ -6098,7 +6311,7 @@ function Spotlight({
         onValue: (raw) => setText(k, sanitizeNumeric(raw)),
         mode: "numeric",
         tone:
-          repsError != null && repsError === sd
+          repsError != null && repsError === (sd ?? "both")
             ? "error"
             : cmp.state === "up" || cmp.state === "down"
               ? cmp.state
@@ -6732,6 +6945,7 @@ function Spotlight({
         {lateralitySwitch}
         {entryValues()}
 
+        {nothingMsg}
         {weightError && (
           <p
             id="weight-error"
@@ -6750,7 +6964,8 @@ function Spotlight({
             className="pt-2 text-center text-xs font-bold text-neg"
             data-testid="reps-error"
           >
-            Add {repsError} reps to log this set.
+            Add {repsError === "both" ? "" : `${repsError} `}reps to log this
+            set.
           </p>
         )}
 
@@ -6961,6 +7176,7 @@ function Spotlight({
         </div>
       )}
 
+      {nothingMsg}
       {/* 5. Action zone. */}
       <div className="pt-1">
         <Button

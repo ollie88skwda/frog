@@ -98,8 +98,6 @@ test("RIR on set 1 only leaves sets 2-3 blank in history", async ({ page }) => {
     );
   }
 
-  await page.getByTestId("session-menu").click();
-
   await page.getByTestId("session-finish").click();
   await page.getByTestId("finish-save").click();
   await expect(page).toHaveURL(new RegExp(`/history/${id}`));
@@ -181,8 +179,6 @@ test("planned RIR is an outlined hint: untouched saves blank, tapping it saves t
     "data-state",
     "done",
   );
-
-  await page.getByTestId("session-menu").click();
 
   await page.getByTestId("session-finish").click();
   await page.getByTestId("finish-save").click();

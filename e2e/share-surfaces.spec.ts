@@ -98,7 +98,6 @@ async function logSession(
       "done",
     );
   }
-  await page.getByTestId("session-menu").click();
   await page.getByTestId("session-finish").click();
   await page.getByTestId("finish-save").click();
   await expect(page.getByTestId("post-save-summary")).toBeVisible();
@@ -244,7 +243,6 @@ test("one layout engine paints every frame × ground of a session card", async (
   await expect(stress).toBeVisible();
   await stress.click();
   await expectConditionsText(page, "stress 4");
-  await page.getByTestId("session-menu").click();
   await page.getByTestId("session-finish").click();
   await page.getByTestId("finish-save").click();
   await expect(page.getByTestId("post-save-summary")).toBeVisible();

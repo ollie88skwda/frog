@@ -94,8 +94,10 @@ export type GhostSet = {
   distanceM?: number | null;
   /** RIR logged on that set (the low end of a logged range; 5 = 5+). */
   rir?: number | null;
+  /** "warmup" or a working type; absent from older servers. */
+  setType?: string | null;
   /** The other limb's values when the previous set was unilateral. */
-  otherSide?: Omit<GhostSet, "otherSide"> | null;
+  otherSide?: Omit<GhostSet, "otherSide" | "setType"> | null;
 };
 
 export type NewMachineInput = {
@@ -475,6 +477,7 @@ export interface Repo {
       restSec?: number | null;
       note?: string | null;
       exerciseId?: string;
+      orderIndex?: number;
     },
   ): Promise<void>;
 

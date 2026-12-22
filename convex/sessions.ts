@@ -256,6 +256,7 @@ export const lastSets = query({
     return sets.map((r) => ({
       setNo: r.setNo,
       side: r.side,
+      setType: r.setType,
       weightKg: r.weightKg,
       reps: r.reps,
       durationSec: r.durationSec,

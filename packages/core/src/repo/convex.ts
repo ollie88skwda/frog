@@ -743,9 +743,11 @@ export class ConvexRepo implements Repo {
       restSec?: number | null;
       note?: string | null;
       exerciseId?: string;
+      orderIndex?: number;
     },
   ): Promise<void> {
     const row = present(patch as Row, ["supersetGroup", "restSec", "note"]);
+    if (patch.orderIndex != null) row.orderIndex = patch.orderIndex;
     if ("exerciseId" in patch) row.exerciseId = patch.exerciseId;
     await this.patchById("session_exercises", sessionExerciseId, row);
   }
@@ -767,6 +769,7 @@ export class ConvexRepo implements Repo {
       {
         setNo: number;
         side: string | null;
+        setType?: string | null;
         weightKg: number | null;
         reps: number | null;
         durationSec: number | null;
@@ -785,6 +788,7 @@ export class ConvexRepo implements Repo {
     const rirOf = (r: (typeof rows)[number]) =>
       r.rirMin ?? r.rir ?? r.rirMax ?? null;
     return groupSetsBySetNo(rows).map(([left, right]) => ({
+      setType: left.setType ?? null,
       weightKg: left.weightKg,
       reps: left.reps,
       durationSec: left.durationSec,

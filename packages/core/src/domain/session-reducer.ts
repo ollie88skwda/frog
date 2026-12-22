@@ -42,3 +42,22 @@ export function ghostFor(prev: DraftSet[], index: number): DraftSet {
   if (prev.length === 0) return EMPTY;
   return prev[Math.min(index, prev.length - 1)];
 }
+
+/**
+ * Last time's set that this one repeats: the nth working set matches the nth
+ * working set, the nth warm-up the nth warm-up. Matching by plain index would
+ * offer last time's warm-up weight for today's first working set. Past the end
+ * it keeps the last of the same kind; with none of that kind it is empty.
+ */
+export function ghostForSet<T extends { setType?: string | null }>(
+  prev: T[],
+  /** Types of the sets before this one, in order. */
+  typesBefore: (string | null | undefined)[],
+  setType: string | null | undefined,
+): T | { weightKg: null; reps: null } {
+  const warm = setType === "warmup";
+  const same = prev.filter((s) => (s.setType === "warmup") === warm);
+  if (same.length === 0) return { weightKg: null, reps: null };
+  const nth = typesBefore.filter((x) => (x === "warmup") === warm).length;
+  return same[Math.min(nth, same.length - 1)];
+}

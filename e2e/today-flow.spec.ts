@@ -107,7 +107,6 @@ test("Today -> routine -> log sets -> finish -> vs-plan report -> history", asyn
   );
 
   // Finish -> vs-plan report -> history.
-  await page.getByTestId("session-menu").click();
   await page.getByTestId("session-finish").click();
   await expect(page.getByTestId("finish-save")).toBeEnabled();
   await page.getByTestId("finish-save").click();

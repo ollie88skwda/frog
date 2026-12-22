@@ -6,6 +6,8 @@ import {
   countSets,
   type ExerciseType,
   type GhostSet,
+  ghostForSet,
+  groupSetsBySetNo,
   type LoggedSet,
   lbToKg,
   type NewSetInput,
@@ -101,15 +103,18 @@ export function buildWidgetPlan(opts: {
             reps: lastWorking.reps,
           }
         : null;
+    // Kinds of every set before the slot: logged ones, then earlier slots.
+    const types: (string | null)[] = groupSetsBySetNo(b.committed).map(
+      (rows) => rows[0].setType ?? null,
+    );
     for (let i = done; i < planned; i++) {
-      const g = b.ghost.length
-        ? b.ghost[Math.min(i, b.ghost.length - 1)]
-        : null;
       const seed = b.seeds[i];
+      const g = ghostForSet(b.ghost, types, seed?.setType);
+      types.push(seed?.setType ?? "normal");
       let weight: number | null = null;
       let reps: number | null = null;
       let source: WidgetSlot["source"] = "carry";
-      if (g && (g.weightKg != null || g.reps != null)) {
+      if (g.weightKg != null || g.reps != null) {
         weight = g.weightKg != null ? toDisplayWeight(g.weightKg, unit) : null;
         reps = g.reps;
         source = "last";

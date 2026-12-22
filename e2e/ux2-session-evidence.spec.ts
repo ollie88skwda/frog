@@ -192,7 +192,6 @@ test("items 8, 9: routine session changes and last time", async ({ page }) => {
   await page.getByTestId("reps-field-right").fill("10");
   await page.getByTestId("log-set").click();
   await page.waitForTimeout(400);
-  await page.getByTestId("session-menu").click();
   await page.getByTestId("session-finish").click();
   await page.waitForTimeout(400);
   facts["8-template-prompt"] =
