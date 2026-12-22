@@ -308,7 +308,7 @@ function Session({ view }: { view: SessionView }) {
         <View style={{ flex: 1 }} collapsable={false}>
           <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Text testID="session-exercise-title" variant="display" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{block.exercise.name}</Text>
+              <Text testID="session-exercise-title" variant="display" numberOfLines={2} maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ flex: 1 }}>{block.exercise.name}</Text>
               <MicButton listening={voice.listening} onPress={() => (voice.listening ? voice.stop() : voice.start())} />
               <Pressable testID="session-menu" accessibilityRole="button" accessibilityLabel="Exercise menu" onPress={() => { setMenuBlockId(block.id); setSheet("menu"); }} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, backgroundColor: c.secondary }}><DotsThree size={28} color={c.text} /></Pressable>
             </View>

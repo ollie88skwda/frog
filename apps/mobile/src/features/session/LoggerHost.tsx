@@ -7,7 +7,7 @@ import { useCall, type EngineError, type LoggedSet, type SessionBlockView, type 
 import { Logger, type FieldKey, type LoggerState, type LoggerValues } from "../logger";
 import { loadDrafts, saveDrafts, type Draft, type Drafts } from "./draft";
 import { compareToLast } from "./routineDiff";
-import { Button, Sheet, TextField } from "../../ui";
+import { Button, Sheet, TextField, TextScaleCap } from "../../ui";
 import { baseValues, fieldsOf, groupSets, mToDist, nextSide, planRir, rirOf, setInput, valuesOfSet, validate, workDone, type WarmSet } from "./model";
 import { mark, markLogStart } from "./perf";
 import { blockUnit, kgToUnit } from "./units";
@@ -137,6 +137,7 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   };
   return (
     <>
+    <TextScaleCap value={1.2}>
     <Logger
       setNumber={edit ? edit.setNo + 1 : workNo} topSet={topSet && !edit} note={edit ? edit.note ?? "" : note} compare={compare}
       onNow={onNow} onNote={() => (edit ? onMenu(edit) : setNoteOpen(true))}
@@ -153,6 +154,7 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
       onDelete={edit ? () => onDeleted(edit) : undefined}
       bottomInset={bottomInset} compact={compact}
     />
+    </TextScaleCap>
     <Sheet visible={noteOpen} onClose={() => setNoteOpen(false)} title={`Note for ${setLabel.toLowerCase()}`}>
       <View style={{ gap: 12 }}>
         <TextField testID="session-set-note-input" label="NOTE" value={note} onChangeText={putNote} autoFocus returnKeyType="done" onSubmitEditing={() => setNoteOpen(false)} />

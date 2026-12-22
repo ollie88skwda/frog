@@ -3,7 +3,7 @@ import { CaretDown, Check, Gear, List, Microphone, NotePencil, Plus, Trophy, War
 import { memo, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { fontFamily, radius, useTheme } from "../../theme";
-import { Glass, Text } from "../../ui";
+import { Glass, Text, TextScaleCap } from "../../ui";
 import { fmtClock } from "./units";
 import type { SetGroup } from "./model";
 
@@ -27,6 +27,7 @@ export function Clock({ startedAt, pausedMs, pausedAt, onPress }: { startedAt: n
 export function TopBar({ clock, position, onClose, onOverview, onFinish }: { clock: React.ReactNode; position: string; onClose: () => void; onOverview: () => void; onFinish: () => void }) {
   const { c } = useTheme();
   return (
+    <TextScaleCap value={1.15}>
     <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: 16, gap: 8 }}>
       <Glass tone="surface" solid={c.secondary} interactive style={{ width: 44, height: 44, borderRadius: radius.sm, overflow: "hidden" }}>
         <Pressable testID="session-close" accessibilityRole="button" accessibilityLabel="Close workout view, keeps it running" onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><CaretDown size={24} color={c.text} /></Pressable>
@@ -41,6 +42,7 @@ export function TopBar({ clock, position, onClose, onOverview, onFinish }: { clo
         <Text variant="bodyStrong" tone="accent">Finish</Text>
       </Pressable>
     </View>
+    </TextScaleCap>
   );
 }
 
@@ -113,10 +115,10 @@ export function SideBar({ left, right, now, first = "left", onLeft, onRight }: {
 export function LastTime({ label, text, plan, onUse }: { label: string; text: string; plan?: boolean; onUse: (() => void) | null }) {
   const { c } = useTheme();
   return (
-    <View testID="session-last-time" accessible accessibilityLabel={`${label} ${text}`} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <Text variant="label" style={{ color: plan ? c.attn : c.text2 }}>{label}</Text>
-      <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1, fontVariant: ["tabular-nums"] }}>{text}</Text>
-      {onUse ? <Pressable testID="session-use-last" accessibilityRole="button" accessibilityLabel="Use last time values" onPress={onUse} style={{ minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "center", paddingHorizontal: 8 }}><Text variant="bodyStrong" tone="accent">Use</Text></Pressable> : null}
+    <View testID="session-last-time" style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <Text variant="label" maxFontSizeMultiplier={1.2} style={{ color: plan ? c.attn : c.text2 }}>{label}</Text>
+      <Text variant="bodyStrong" maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ flex: 1, fontVariant: ["tabular-nums"] }}>{text}</Text>
+      {onUse ? <Pressable testID="session-use-last" accessibilityRole="button" accessibilityLabel="Use last time values" onPress={onUse} style={{ minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "center", paddingHorizontal: 8 }}><Text variant="bodyStrong" maxFontSizeMultiplier={1.2} tone="accent">Use</Text></Pressable> : null}
     </View>
   );
 }

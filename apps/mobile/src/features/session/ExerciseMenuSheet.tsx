@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { ArrowsClockwise, ArrowsLeftRight, Calculator, ClockCounterClockwise, Fire, Hourglass, LinkSimple, Note, Scales, Timer, Trash, Wrench } from "phosphor-react-native";
 import type { SessionBlockView, SessionView } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Sheet, Text } from "../../ui";
+import { Sheet, Text, TextScaleCap } from "../../ui";
 import { PREF, usePref } from "../settings/device-prefs";
 import { Row } from "./sheetParts";
 
@@ -22,7 +22,7 @@ export function ExerciseMenuSheet({ visible, block, view, onClose, onAction }: {
     <Pressable key={k} testID={`session-menu-${k}`} accessibilityRole="button" accessibilityLabel={label} onPress={() => onAction(k)}
       style={({ pressed }) => ({ flex: 1, minHeight: 68, borderRadius: radius.md, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: pressed ? c.active : c.secondary })}>
       <I size={24} color={c.text} />
-      <Text variant="label" numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
+      <TextScaleCap value={1.1}><Text variant="label" numberOfLines={1}>{label}</Text></TextScaleCap>
     </Pressable>
   );
   return (
