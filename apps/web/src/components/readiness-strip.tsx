@@ -1,7 +1,15 @@
 import { isConditionTracked, SEED_CONDITIONS } from "@frog/core";
-import { Minus, Plus } from "@phosphor-icons/react";
+import { CaretRight, Minus, Plus } from "@phosphor-icons/react";
 import { InfoTip } from "@/components/lesson";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
+import { rowClass } from "@/components/ui/row";
 import { ScaleSlider } from "@/components/ui/scale-slider";
 import { useTrackedConditions } from "@/lib/queries";
 
@@ -22,16 +30,14 @@ export function readinessToConditions(r: Readiness): Record<string, number> {
   return out;
 }
 
-export function ReadinessStrip({
+/** One optional row on Today: shows what was entered, opens the check-in as a
+ *  sheet. Never stands between the user and Start. */
+export function ReadinessRow({
   value,
   onChange,
-  onSkip,
-  skipped,
 }: {
   value: Readiness;
   onChange: (next: Readiness) => void;
-  onSkip: () => void;
-  skipped: boolean;
 }) {
   const { data: prefs = [] } = useTrackedConditions();
   const prefsSimple = prefs.map((p) => ({
@@ -46,122 +52,137 @@ export function ReadinessStrip({
   const stepSleep = (d: number) =>
     set(SLEEP, Math.min(14, Math.max(0, (sleep ?? 7.5) + d)));
 
-  if (skipped) {
-    return (
-      <div className="mt-4 flex items-center justify-between rounded-md bg-surface px-4 py-2">
-        <span className="text-xs text-soft">Check-in skipped</span>
-        <button
-          type="button"
-          onClick={onSkip}
-          className="inline-flex h-11 items-center rounded-sm bg-secondary px-3 text-xs font-semibold text-on-secondary md:h-8"
-        >
-          Add
-        </button>
-      </div>
-    );
-  }
+  const caffeine = value[CAFFEINE];
+  const summary = [
+    sleep != null && `${sleep} h sleep`,
+    stress != null && `stress ${stress}/10`,
+    caffeine != null && `${caffeine} mg caffeine`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <section
-      className="mt-4 rounded-md bg-surface px-4 py-3"
-      data-testid="readiness-strip"
-      aria-label="Readiness check-in"
-    >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xs font-semibold text-soft">Readiness</h2>
-          <InfoTip lessonId="readiness" />
-        </div>
-        <button
-          type="button"
-          onClick={onSkip}
-          className="inline-flex h-11 items-center rounded-sm bg-secondary px-3 text-xs font-semibold text-on-secondary md:h-8"
-          data-testid="readiness-skip"
-        >
-          Skip
-        </button>
-      </div>
-
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-sm text-ink">Sleep</span>
-        <div className="flex items-center gap-2">
-          <IconButton title="Less sleep" onClick={() => stepSleep(-0.5)}>
-            <Minus className="size-4" />
-          </IconButton>
-          <span
-            className="num w-16 text-center text-sm font-semibold text-ink"
-            role="status"
-            aria-label={
-              sleep == null ? "Sleep not set" : `Sleep ${sleep} hours`
-            }
-            data-testid="readiness-sleep"
-          >
-            {sleep == null ? "–" : `${sleep} h`}
+    <Dialog>
+      <DialogTrigger
+        className={rowClass({
+          className: "mt-3 h-auto min-h-14 w-full rounded-md bg-surface py-2",
+        })}
+        data-testid="readiness-row"
+      >
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block text-sm font-medium text-ink">
+            How do you feel today?
           </span>
-          <IconButton title="More sleep" onClick={() => stepSleep(0.5)}>
-            <Plus className="size-4" />
-          </IconButton>
-        </div>
-      </div>
-
-      <div className="mt-3">
-        <div className="flex min-h-11 items-center justify-between gap-2 md:min-h-8">
-          <span className="text-sm text-ink">Stress</span>
-          <div className="flex items-center gap-2">
-            <span className="num text-sm font-semibold text-ink">
-              {stress == null ? (
-                <span className="font-normal text-faint">Not set</span>
-              ) : (
-                <>
-                  {stress}
-                  <span className="font-normal text-faint"> / 10</span>
-                </>
-              )}
-            </span>
-            {stress != null && (
-              <button
-                type="button"
-                onClick={() => set(STRESS, undefined)}
-                className="inline-flex h-11 items-center rounded-sm bg-secondary px-3 text-xs font-semibold text-on-secondary md:h-8"
-                data-testid="readiness-stress-clear"
+          <span className="num block text-xs text-soft">
+            {summary || "Optional: sleep and stress"}
+          </span>
+        </span>
+        <CaretRight className="size-4 shrink-0 text-soft" />
+      </DialogTrigger>
+      <DialogContent title="Before you train" aria-describedby={undefined}>
+        <div data-testid="readiness-strip">
+          <div className="flex items-center gap-2 text-xs text-soft">
+            Saved with the workout you start today.
+            <InfoTip lessonId="readiness" />
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="text-sm text-ink">Sleep</span>
+            <div className="flex items-center gap-2">
+              <IconButton title="Less sleep" onClick={() => stepSleep(-0.5)}>
+                <Minus className="size-4" />
+              </IconButton>
+              <span
+                className="num w-16 text-center text-sm font-semibold text-ink"
+                role="status"
+                aria-label={
+                  sleep == null ? "Sleep not set" : `Sleep ${sleep} hours`
+                }
+                data-testid="readiness-sleep"
               >
-                Clear
-              </button>
-            )}
+                {sleep == null ? "–" : `${sleep} h`}
+              </span>
+              <IconButton title="More sleep" onClick={() => stepSleep(0.5)}>
+                <Plus className="size-4" />
+              </IconButton>
+            </div>
           </div>
-        </div>
-        <ScaleSlider
-          label="Stress, 1 calm to 10 maxed out"
-          value={stress}
-          onChange={(v) => set(STRESS, v)}
-          testId="readiness-stress"
-        />
-      </div>
 
-      {caffeineOn && (
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="text-sm text-ink">Caffeine</span>
-          <div className="flex items-center gap-2">
-            <IconButton
-              title="Less caffeine"
-              onClick={() =>
-                set(CAFFEINE, Math.max(0, (value[CAFFEINE] ?? 0) - 50))
-              }
-            >
-              <Minus className="size-4" />
-            </IconButton>
-            <span className="num w-16 text-center text-sm font-semibold text-ink">
-              {value[CAFFEINE] ?? 0} mg
-            </span>
-            <IconButton
-              title="More caffeine"
-              onClick={() => set(CAFFEINE, (value[CAFFEINE] ?? 0) + 50)}
-            >
-              <Plus className="size-4" />
-            </IconButton>
+          <div className="mt-3">
+            <div className="flex min-h-11 items-center justify-between gap-2 md:min-h-8">
+              <span className="text-sm text-ink">Stress</span>
+              <div className="flex items-center gap-2">
+                <span className="num text-sm font-semibold text-ink">
+                  {stress == null ? (
+                    <span className="font-normal text-faint">Not set</span>
+                  ) : (
+                    <>
+                      {stress}
+                      <span className="font-normal text-faint"> / 10</span>
+                    </>
+                  )}
+                </span>
+                {stress != null && (
+                  <button
+                    type="button"
+                    onClick={() => set(STRESS, undefined)}
+                    className="inline-flex h-11 items-center rounded-sm bg-secondary px-3 text-xs font-semibold text-on-secondary md:h-8"
+                    data-testid="readiness-stress-clear"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+            <ScaleSlider
+              label="Stress, 1 calm to 10 maxed out"
+              value={stress}
+              onChange={(v) => set(STRESS, v)}
+              testId="readiness-stress"
+            />
           </div>
+
+          {caffeineOn && (
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <span className="text-sm text-ink">Caffeine</span>
+              <div className="flex items-center gap-2">
+                <IconButton
+                  title="Less caffeine"
+                  onClick={() =>
+                    set(CAFFEINE, Math.max(0, (value[CAFFEINE] ?? 0) - 50))
+                  }
+                >
+                  <Minus className="size-4" />
+                </IconButton>
+                <span className="num w-16 text-center text-sm font-semibold text-ink">
+                  {value[CAFFEINE] ?? 0} mg
+                </span>
+                <IconButton
+                  title="More caffeine"
+                  onClick={() => set(CAFFEINE, (value[CAFFEINE] ?? 0) + 50)}
+                >
+                  <Plus className="size-4" />
+                </IconButton>
+              </div>
+            </div>
+          )}
         </div>
-      )}
-    </section>
+        <div className="mt-6 flex gap-2">
+          {summary && (
+            <Button
+              variant="ghost"
+              onClick={() => onChange({})}
+              data-testid="readiness-clear"
+            >
+              Clear
+            </Button>
+          )}
+          <DialogClose asChild>
+            <Button className="flex-1" data-testid="readiness-done">
+              Done
+            </Button>
+          </DialogClose>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

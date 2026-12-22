@@ -1,6 +1,6 @@
 /* Page-to-page transitions (lib/page-router.tsx sets html[data-nav]).
    The page area (<main>, view-transition-name: page) is the only thing that
-   moves; the tab bar, resume pill and desktop sidebar hold still. Durations
+   moves; the tab bar and desktop sidebar hold still. Durations
    are the motion scale (theme.css / lib/motion.tsx): push and back use
    --dur-base, tab cross-fades --dur-fast (old page out in --dur-instant), all on --ease.
    Reduced motion never gets here: page-router skips the transition. */
@@ -10,7 +10,6 @@
    fixed overlays under the tab bar. */
 html[data-nav] #main { view-transition-name: page; }
 html[data-nav] [data-vt="tab-bar"] { view-transition-name: tab-bar; }
-html[data-nav] [data-vt="resume-pill"] { view-transition-name: resume-pill; }
 
 /* Taps during the 150-200 ms land on the real (new) page, never on the
    snapshot overlay. */
@@ -24,17 +23,14 @@ html[data-nav] [data-vt="resume-pill"] { view-transition-name: resume-pill; }
   animation: none;
 }
 
-/* Tab bar and resume pill: still when they stay; quick fade when the workout
-   takeover hides or restores them. */
-::view-transition-group(tab-bar),
-::view-transition-group(resume-pill) {
+/* Tab bar: still when it stays; quick fade when the workout
+   takeover hides or restores it. */
+::view-transition-group(tab-bar) {
   animation-duration: var(--dur-fast);
   animation-timing-function: var(--ease);
 }
 ::view-transition-old(tab-bar),
-::view-transition-new(tab-bar),
-::view-transition-old(resume-pill),
-::view-transition-new(resume-pill) {
+::view-transition-new(tab-bar) {
   animation-duration: var(--dur-fast);
   animation-timing-function: var(--ease);
 }

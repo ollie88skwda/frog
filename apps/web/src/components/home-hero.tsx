@@ -4,17 +4,18 @@ import {
   suggestRoutineId,
   toDisplayWeight,
 } from "@frog/core";
-import { CaretDown, Play, Plus } from "@phosphor-icons/react";
+import { CaretDown, Check, Play, Plus } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { DeltaChip } from "@/components/data";
 import {
   type Readiness,
-  ReadinessStrip,
+  ReadinessRow,
   readinessToConditions,
 } from "@/components/readiness-strip";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   estimateMinutes,
   formatReps,
@@ -23,7 +24,6 @@ import {
   useCoach,
 } from "@/lib/coach-queries";
 import { formatDaysAgo, formatTime } from "@/lib/format";
-import { Collapse } from "@/lib/motion";
 import { useAllSessions } from "@/lib/profile-queries";
 import { useActiveProgram } from "@/lib/program-queries";
 import { useActiveSession } from "@/lib/queries";
@@ -40,16 +40,11 @@ import { cn } from "@/lib/utils";
 
 // Today hero (F5, redesign §8.1). What today is comes from `suggestRoutineId`
 // in @frog/core, the same rule the Trainer used (AGENTS.md "What's next"). The
-// prescription rows come from useCoach(); readiness entered above is written
+// prescription rows come from useCoach(); readiness entered on this page is written
 // onto the session at start (C1/C7/C9d: readiness before the first set).
 
-const MAX_ROWS = 6;
-
-/** Ref callback: centre the picked plan in the horizontal strip. `nearest` on
- *  the block axis so it never scrolls the page vertically. */
-function scrollSelectedIntoView(el: HTMLButtonElement | null) {
-  el?.scrollIntoView({ block: "nearest", inline: "center" });
-}
+/** Lifts listed before "Show all": enough to know the day at a glance. */
+const MAX_ROWS = 4;
 
 type StartFrom = "routine" | "empty";
 
@@ -75,7 +70,7 @@ export function HomeHero() {
   });
   const [picked, setPicked] = useState<string | null>(null);
   const [readiness, setReadiness] = useState<Readiness>({});
-  const [skipped, setSkipped] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [showLifts, setShowLifts] = useState(false);
   const [starting, setStarting] = useState<StartFrom | null>(null);
   const [startError, setStartError] = useState<{
@@ -127,7 +122,7 @@ export function HomeHero() {
       return;
     }
     navigate(`/session/${session.id}`);
-    const values = skipped ? {} : readinessToConditions(readiness);
+    const values = readinessToConditions(readiness);
     if (Object.keys(values).length === 0) return;
     writeReadiness.mutate({ sessionId: session.id, values });
   }
@@ -153,7 +148,7 @@ export function HomeHero() {
         data-testid="home-hero"
       >
         <p className="text-2xs font-medium tracking-widest text-faint uppercase">
-          Session in progress
+          Workout in progress
         </p>
         <h2 className="mt-1 truncate text-2xl font-semibold tracking-tight">
           {active.title ?? "Workout"}
@@ -167,7 +162,7 @@ export function HomeHero() {
           onClick={() => navigate(`/session/${active.id}`)}
           data-testid="hero-resume-btn"
         >
-          <Play className="size-5" /> Resume session
+          <Play className="size-5" /> Resume workout
         </button>
       </section>
     );
@@ -207,8 +202,10 @@ export function HomeHero() {
     );
   }
 
-  const rows = coach.prescriptions.slice(0, MAX_ROWS);
-  const more = coach.prescriptions.length - rows.length;
+  const more = coach.prescriptions.length - MAX_ROWS;
+  const rows = showLifts
+    ? coach.prescriptions
+    : coach.prescriptions.slice(0, MAX_ROWS);
   const lastAt = selected ? lastPerformed.get(selected.id) : undefined;
 
   return (
@@ -224,13 +221,6 @@ export function HomeHero() {
         </div>
       )}
 
-      <ReadinessStrip
-        value={readiness}
-        onChange={setReadiness}
-        skipped={skipped}
-        onSkip={() => setSkipped((s) => !s)}
-      />
-
       <section
         className="mt-4 overflow-hidden rounded-md bg-surface"
         data-testid="home-hero"
@@ -244,7 +234,7 @@ export function HomeHero() {
         </div>
         <div className="px-4 pt-3">
           <h2
-            className="truncate text-2xl font-semibold tracking-tight"
+            className="line-clamp-2 text-2xl leading-tight font-semibold tracking-tight"
             data-testid="hero-plan-name"
           >
             {selected?.name}
@@ -253,7 +243,7 @@ export function HomeHero() {
             {detail
               ? `~${estimateMinutes(detail)} min · ${detail.exercises.length} lift${detail.exercises.length === 1 ? "" : "s"} · `
               : ""}
-            {lastAt == null ? "never run" : `last ${formatDaysAgo(lastAt)}`}
+            {lastAt == null ? "not done yet" : `last ${formatDaysAgo(lastAt)}`}
           </p>
 
           {/* Fixed height while loading so the hero never jumps under the thumb. */}
@@ -265,62 +255,55 @@ export function HomeHero() {
             </ul>
           )}
 
-          <button
-            type="button"
-            onClick={() => setShowLifts((v) => !v)}
-            aria-expanded={showLifts}
-            data-testid="hero-lifts-toggle"
-            className="mt-2 flex h-11 w-full items-center justify-between rounded-sm bg-translucent px-3 text-xs font-semibold text-soft press duration-150 hover:bg-surface-hover"
-          >
-            {showLifts ? "Hide lifts" : "See lifts"}
-            <CaretDown
-              className={cn(
-                "size-4 transition-transform duration-200 ease-(--ease)",
-                showLifts && "rotate-180",
-              )}
-              aria-hidden
-            />
-          </button>
-
-          <Collapse open={showLifts}>
-            <ul className="mt-1 flex flex-col">
-              {rows.map((p) => {
-                const reps = formatReps(p);
-                const rir = formatRir(p);
-                return (
-                  <li
-                    key={p.routineExerciseId}
-                    className="flex min-h-11 items-center justify-between gap-3 py-1"
-                    data-testid="prescription-row"
-                  >
-                    <span className="min-w-0 flex-1 truncate text-sm text-ink">
-                      {p.exerciseName}
-                    </span>
-                    <span className="num shrink-0 text-xs text-soft">
-                      {p.loadKg != null && (
-                        <>
-                          {toDisplayWeight(p.loadKg, unit)} {unit}{" "}
-                        </>
-                      )}
-                      {p.sets}
-                      {reps ? ` × ${reps}` : " sets"}
-                      {rir ? ` ${rir}` : ""}
-                    </span>
-                    {p.deltaKg != null && (
-                      <DeltaChip
-                        delta={p.deltaKg}
-                        unit={unit}
-                        basis="vs last session"
-                      />
+          <ul className="mt-3 flex flex-col">
+            {rows.map((p) => {
+              const reps = formatReps(p);
+              const rir = formatRir(p);
+              return (
+                <li
+                  key={p.routineExerciseId}
+                  className="flex min-h-9 items-center justify-between gap-3 py-1"
+                  data-testid="prescription-row"
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm text-ink">
+                    {p.exerciseName}
+                  </span>
+                  <span className="num shrink-0 text-xs text-soft">
+                    {p.loadKg != null && (
+                      <>
+                        {toDisplayWeight(p.loadKg, unit)} {unit}{" "}
+                      </>
                     )}
-                  </li>
-                );
-              })}
-              {more > 0 && (
-                <li className="num pb-1 text-2xs text-faint">+{more} more</li>
-              )}
-            </ul>
-          </Collapse>
+                    {p.sets}
+                    {reps ? ` × ${reps}` : " sets"}
+                    {rir ? ` ${rir}` : ""}
+                  </span>
+                  {p.deltaKg != null && (
+                    <DeltaChip
+                      delta={p.deltaKg}
+                      unit={unit}
+                      basis="vs last session"
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {more > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowLifts((v) => !v)}
+              aria-expanded={showLifts}
+              data-testid="hero-lifts-toggle"
+              className="num -mx-2 flex h-11 items-center gap-1 rounded-sm bg-surface px-2 text-xs font-semibold text-soft press duration-150 hover:bg-surface-hover"
+            >
+              {showLifts ? "Show fewer" : `Show ${more} more`}
+              <CaretDown
+                className={cn("size-4", showLifts && "rotate-180")}
+                aria-hidden
+              />
+            </button>
+          )}
 
           <button
             type="button"
@@ -341,39 +324,17 @@ export function HomeHero() {
           )}
         </div>
 
-        <div className="px-4 py-3">
-          <p className="text-2xs font-medium tracking-widest text-faint uppercase">
-            Or run
-          </p>
-          <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1">
-            {routines.map((r) => {
-              const at = lastPerformed.get(r.id);
-              const isSelected = r.id === selectedId;
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  ref={isSelected ? scrollSelectedIntoView : undefined}
-                  onClick={() => setPicked(r.id)}
-                  aria-pressed={isSelected}
-                  data-testid={`hero-pick-${r.name}`}
-                  className={cn(
-                    "min-h-11 w-36 shrink-0 rounded-sm p-2 text-left transition-colors duration-150",
-                    isSelected
-                      ? "bg-accent-soft"
-                      : "bg-surface-2 hover:bg-surface-hover",
-                  )}
-                >
-                  <span className="line-clamp-2 block text-xs font-medium">
-                    {r.name}
-                  </span>
-                  <span className="num block text-2xs text-faint">
-                    {at == null ? "never run" : formatDaysAgo(at)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="p-4 pt-2">
+          {routines.length > 1 && (
+            <Button
+              variant="ghost"
+              className="w-full"
+              onClick={() => setSwitching(true)}
+              data-testid="hero-switch"
+            >
+              Choose another routine
+            </Button>
+          )}
         </div>
       </section>
       <Button
@@ -388,6 +349,52 @@ export function HomeHero() {
       {startError?.from === "empty" && (
         <p className="mt-2 text-xs text-neg">{startError.message}</p>
       )}
+
+      <ReadinessRow value={readiness} onChange={setReadiness} />
+
+      <Dialog open={switching} onOpenChange={setSwitching}>
+        <DialogContent title="Choose a routine" aria-describedby={undefined}>
+          <ul className="flex flex-col gap-1">
+            {routines.map((r) => {
+              const at = lastPerformed.get(r.id);
+              const isSelected = r.id === selectedId;
+              return (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPicked(r.id);
+                      setSwitching(false);
+                    }}
+                    aria-pressed={isSelected}
+                    data-testid={`hero-pick-${r.name}`}
+                    className={cn(
+                      "flex min-h-14 w-full items-center gap-3 rounded-sm px-3 py-2 text-left transition-colors duration-150",
+                      isSelected
+                        ? "bg-accent-soft"
+                        : "bg-surface-2 hover:bg-surface-hover",
+                    )}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 block text-sm font-medium">
+                        {r.name}
+                      </span>
+                      <span className="num block text-xs text-soft">
+                        {at == null
+                          ? "not done yet"
+                          : `last ${formatDaysAgo(at)}`}
+                      </span>
+                    </span>
+                    {isSelected && (
+                      <Check className="size-4 shrink-0 text-accent-ink" />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

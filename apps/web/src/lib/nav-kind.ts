@@ -4,10 +4,11 @@
 //   tab:   sideways between sections (tab bar, forward-less jumps): cross-fade
 //   null:  no transition (same page, query-only change, redirect replace)
 
+import { TABS } from "./nav";
+
 export type NavKind = "push" | "back" | "tab" | null;
 
-/** The four tab roots (components/app-shell.tsx NAV). */
-const TAB_ROOTS = new Set(["/", "/plan", "/progress", "/you"]);
+const TAB_ROOTS = new Set<string>(TABS.map((t) => t.to));
 
 function depth(pathname: string): number {
   const path = pathname.replace(/\/+$/, "") || "/";

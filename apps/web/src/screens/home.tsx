@@ -6,14 +6,15 @@ import { MuscleMeter, SectionHeader } from "@/components/data";
 import { HomeHero } from "@/components/home-hero";
 import { ImportWorkoutsLink } from "@/components/import-workouts-link";
 import { TodayCoachCard } from "@/components/today-coach-card";
+import { PageHeader } from "@/components/ui/page-header";
 import { rowClass } from "@/components/ui/row";
 import { formatDate } from "@/lib/format";
 import { useAllSessions, useResolvedUserPrefs } from "@/lib/profile-queries";
 import { useRecordsData } from "@/lib/records-queries";
 import { useMuscleMap } from "@/lib/stats-queries";
 
-// Today (redesign F5/§8.1), replacing Home + Train: readiness, the session with
-// its prescription, Start, a compact week meter, the last session. Cut: feed
+// Today: the next workout and Start come first, then the optional check-in, the
+// coach read, a compact week meter and the last session (2026-12-22). Cut: feed
 // placeholder, exercises promo, report promo, streak card (moves to You).
 // Coach cards render when useCoach yields them (J3); none exist while stubbed.
 
@@ -55,13 +56,11 @@ export default function TodayScreen() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold tracking-tight">Today</h1>
-          <p className="num text-xs text-soft">{todayFmt.format(Date.now())}</p>
-        </div>
-        <ImportWorkoutsLink compact />
-      </div>
+      <PageHeader
+        title="Today"
+        sub={todayFmt.format(Date.now())}
+        actions={<ImportWorkoutsLink compact />}
+      />
 
       <HomeHero />
 
@@ -69,7 +68,7 @@ export default function TodayScreen() {
 
       <section className="mt-4 overflow-hidden rounded-md bg-surface">
         <SectionHeader
-          title="This week"
+          title="Hard sets this week"
           to="/progress"
           seeAllLabel="All muscles"
         />
@@ -79,7 +78,12 @@ export default function TodayScreen() {
           </p>
         ) : (
           top.map(([muscle, n]) => (
-            <MuscleMeter key={muscle} label={muscleLabel(muscle)} sets={n} />
+            <MuscleMeter
+              key={muscle}
+              label={muscleLabel(muscle)}
+              sets={n}
+              quiet
+            />
           ))
         )}
       </section>

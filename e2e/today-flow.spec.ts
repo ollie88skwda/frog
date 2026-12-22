@@ -64,6 +64,7 @@ test("Today -> routine -> log sets -> finish -> vs-plan report -> history", asyn
   // Today names the routine, then starts it.
   await page.goto("/");
   await expect(page.getByTestId("home-hero")).toBeVisible();
+  await page.getByTestId("hero-switch").click();
   await page.getByTestId(`hero-pick-${ROUTINE}`).click();
   await expect(page.getByTestId("hero-plan-name")).toHaveText(ROUTINE);
   await page.getByTestId("home-start-btn").click();

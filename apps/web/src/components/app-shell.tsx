@@ -1,8 +1,10 @@
 import { APP_NAME } from "@frog/core";
 import {
   Barbell,
+  CaretRight,
   ChartLineUp,
   ClipboardText,
+  ClockCounterClockwise,
   Moon,
   Play,
   Sun,
@@ -16,12 +18,13 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { NavLink, Outlet, useLocation, useNavigationType } from "react-router";
+import { Link, Outlet, useLocation, useNavigationType } from "react-router";
 import { FrogMark } from "@/components/frog-mark";
 import { IconButton } from "@/components/ui/icon-button";
 import { useChangelogHasUnseen } from "@/lib/changelog-prefs";
 import { m, SLIDE, useReducedMotion, useRouteFade } from "@/lib/motion";
 import { isNative } from "@/lib/native";
+import { TABS, type TabPath, tabFor } from "@/lib/nav";
 import { useActiveSession } from "@/lib/queries";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -35,14 +38,13 @@ const CommandPalette = lazy(() =>
 // only, so the web never loads its chunk.
 const WidgetSync = lazy(() => import("./widget-sync"));
 
-// Four tabs (redesign §7). Labels are always visible; the workout is a
-// full-screen takeover with the tab bar hidden.
-const NAV = [
-  { to: "/", label: "Today", icon: Barbell, end: true, key: null },
-  { to: "/plan", label: "Plan", icon: ClipboardText, key: null },
-  { to: "/progress", label: "Progress", icon: ChartLineUp, key: null },
-  { to: "/you", label: "You", icon: User, key: null },
-];
+const ICONS: Record<TabPath, typeof Barbell> = {
+  "/": Barbell,
+  "/plan": ClipboardText,
+  "/history": ClockCounterClockwise,
+  "/progress": ChartLineUp,
+  "/you": User,
+};
 
 export function AppShell() {
   const { theme, toggle } = useTheme();
@@ -57,19 +59,20 @@ export function AppShell() {
   const hasUnseenChangelog = useChangelogHasUnseen();
 
   const inSession = pathname.startsWith("/session/");
-  // Resume pill: "jump into the live session" lives above the tab bar now.
-  // Today already carries a Resume button in its hero, so the pill skips it.
+  // The live workout stays one tap away on every page. Today already leads
+  // with Resume, so the bar skips it.
   const showResume = active != null && !inSession && pathname !== "/";
+  const current = tabFor(pathname);
   const nav = useMemo(
     () =>
-      NAV.map((item) => ({
+      TABS.map((item) => ({
         ...item,
+        icon: ICONS[item.to],
         // Changelog lives under You, so its unseen dot surfaces there.
         badge: item.to === "/you" && hasUnseenChangelog,
-        // A live session keeps Today lit (it is Today's takeover).
-        active: item.to === "/" && inSession ? true : undefined,
+        active: item.to === current,
       })),
-    [inSession, hasUnseenChangelog],
+    [current, hasUnseenChangelog],
   );
 
   return (
@@ -100,57 +103,47 @@ export function AppShell() {
           </IconButton>
         </div>
 
-        <p className="px-4 pt-2 pb-1 text-2xs font-medium tracking-widest text-faint uppercase">
-          Workspace
-        </p>
-        <nav aria-label="Main" className="flex flex-col gap-1 px-2">
-          {nav.map(
-            ({
-              to,
-              label,
-              icon: Icon,
-              end,
-              key,
-              active: forceActive,
-              badge,
-            }) => (
-              <NavLink
-                key={label}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    "relative flex h-8 items-center gap-2 rounded-sm px-2 text-sm transition-colors duration-150 ease-(--ease-out-quad)",
-                    (forceActive ?? isActive)
-                      ? "text-ink"
-                      : "text-soft hover:bg-surface-hover hover:text-ink",
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    {(forceActive ?? isActive) && (
-                      <NavPill
-                        id="side-pill"
-                        className="rounded-sm bg-surface-active"
-                      />
-                    )}
-                    <span className="relative z-[1] shrink-0">
-                      <Icon className="size-4" />
-                      {badge && (
-                        <span className="absolute top-0 right-0 size-1.5 bg-accent" />
-                      )}
-                    </span>
-                    <span className="relative z-[1] min-w-0 flex-1 truncate">
-                      {label}
-                    </span>
-                    {key && <kbd className="relative z-[1] keycap">{key}</kbd>}
-                  </>
+        <nav aria-label="Main" className="flex flex-col gap-1 px-2 pt-2">
+          {nav.map(({ to, label, icon: Icon, active: isActive, badge }) => (
+            <Link
+              key={to}
+              to={to}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "relative flex h-9 items-center gap-2 rounded-sm px-2 text-sm transition-colors duration-150 ease-(--ease-out-quad)",
+                isActive
+                  ? "text-ink"
+                  : "text-soft hover:bg-surface-hover hover:text-ink",
+              )}
+            >
+              {isActive && (
+                <NavPill
+                  id="side-pill"
+                  className="rounded-sm bg-surface-active"
+                />
+              )}
+              <span className="relative z-[1] shrink-0">
+                <Icon className="size-4" />
+                {badge && (
+                  <span className="absolute top-0 right-0 size-1.5 bg-accent" />
                 )}
-              </NavLink>
-            ),
-          )}
+              </span>
+              <span className="relative z-[1] min-w-0 flex-1 truncate">
+                {label}
+              </span>
+            </Link>
+          ))}
         </nav>
+
+        {showResume && (
+          <Link
+            to={`/session/${active.id}`}
+            className="mx-2 mt-4 flex items-center gap-2 rounded-sm bg-accent p-3 text-sm font-semibold text-on-accent transition-colors duration-150 hover:bg-accent-hover"
+          >
+            <Play className="size-4 shrink-0" weight="fill" />
+            <span className="min-w-0 flex-1 truncate">Resume workout</span>
+          </Link>
+        )}
 
         <div className="mt-auto flex items-center gap-2 px-4 py-3 text-2xs text-faint">
           <kbd className="keycap">⌘K</kbd>
@@ -167,78 +160,70 @@ export function AppShell() {
           // (styles/page-transitions.css names it only while one runs).
           "min-w-0 flex-1 bg-bg outline-none",
           inSession ? "overflow-hidden" : "overflow-y-auto",
-          // Clearance for the floating tab bar; the workout hides the bar, so
+          // Clearance for the tab bar; the workout hides the bar, so
           // its entry panel sits flush with the bottom edge instead.
-          // Clears the tab bar footprint exactly (12px margin + 60px bar); each page's
-          // own pb-6 then leaves the standard 24px above it. With the resume pill
-          // (44px + 8px above the bar) the clearance grows by 52px.
+          // Clears the docked bar exactly (60px, plus 52px while a workout is
+          // live); each page's own pb-6 leaves the standard 24px above it.
           !inSession &&
             (showResume
-              ? "max-md:pb-[calc(7.75rem+env(safe-area-inset-bottom))]"
-              : "max-md:pb-[calc(4.5rem+env(safe-area-inset-bottom))]"),
+              ? "max-md:pb-[calc(7rem+env(safe-area-inset-bottom))]"
+              : "max-md:pb-[calc(3.75rem+env(safe-area-inset-bottom))]"),
         )}
       >
         <Outlet />
       </main>
 
-      {/* Floating island tab bar on small screens (mobile-first logging).
-          Centered, content-width — it doesn't span the viewport. Sits clear of
-          the iOS home indicator via safe-area margin. Every tab shows its
-          label; square corners hold the 0px-radius design language. */}
-      {showResume && (
-        <NavLink
-          to={`/session/${active?.id}`}
-          data-testid="resume-pill"
-          data-vt="resume-pill"
-          className="floating fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex h-11 w-fit items-center gap-2 bg-accent px-4 text-sm font-semibold text-on-accent md:hidden"
-        >
-          <Play className="size-4" weight="fill" /> Resume workout
-        </NavLink>
-      )}
-      <nav
-        aria-label="Main"
+      {/* Phone tab bar: docked, full width, every tab labelled. A live workout
+          is a row joined to its top edge, so it never covers the page. */}
+      <div
         data-vt="tab-bar"
         className={cn(
-          "floating float-in fixed inset-x-0 bottom-0 z-40 mx-auto mb-[calc(0.75rem+env(safe-area-inset-bottom))] flex w-fit items-center gap-2 p-2 md:hidden",
+          "fixed inset-x-0 bottom-0 z-40 bg-raised pb-[env(safe-area-inset-bottom)] shadow-(--shadow-lg) md:hidden",
           inSession && "hidden",
         )}
       >
-        {nav.map(
-          ({ to, label, icon: Icon, end, active: forceActive, badge }) => (
-            <NavLink
-              key={label}
-              to={to}
-              end={end}
-              title={label}
-              className={({ isActive }) =>
-                cn(
-                  "relative flex h-11 min-w-[4.25rem] flex-col items-center justify-center gap-1 px-2 text-2xs font-medium press duration-150",
-                  (forceActive ?? isActive)
-                    ? "text-accent-ink"
-                    : "text-soft active:text-ink",
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  {(forceActive ?? isActive) && (
-                    <NavPill id="tab-pill" className="bg-accent-soft" />
-                  )}
-                  <span className="relative z-[1] shrink-0">
-                    <Icon className="size-5" />
-                    {badge && (
-                      <span className="absolute top-0 right-0 size-1.5 bg-accent" />
-                    )}
-                  </span>
-                  <span className="relative z-[1] leading-none whitespace-nowrap">
-                    {label}
-                  </span>
-                </>
-              )}
-            </NavLink>
-          ),
+        {showResume && (
+          <Link
+            to={`/session/${active.id}`}
+            data-testid="resume-pill"
+            className="flex h-13 items-center gap-3 bg-accent px-4 text-sm font-semibold text-on-accent"
+          >
+            <Play className="size-4 shrink-0" weight="fill" />
+            <span className="shrink-0">Resume workout</span>
+            <span className="min-w-0 flex-1 truncate text-right text-xs font-normal">
+              {active.title}
+            </span>
+            <CaretRight className="size-4 shrink-0" />
+          </Link>
         )}
-      </nav>
+        <nav aria-label="Main" className="mx-auto flex h-15 max-w-lg px-1">
+          {nav.map(({ to, label, icon: Icon, active: isActive, badge }) => (
+            <Link
+              key={to}
+              to={to}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-2xs font-medium press duration-150",
+                isActive ? "text-accent-ink" : "text-soft active:text-ink",
+              )}
+            >
+              <span className="relative flex h-7 w-12 items-center justify-center">
+                {isActive && (
+                  <NavPill
+                    id="tab-pill"
+                    className="rounded-sm bg-accent-soft"
+                  />
+                )}
+                <Icon className="relative z-[1] size-5" />
+                {badge && (
+                  <span className="absolute top-1 right-3 z-[1] size-1.5 bg-accent" />
+                )}
+              </span>
+              <span className="leading-none whitespace-nowrap">{label}</span>
+            </Link>
+          ))}
+        </nav>
+      </div>
 
       <Suspense fallback={null}>
         <CommandPalette />
