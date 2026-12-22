@@ -54,7 +54,7 @@ export function YouScreen() {
   }, [hist]);
 
   const dash = [
-    { label: "Exercises", icon: Barbell, href: "/plan" }, { label: "Statistics", icon: ChartBar, href: "/progress" },
+    { label: "Exercises", icon: Barbell, href: "/plan?s=library" }, { label: "Statistics", icon: ChartBar, href: "/stats" },
     { label: "Measures", icon: Ruler, href: "/measures" }, { label: "Calendar", icon: CalendarDots, href: "/calendar" },
   ];
   const recent = (hist?.rows ?? []).slice(0, 5);
