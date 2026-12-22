@@ -40,7 +40,8 @@ fn session_view_parity() {
         let exp = &c["output"];
         let v = session::get(&src, &env(), sid).unwrap().unwrap();
         let blocks: Vec<Value> = v.blocks.iter().map(|b| {
-            let ghost = serde_json::to_value(&b.ghost).unwrap();
+            // raw read matches the web; the session view drops warm-ups on purpose (see views_prefill_rir.rs)
+            let ghost = serde_json::to_value(session::ghost(&src, &b.exercise.id, &b.id, None)).unwrap();
             json!({"id": b.id, "ghost": ghost, "nudge": b.nudge, "of": b.prefill.of, "done": b.prefill.done, "pr": serde_json::to_value(&b.pr).unwrap()})
         }).collect();
         // compare ghost with otherSide null normalised; plan compared separately below

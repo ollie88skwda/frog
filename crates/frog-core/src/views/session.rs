@@ -161,16 +161,21 @@ fn group_sets<'a>(sets: &[&'a SetLog]) -> Vec<Vec<&'a SetLog>> {
     groups
 }
 
-fn latest_prior_block<'a>(src: &'a dyn ViewSource, exercise_id: &str, exclude: &str, routine_id: Option<&str>) -> Option<&'a SessionExercise> {
+fn prior_blocks<'a>(src: &'a dyn ViewSource, exercise_id: &str, exclude: &str, routine_id: Option<&str>) -> Vec<&'a SessionExercise> {
     let mut cands = src.blocks_of_exercise(exercise_id);
     cands.sort_by(|a, b| b.created_at.cmp(&a.created_at).then(b.id.cmp(&a.id)));
-    cands.into_iter().find(|b| {
+    cands.retain(|b| {
         b.id != exclude
             && match routine_id {
                 None => true,
                 Some(r) => src.session(&b.session_id).map_or(false, |s| s.routine_id.as_deref() == Some(r)),
             }
-    })
+    });
+    cands
+}
+
+fn latest_prior_block<'a>(src: &'a dyn ViewSource, exercise_id: &str, exclude: &str, routine_id: Option<&str>) -> Option<&'a SessionExercise> {
+    prior_blocks(src, exercise_id, exclude, routine_id).into_iter().next()
 }
 
 /// Most recent RIR the user ever logged for this exercise (working sets, newest block first, last set first).
@@ -193,8 +198,22 @@ pub fn prefill_rir(session_prev: Option<f64>, ghost_rir: Option<f64>, plan_rir: 
 
 pub fn ghost(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str, routine_id: Option<&str>) -> Vec<GhostSet> {
     let Some(b) = latest_prior_block(src, exercise_id, exclude_block, routine_id) else { return vec![] };
-    let sets = src.sets_of_block(&b.id);
-    group_sets(&sets)
+    ghost_sets(&src.sets_of_block(&b.id))
+}
+
+/// Last time's working sets, for the session screen. Warm-ups never count as "last time": the newest prior block that
+/// has a working set wins, and its warm-ups are left out. (`ghost` above stays the raw web-parity read.)
+pub fn working_ghost(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str, routine_id: Option<&str>) -> Vec<GhostSet> {
+    prior_blocks(src, exercise_id, exclude_block, routine_id)
+        .into_iter()
+        .map(|b| src.sets_of_block(&b.id).into_iter().filter(|s| s.set_type != "warmup").collect::<Vec<_>>())
+        .find(|sets| !sets.is_empty())
+        .map(|sets| ghost_sets(&sets))
+        .unwrap_or_default()
+}
+
+fn ghost_sets(sets: &[&SetLog]) -> Vec<GhostSet> {
+    group_sets(sets)
         .into_iter()
         .map(|g| {
             let mut left = ghost_of(g[0]);
@@ -274,7 +293,7 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
         vec![]
     };
     let routine_scope = if src.user_prefs().and_then(|p| p.previous_values_scope.as_deref()) == Some("routine") { session.routine_id.as_deref() } else { None };
-    let ghost = ghost(src, &b.exercise_id, &b.id, routine_scope);
+    let ghost = working_ghost(src, &b.exercise_id, &b.id, routine_scope);
     let groups = group_sets(&sets_rows);
     let done = groups.len() as i64;
     let seed_n = if seeds.is_empty() { plan.as_ref().and_then(|p| p.sets).unwrap_or(0.0) as usize } else { seeds.len() };
@@ -283,8 +302,10 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
     let nudge = drift_nudge(&working.iter().map(|s| (rir_of(s), s.planned_rir_min, s.planned_rir_max)).collect::<Vec<_>>());
     let prefill = {
         let next_no = sets_rows.iter().map(|s| s.set_no + 1).max().unwrap_or(0);
-        let prev_working = sets_rows.iter().rev().find(|s| s.set_type != "warmup").or(sets_rows.last());
-        let g_rir = if ghost.is_empty() { None } else { ghost[(done as usize).min(ghost.len() - 1)].rir };
+        // a warm-up is only the source when there is no working set, last time or plan to go by
+        let prev_working = sets_rows.iter().rev().find(|s| s.set_type != "warmup").or(if ghost.is_empty() && plan.is_none() { sets_rows.last() } else { None });
+        let work_done = group_sets(&sets_rows).iter().filter(|g| g[0].set_type != "warmup").count();
+        let g_rir = if ghost.is_empty() { None } else { ghost[work_done.min(ghost.len() - 1)].rir };
         let plan_rir = planned.get(done as usize).and_then(|p| p.rir_min).or_else(|| plan.as_ref().and_then(|p| p.rir_min));
         let hist = if prev_working.and_then(|l| rir_of(l)).or(g_rir).or(plan_rir).is_some() { None } else { history_rir(src, &b.exercise_id, &b.id) };
         let (rir, rir_source) = prefill_rir(prev_working.and_then(|l| rir_of(l)), g_rir, plan_rir, hist);
@@ -292,7 +313,7 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
         let pf = if let Some(l) = prev_working {
             Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: l.weight_kg, reps: l.reps, rir, rir_source, duration_sec: l.duration_sec, distance_m: l.distance_m, source: "last-set".into(), done, of: Some(of) }
         } else if !ghost.is_empty() {
-            let g = &ghost[(done as usize).min(ghost.len() - 1)];
+            let g = &ghost[work_done.min(ghost.len() - 1)];
             Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: g.weight_kg, reps: g.reps, rir, rir_source, duration_sec: g.duration_sec, distance_m: g.distance_m, source: "ghost".into(), done, of: Some(of) }
         } else if let Some(p) = &plan {
             Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: p.load_kg, reps: p.reps_min, rir, rir_source, duration_sec: None, distance_m: None, source: "plan".into(), done, of: Some(of) }

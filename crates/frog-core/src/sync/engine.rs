@@ -138,11 +138,14 @@ fn err(code: &str, op: &str, msg: String, kind: &str, retry_safe: bool, next: &s
 impl SyncEngine {
     pub fn new(store: Arc<dyn SyncStore>, http: Arc<dyn HttpTransport>, cfg: EngineConfig) -> Self {
         let batch = cfg.max_batch;
+        // The first download may have finished in an earlier launch: never report it as pending again.
+        let mut status = SyncStatus::initial();
+        status.snapshot.done = store.meta_get("snapshotDone").ok().flatten().as_deref() == Some("1");
         Self {
             store,
             http,
             cfg,
-            shared: Mutex::new(Shared { status: SyncStatus::initial(), backoff: Backoff::new(0x5EED_F409), next_allowed_at: 0, batch }),
+            shared: Mutex::new(Shared { status, backoff: Backoff::new(0x5EED_F409), next_allowed_at: 0, batch }),
             run_lock: Mutex::new(()),
             on_change: Mutex::new(None),
             on_status: Mutex::new(None),
