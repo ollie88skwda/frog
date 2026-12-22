@@ -32,11 +32,11 @@ export function PlanScreen() {
       <View testID="plan-program-card" style={{ backgroundColor: c.surface, borderRadius: 12, padding: 16, gap: 8 }}>
         {prog ? (
           <>
-            <Text variant="caption" tone="secondary" weight="medium">ACTIVE PROGRAM</Text>
-            <Text variant="heading" numberOfLines={1}>{folder?.name ?? "Your program"}</Text>
+            <Text variant="caption" tone="secondary" weight="semibold" style={{ letterSpacing: 1.3 }}>ACTIVE PROGRAM</Text>
+            <Text variant="title" numberOfLines={1}>{folder?.name ?? "Your program"}</Text>
             <Text variant="label" tone="secondary">{inRotation} routine{inRotation === 1 ? "" : "s"} in rotation</Text>
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button testID="plan-trainer-btn" label="Trainer" kind="ink" onPress={() => router.push("/trainer")} />
+              <Button testID="plan-trainer-btn" label="Trainer" kind="ghost" onPress={() => router.push("/trainer")} />
               <Button testID="plan-build-btn" label="Rebuild" kind="ghost" icon={<CaretRight size={18} color={c.text} />} onPress={() => router.push("/programs/build")} />
             </View>
           </>
@@ -48,7 +48,7 @@ export function PlanScreen() {
           </>
         )}
       </View>
-      <SegBar prefix="plan-segment" value={seg} onChange={setSeg} options={[{ value: "routines", label: "Routines" }, { value: "library", label: "Library" }, { value: "programs", label: "Programs" }]} />
+      <SegBar prefix="plan-segment" value={seg} onChange={setSeg} options={[{ value: "programs", label: "Program" }, { value: "routines", label: "Routines" }, { value: "library", label: "Library" }]} />
     </View>
   );
 
