@@ -163,7 +163,7 @@ const STATIC_ROUTES: [string, string][] = [
   ["plan-routines", "/plan?s=routines"],
   ["plan-library", "/plan?s=library"],
   ["plan-build", "/plan/build"],
-  ["progress-coach", "/progress?s=coach"],
+  ["progress-overview", "/progress"],
   ["progress-volume", "/progress?s=volume"],
   ["progress-strength", "/progress?s=strength"],
   ["progress-effort", "/progress?s=effort"],

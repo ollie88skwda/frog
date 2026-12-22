@@ -30,7 +30,8 @@ function claimReload(): boolean {
  * The dev-only lazies in app.tsx stay on bare `lazy()`: they never ship, and
  * their dead-branch shape is what scripts/check-bundle.ts gates.
  */
-export function lazyRoute<T extends ComponentType>(
+// biome-ignore lint/suspicious/noExplicitAny: same bound as React.lazy, so a lazy section keeps its props
+export function lazyRoute<T extends ComponentType<any>>(
   load: () => Promise<{ default: T }>,
 ) {
   return lazy(async () => {

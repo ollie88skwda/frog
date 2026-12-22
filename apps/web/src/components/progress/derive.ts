@@ -30,10 +30,10 @@ const DAY = 86_400_000;
 
 export type ProgressScope = "all" | "90d" | "30d" | "last";
 export const PROGRESS_SCOPES: { value: ProgressScope; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "90d", label: "90 d" },
-  { value: "30d", label: "30 d" },
-  { value: "last", label: "Last" },
+  { value: "all", label: "All time" },
+  { value: "90d", label: "Last 90 days" },
+  { value: "30d", label: "Last 30 days" },
+  { value: "last", label: "Last workout" },
 ];
 
 /** Sessions inside a scope ("last" = the most recent session only). */

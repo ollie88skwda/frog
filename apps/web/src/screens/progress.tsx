@@ -1,35 +1,40 @@
-// Progress tab (F6): scope chips, six tiles, one segmented single-scroll body.
-// Merges the old stats/findings/calendar/measures views; those routes redirect
-// here via J6's app.tsx (see PR body). Section is the `?s=` search param.
-import { useMemo } from "react";
+// Progress tab: tabs directly under the title, Overview first. The section is
+// the `?s=` search param; "lab" is Findings' key so old links keep working, and
+// the retired "coach" falls through to Overview.
+import { useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router";
-import { InfoNote, ScopeChips, SectionHeader } from "@/components/data";
+import { InfoNote } from "@/components/data";
 import {
   PROGRESS_SCOPES,
   type ProgressScope,
 } from "@/components/progress/derive";
+import { Pick } from "@/components/progress/pick";
 import {
   BodySection,
-  CoachSection,
   EffortSection,
   LabSection,
   OverviewTiles,
+  Reports,
   StrengthSection,
   VolumeSection,
 } from "@/components/progress/sections";
 import { useProgressData } from "@/components/progress/use-progress";
 import { ChipGroup, ChipItem } from "@/components/ui/chip";
+import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
 import { FadeSwap } from "@/lib/motion";
 
 const SECTIONS = [
-  ["coach", "Coach"],
-  ["volume", "Volume"],
+  ["overview", "Overview"],
   ["strength", "Strength"],
+  ["volume", "Volume"],
   ["effort", "Effort"],
   ["body", "Body"],
-  ["lab", "Lab"],
+  ["lab", "Findings"],
 ] as const;
+const SCOPE_LABELS = Object.fromEntries(
+  PROGRESS_SCOPES.map((s) => [s.value, s.label]),
+) as Record<ProgressScope, string>;
 type SectionKey = (typeof SECTIONS)[number][0];
 
 // Explanations live behind the info icon so each section opens on its data.
@@ -57,7 +62,7 @@ export default function ProgressScreen() {
   const [params, setParams] = useSearchParams();
   const d = useProgressData();
   const section: SectionKey =
-    SECTIONS.find(([k]) => k === params.get("s"))?.[0] ?? "strength";
+    SECTIONS.find(([k]) => k === params.get("s"))?.[0] ?? "overview";
   const scope = (PROGRESS_SCOPES.find((s) => s.value === params.get("scope"))
     ?.value ?? "all") as ProgressScope;
   const now = useMemo(() => Date.now(), []);
@@ -67,16 +72,40 @@ export default function ProgressScreen() {
     setParams(next, { replace: true });
   };
 
+  // Six tabs run past a phone's edge: keep the chosen one in view.
+  const tabs = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run per tab
+  useEffect(() => {
+    tabs.current
+      ?.querySelector('[data-state="on"]')
+      ?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [section]);
+
+  const info = SECTION_INFO[section] && (
+    <InfoNote title={`About ${section === "lab" ? "findings" : section}`}>
+      {SECTION_INFO[section]?.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </InfoNote>
+  );
+
   return (
     <div className="mx-auto max-w-2xl pb-6" data-testid="progress-screen">
-      <div className="sticky top-0 z-10 bg-bg px-4 pt-4 pb-2">
-        <h1 className="text-xl font-bold tracking-tight">Progress</h1>
-        <ScopeChips
-          className="mt-2 flex-nowrap overflow-x-auto"
-          value={scope}
-          onChange={(v) => set("scope", v)}
-          options={PROGRESS_SCOPES}
-        />
+      <div className="sticky top-0 z-10 bg-bg pt-4 pb-3">
+        <PageHeader title="Progress" className="px-4" />
+        <ChipGroup
+          ref={tabs}
+          value={section}
+          onValueChange={(v) => v && set("s", v)}
+          aria-label="Progress section"
+          className="mt-2 flex-nowrap overflow-x-auto px-4"
+        >
+          {SECTIONS.map(([k, label]) => (
+            <ChipItem key={k} value={k} data-testid={`progress-seg-${k}`}>
+              {label}
+            </ChipItem>
+          ))}
+        </ChipGroup>
       </div>
       <QueryState
         isLoading={d.isLoading}
@@ -84,36 +113,38 @@ export default function ProgressScreen() {
         error={d.error}
         onRetry={d.refetch}
       >
-        <OverviewTiles d={d} scope={scope} now={now} go={(s) => set("s", s)} />
-        <div className="px-4 pt-4">
-          <ChipGroup
-            value={section}
-            onValueChange={(v) => v && set("s", v)}
-            aria-label="Progress section"
-            className="flex-nowrap overflow-x-auto"
-          >
-            {SECTIONS.map(([k, label]) => (
-              <ChipItem key={k} value={k} data-testid={`progress-seg-${k}`}>
-                {label}
-              </ChipItem>
-            ))}
-          </ChipGroup>
-        </div>
-        <SectionHeader
-          title={SECTIONS.find(([k]) => k === section)?.[1] ?? ""}
-          action={
-            SECTION_INFO[section] && (
-              <InfoNote title={`About ${section}`}>
-                {SECTION_INFO[section]?.map((line) => (
-                  <p key={line}>{line}</p>
-                ))}
-              </InfoNote>
-            )
-          }
-        />
+        <h2 className="sr-only">
+          {SECTIONS.find(([k]) => k === section)?.[1]}
+        </h2>
+        {(section === "strength" || section === "effort") && (
+          <div className="flex items-center justify-between gap-2 px-4 pb-2">
+            <Pick
+              options={PROGRESS_SCOPES.map((s) => s.value)}
+              value={scope}
+              onChange={(v) => set("scope", v)}
+              labels={SCOPE_LABELS}
+              label="Time range"
+              testId="progress-scope"
+            />
+            {info}
+          </div>
+        )}
+        {section === "lab" && (
+          <div className="flex items-center justify-between gap-2 px-4 pb-2">
+            <p className="text-xs text-soft">Correlation, not causation</p>
+            {info}
+          </div>
+        )}
         <FadeSwap swapKey={section}>
-          {section === "coach" && <CoachSection />}
-          {section === "volume" && <VolumeSection d={d} now={now} />}
+          {section === "overview" && (
+            <>
+              <OverviewTiles d={d} now={now} go={(s) => set("s", s)} />
+              <Reports />
+            </>
+          )}
+          {section === "volume" && (
+            <VolumeSection d={d} now={now} info={info} />
+          )}
           {section === "strength" && (
             <StrengthSection d={d} scope={scope} now={now} />
           )}

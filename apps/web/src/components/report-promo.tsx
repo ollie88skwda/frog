@@ -130,10 +130,8 @@ function PromoCard({
           {icon}
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium text-ink">
-            {label}
-          </span>
-          <span className="block truncate text-2xs text-soft">{sub}</span>
+          <span className="block text-sm font-medium text-ink">{label}</span>
+          <span className="block text-xs text-soft">{sub}</span>
         </span>
       </Link>
       <IconButton

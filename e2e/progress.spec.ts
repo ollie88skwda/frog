@@ -93,7 +93,7 @@ async function seedLift(
   );
 }
 
-test("overview tiles and all six sections render with honest copy", async ({
+test("overview tiles and every section render with honest copy", async ({
   page,
 }) => {
   await seedLift(page, `Prog Lift ${Date.now()}`, 3, { rir: 2 });
@@ -113,7 +113,7 @@ test("overview tiles and all six sections render with honest copy", async ({
     await expect(tiles).toContainText(label);
 
   // Every segment is reachable and selecting it writes ?s=.
-  for (const seg of ["coach", "volume", "strength", "effort", "body", "lab"]) {
+  for (const seg of ["strength", "volume", "effort", "body", "lab"]) {
     await page.getByTestId(`progress-seg-${seg}`).click();
     await expect(page).toHaveURL(new RegExp(`s=${seg}`));
     await expect(page.getByTestId("progress-screen")).toBeVisible();
@@ -124,11 +124,31 @@ test("overview tiles and all six sections render with honest copy", async ({
   await page.getByRole("button", { name: "About strength" }).click();
   await expect(page.getByRole("dialog")).toContainText("Brzycki with RIR");
   await page.keyboard.press("Escape");
-  // Lab states its caveat plainly when there is nothing to find yet.
-  await page.getByTestId("progress-seg-lab").click();
-  await expect(page.getByTestId("progress-screen")).toContainText(
-    /Consistency calendar/,
+  // The time range only sits where it changes something.
+  await expect(page.getByTestId("progress-scope")).toBeVisible();
+  await page.getByTestId("progress-seg-volume").click();
+  await expect(page.getByTestId("progress-scope")).toHaveCount(0);
+
+  // Volume carries the longer view: sets over time, split, any past week.
+  await page.getByTestId("spm-gran").click();
+  await page.getByRole("option", { name: "Monthly" }).click();
+  await expect(page.getByTestId("stats-sets-per-muscle")).toContainText(
+    "Total sets per month",
   );
+  await expect(page.getByTestId("distribution-totals")).toContainText("Sets");
+  const week = await page.getByTestId("week-range").textContent();
+  await page.getByTestId("week-prev").click();
+  await expect(page.getByTestId("week-range")).not.toHaveText(week ?? "");
+
+  // The old coach link lands on Overview, which lists every report.
+  await page.goto("/progress?s=coach");
+  await expect(tiles).toBeVisible();
+  for (const name of [
+    "Monthly report",
+    "Year in review",
+    "Consistency calendar",
+  ])
+    await expect(page.getByRole("link", { name })).toBeVisible();
 });
 
 test("a seeded lift shows in Strength and opens its Lift page", async ({

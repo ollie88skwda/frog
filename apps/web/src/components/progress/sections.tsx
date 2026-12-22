@@ -4,6 +4,7 @@ import {
   computeStreak,
   confidenceLevel,
   FIRST_WEEKDAY,
+  formatLength,
   HARD_SET_MAX_RIR,
   muscleLabel,
   roundBodyweightDisplay,
@@ -12,7 +13,8 @@ import {
   volumeConfidence,
   weeklyBodyweightRatePct,
 } from "@frog/core";
-import { useMemo, useState } from "react";
+import { CaretRight } from "@phosphor-icons/react";
+import { Suspense, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { HumanBodyHeatmap } from "@/components/charts/human-body-heatmap";
 import {
@@ -21,17 +23,20 @@ import {
   EmptyState,
   InfoNote,
   MuscleMeter,
+  SectionHeader,
   Spark,
   SparkRow,
   StatTile,
   TierBadge,
 } from "@/components/data";
-import { ChipGroup, ChipItem, ToggleChip } from "@/components/ui/chip";
+import { ReportPromo } from "@/components/report-promo";
+import { ToggleChip } from "@/components/ui/chip";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { rowClass } from "@/components/ui/row";
 import { computeFindings } from "@/lib/findings";
+import { lazyRoute } from "@/lib/lazy-route";
 import { useFindingsData, useMetrics } from "@/lib/queries";
-import { useUnit } from "@/lib/settings";
+import { useMeasurementUnit, useUnit } from "@/lib/settings";
 import {
   bodyweightEntries,
   lastRirs,
@@ -47,14 +52,19 @@ import {
   volumeRows,
   weeklyHardSets,
 } from "./derive";
+import { Pick } from "./pick";
 import type { ProgressData } from "./use-progress";
+
+const VolumeTrends = lazyRoute(
+  () => import("@/components/progress/volume-trends"),
+);
 
 const DAY = 86_400_000;
 const pctText = (n: number) => `${Math.round(n)}%`;
 
 function Block({ children }: { children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-md bg-surface">{children}</div>
+    <div className="mx-4 overflow-hidden rounded-md bg-surface">{children}</div>
   );
 }
 
@@ -76,15 +86,14 @@ function mainLifts(
 // ── Overview tiles (F6): every tile carries a basis label and n ─────────────
 export function OverviewTiles({
   d,
-  scope,
   now,
   go,
 }: {
   d: ProgressData;
-  scope: ProgressScope;
   now: number;
   go: (section: string) => void;
 }) {
+  const navigate = useNavigate();
   const { unit } = useUnit();
   const vol = useMemo(
     () => volumeRows(d.history, d.muscles, "7d", now, d.rirMax),
@@ -116,9 +125,10 @@ export function OverviewTiles({
       avg: averageConfidence(scores),
     };
   }, [d.history, now]);
-  const cov = rirCoverage(scopeSessions(d.history, scope, now));
+  const cov = rirCoverage(d.history);
   const bw = bodyweightEntries(d.measurements);
   const avg = bodyweightAverage7d(bw, now);
+  const shownKg = avg.kg ?? bw[bw.length - 1]?.kg ?? null;
   const rate = weeklyBodyweightRatePct(bw, now);
   const streak = computeStreak(
     d.history.map((s) => s.startedAt),
@@ -173,6 +183,7 @@ export function OverviewTiles({
             <p className="num text-soft">n={sessions7} sessions</p>
           </>
         }
+        onClick={() => navigate("/history")}
       />
       <StatTile
         emphasis
@@ -211,7 +222,7 @@ export function OverviewTiles({
         basis="of working sets"
         info={
           <>
-            <p>Share of working sets in this scope that have an RIR logged.</p>
+            <p>Share of working sets that have an RIR logged.</p>
             <p className="num text-soft">n={cov.n} sets</p>
           </>
         }
@@ -221,11 +232,11 @@ export function OverviewTiles({
         emphasis
         label="Bodyweight"
         value={
-          avg.kg == null
+          shownKg == null
             ? "–"
-            : toDisplayWeight(roundBodyweightDisplay(avg.kg), unit)
+            : toDisplayWeight(roundBodyweightDisplay(shownKg), unit)
         }
-        unit={avg.kg == null ? undefined : unitLabel(unit)}
+        unit={shownKg == null ? undefined : unitLabel(unit)}
         delta={
           rate == null ? undefined : (
             <DeltaChip
@@ -237,7 +248,13 @@ export function OverviewTiles({
             />
           )
         }
-        basis={avg.kg == null ? "7-day avg · need 4 weigh-ins" : "7-day avg"}
+        basis={
+          avg.kg != null
+            ? "7-day avg"
+            : shownKg != null
+              ? "last weigh-in"
+              : "no weigh-ins yet"
+        }
         info={<BodyweightInfo avg={avg} />}
         onClick={() => go("body")}
       />
@@ -253,9 +270,33 @@ export function OverviewTiles({
             <p className="num text-soft">n={d.history.length} sessions</p>
           </>
         }
-        onClick={() => go("lab")}
+        onClick={() => navigate("/calendar")}
       />
     </div>
+  );
+}
+
+/** The reports, under the tiles: the timely notice first, then every report. */
+export function Reports() {
+  return (
+    <>
+      <div className="px-4">
+        <ReportPromo />
+      </div>
+      <SectionHeader title="Reports" />
+      <Block>
+        {[
+          ["/stats/monthly", "Monthly report"],
+          ["/stats/year", "Year in review"],
+          ["/calendar", "Consistency calendar"],
+        ].map(([to, label]) => (
+          <Link key={to} to={to} className={rowClass()}>
+            <span className="text-sm">{label}</span>
+            <CaretRight className="size-4 text-soft" />
+          </Link>
+        ))}
+      </Block>
+    </>
   );
 }
 
@@ -290,64 +331,78 @@ export function StrengthSection({
     );
   const minAt = scopeSessions(d.history, scope, now)[0]?.startedAt ?? 0;
   return (
-    <Block>
-      {lifts.map(({ id, s, v }) => {
-        const pts = s.points.filter((p) => p.at >= minAt).map((p) => p.e1rm);
-        const name = d.names.get(id) ?? "Exercise";
-        if (v.kind !== "status")
+    <>
+      <p className="px-4 pb-2 text-xs text-soft">
+        Estimated max, {unitLabel(unit)}. The arrow compares it with your last 6
+        sessions.
+      </p>
+      <Block>
+        {lifts.map(({ id, s, v }) => {
+          const pts = s.points.filter((p) => p.at >= minAt).map((p) => p.e1rm);
+          const name = d.names.get(id) ?? "Exercise";
+          if (v.kind !== "status")
+            return (
+              <SparkRow
+                key={id}
+                title={name}
+                sub={
+                  v.kind === "not_estimable"
+                    ? "needs 10 or fewer total reps"
+                    : v.note
+                }
+                value={
+                  <span className="text-xs text-soft">{verdictWord(v)}</span>
+                }
+                onClick={() => navigate(`/exercises/${id}`)}
+              />
+            );
+          const last = s.points[s.points.length - 1].e1rm;
+          const st = v.status;
           return (
             <SparkRow
               key={id}
               title={name}
               sub={
-                v.kind === "not_estimable"
-                  ? "needs 10 or fewer total reps"
-                  : v.note
+                v.score
+                  ? `${verdictWord(v)} · ${v.score.pct}%${v.score.level === "low" ? " tentative" : ""}`
+                  : `${verdictWord(v)} · n=${st.n}`
               }
+              points={pts}
+              confidence={v.rough ? "low" : "ok"}
               value={
-                <span className="text-xs text-soft">{verdictWord(v)}</span>
+                <span className="num text-sm font-semibold">
+                  {toDisplayWeight(Math.round(last * 2) / 2, unit)}
+                </span>
+              }
+              delta={
+                st.deltaPct == null ? undefined : (
+                  <DeltaChip
+                    delta={st.deltaPct}
+                    noise={10}
+                    unit="%"
+                    basis="vs your last 6 sessions' median"
+                  />
+                )
               }
               onClick={() => navigate(`/exercises/${id}`)}
             />
           );
-        const last = s.points[s.points.length - 1].e1rm;
-        const st = v.status;
-        return (
-          <SparkRow
-            key={id}
-            title={name}
-            sub={
-              v.score
-                ? `${verdictWord(v)} · ${v.score.pct}%${v.score.level === "low" ? " tentative" : ""}`
-                : `${verdictWord(v)} · n=${st.n}`
-            }
-            points={pts}
-            confidence={v.rough ? "low" : "ok"}
-            value={
-              <span className="num text-sm font-semibold">
-                {toDisplayWeight(Math.round(last * 2) / 2, unit)}
-              </span>
-            }
-            delta={
-              st.deltaPct == null ? undefined : (
-                <DeltaChip
-                  delta={st.deltaPct}
-                  noise={10}
-                  unit="%"
-                  basis="vs your last 6 sessions' median"
-                />
-              )
-            }
-            onClick={() => navigate(`/exercises/${id}`)}
-          />
-        );
-      })}
-    </Block>
+        })}
+      </Block>
+    </>
   );
 }
 
 // ── Volume (F3 full): rolling window, contributions sheet, heat-map toggle ──
-export function VolumeSection({ d, now }: { d: ProgressData; now: number }) {
+export function VolumeSection({
+  d,
+  now,
+  info,
+}: {
+  d: ProgressData;
+  now: number;
+  info?: React.ReactNode;
+}) {
   const [win, setWin] = useState<VolumeWindow>("7d");
   const [heat, setHeat] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -383,23 +438,25 @@ export function VolumeSection({ d, now }: { d: ProgressData; now: number }) {
   }, [r.rows, d.history, d.muscles, now, d.rirMax]);
   return (
     <>
-      <div className="flex items-center gap-1 px-4">
-        <ChipGroup
+      <div className="flex items-center justify-between gap-2 px-4">
+        <Pick
+          options={["7d", "prev7d", "4wk"]}
           value={win}
-          onValueChange={(v) => v && setWin(v as VolumeWindow)}
-          aria-label="Window"
-        >
-          <ChipItem value="7d">7 days</ChipItem>
-          <ChipItem value="prev7d">Prior 7</ChipItem>
-          <ChipItem value="4wk">4-wk avg</ChipItem>
-        </ChipGroup>
-        <ToggleChip
-          pressed={heat}
-          onClick={() => setHeat((h) => !h)}
-          className="ml-auto"
-        >
-          Body map
-        </ToggleChip>
+          onChange={setWin}
+          labels={{
+            "7d": "Last 7 days",
+            prev7d: "The 7 before",
+            "4wk": "4-week average",
+          }}
+          label="Time range"
+          testId="volume-window"
+        />
+        <span className="flex items-center gap-2">
+          <ToggleChip pressed={heat} onClick={() => setHeat((h) => !h)}>
+            Body map
+          </ToggleChip>
+          {info}
+        </span>
       </div>
       {heat && (
         <div className="mx-4 mt-2 rounded-md bg-surface p-3">
@@ -491,6 +548,11 @@ export function VolumeSection({ d, now }: { d: ProgressData; now: number }) {
           </ul>
         </DialogContent>
       </Dialog>
+      {d.history.length > 0 && (
+        <Suspense fallback={null}>
+          <VolumeTrends history={d.history} muscleMap={d.muscles} now={now} />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -584,9 +646,11 @@ function BodyweightInfo({ avg }: { avg: { kg: number | null; n: number } }) {
 
 export function BodySection({ d, now }: { d: ProgressData; now: number }) {
   const { unit } = useUnit();
+  const { measurementUnit } = useMeasurementUnit();
   const entries = bodyweightEntries(d.measurements);
   const avg = bodyweightAverage7d(entries, now);
   const rate = weeklyBodyweightRatePct(entries, now);
+  const shownKg = avg.kg ?? entries[entries.length - 1]?.kg ?? null;
   const chrono = [...d.measurements].reverse();
   return (
     <>
@@ -595,15 +659,17 @@ export function BodySection({ d, now }: { d: ProgressData; now: number }) {
           title="Bodyweight"
           sub={
             avg.kg == null
-              ? "need 4 weigh-ins"
+              ? entries.length
+                ? "last weigh-in"
+                : "no weigh-ins yet"
               : `7-day avg${rate == null ? "" : ` · ${rate > 0 ? "+" : ""}${rate.toFixed(2)}%/wk`}`
           }
           points={entries.slice(-20).map((e) => e.kg)}
           value={
             <span className="num text-sm font-semibold">
-              {avg.kg == null
+              {shownKg == null
                 ? "–"
-                : toDisplayWeight(roundBodyweightDisplay(avg.kg), unit)}
+                : `${toDisplayWeight(roundBodyweightDisplay(shownKg), unit)} ${unitLabel(unit)}`}
             </span>
           }
           delta={
@@ -624,7 +690,9 @@ export function BodySection({ d, now }: { d: ProgressData; now: number }) {
               points={pts.slice(-20)}
               value={
                 <span className="num text-sm font-semibold">
-                  {pts.length ? `${pts[pts.length - 1]} cm` : "–"}
+                  {pts.length
+                    ? formatLength(pts[pts.length - 1], measurementUnit)
+                    : "–"}
                 </span>
               }
             />
@@ -643,7 +711,7 @@ export function BodySection({ d, now }: { d: ProgressData; now: number }) {
   );
 }
 
-// ── Lab: condition findings, calendar, recaps ───────────────────────────────
+// ── Findings: what lined up with better sessions, and what is on the way ───────────────────────────────
 export function LabSection() {
   const fq = useFindingsData();
   const mq = useMetrics();
@@ -653,6 +721,18 @@ export function LabSection() {
   );
   const { unit } = useUnit();
   const [open, setOpen] = useState<(typeof f.conditions)[number] | null>(null);
+  const countdowns = [
+    ...f.conditionCountdowns.map((c) => ({
+      key: c.conditionId,
+      name: c.conditionName,
+      more: c.sessionsNeeded,
+    })),
+    ...f.countdowns.map((c) => ({
+      key: c.exerciseId,
+      name: c.exerciseName,
+      more: c.sessionsNeeded,
+    })),
+  ];
   return (
     <>
       <Block>
@@ -672,7 +752,7 @@ export function LabSection() {
               <span className="block truncate text-sm font-semibold">
                 {c.outcome.type === "e1rm"
                   ? `${c.outcome.exerciseName} e1RM`
-                  : "Session"}
+                  : "Session volume"}
               </span>
               <span className="text-sm">
                 <span className="num font-semibold">
@@ -695,23 +775,21 @@ export function LabSection() {
           ))
         )}
       </Block>
-      {f.conditionCountdowns.length > 0 && (
-        <p className="px-4 pt-2 text-2xs text-soft">
-          Log {f.conditionCountdowns[0].conditionName} on more sessions and a
-          first guess appears here.
-        </p>
+      {countdowns.length > 0 && (
+        <>
+          <SectionHeader title="On the way" />
+          <Block>
+            {countdowns.map((c) => (
+              <div key={c.key} className={rowClass({ interactive: false })}>
+                <span className="min-w-0 text-sm">{c.name}</span>
+                <span className="num shrink-0 text-xs text-soft">
+                  {c.more} more {c.more === 1 ? "session" : "sessions"}
+                </span>
+              </div>
+            ))}
+          </Block>
+        </>
       )}
-      <div className="mt-3 flex flex-col gap-2 overflow-hidden rounded-md bg-surface">
-        {[
-          ["/calendar", "Consistency calendar"],
-          ["/stats/monthly", "Monthly report"],
-          ["/stats/year", "Year in review"],
-        ].map(([to, label]) => (
-          <Link key={to} to={to} className={rowClass()}>
-            <span className="text-sm">{label}</span>
-          </Link>
-        ))}
-      </div>
       <Dialog open={open != null} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent
           title={open ? `${open.conditionName} finding` : ""}
@@ -751,16 +829,6 @@ export function LabSection() {
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-// ── Coach (F4): renders "coming" until J3 merges ────────────────────────────
-export function CoachSection() {
-  return (
-    <EmptyState
-      title="Weekly review is coming"
-      need="Once the coach lands, this shows last week's review: what moved, what to change, and the rule behind it."
-    />
   );
 }
 
