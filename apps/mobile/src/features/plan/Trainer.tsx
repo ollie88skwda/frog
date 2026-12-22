@@ -1,5 +1,5 @@
-import { count } from "../history/format";
 "use no memo";
+import { count } from "../history/format";
 import { useRouter } from "expo-router";
 import { DotsThree } from "phosphor-react-native";
 import { useState } from "react";

@@ -1,5 +1,5 @@
-import { count } from "../history/format";
 "use no memo";
+import { count } from "../history/format";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { type ExerciseListItem, type ImportedSession as EngineSession, type ImportResult, useCall } from "../../engine";
