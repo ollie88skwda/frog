@@ -24,7 +24,7 @@ export function PageHeader({
   titleTestId?: string;
 }) {
   return (
-    <header className={cn("flex min-h-11 items-center gap-3", className)}>
+    <header className={cn("flex min-h-11 items-start gap-3", className)}>
       {back && (
         <BackButton
           to={back.to}
@@ -33,7 +33,7 @@ export function PageHeader({
           data-testid={back.testId}
         />
       )}
-      <div className="min-w-0 flex-1">
+      <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">
         <h1
           className="text-xl leading-tight font-semibold tracking-tight break-words"
           data-testid={titleTestId}

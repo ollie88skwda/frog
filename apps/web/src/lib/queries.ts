@@ -427,10 +427,27 @@ export function useMachineCategories() {
   });
 }
 
+// One at a time, in order: an edit sent beside the create it depends on can
+// reach the server first, where updating a missing row is a silent no-op.
+// `onMutate` still runs right away, so the screen never waits.
+const machineWrite = {
+  mutationKey: ["machine-writes"],
+  scope: { id: "machine-writes" },
+};
+
+// Only the last write in flight refetches. A refetch started while a newer
+// edit is still being sent can answer without that edit, and since a settings
+// edit replaces the whole list, the next one would then erase it for good.
+function refreshMachines(qc: QueryClient) {
+  if (qc.isMutating({ mutationKey: machineWrite.mutationKey }) <= 1)
+    void qc.invalidateQueries({ queryKey: ["machines"] });
+}
+
 export function useCreateMachine() {
   const repo = useRepo();
   const qc = useQueryClient();
   return useMutation({
+    ...machineWrite,
     mutationFn: (input: NewMachineInput) => repo.createMachine(input),
     onMutate: (input) => {
       // Share one client id between the optimistic row and the server insert
@@ -462,7 +479,7 @@ export function useCreateMachine() {
     onError: (_e, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(["machines"], ctx.prev);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["machines"] }),
+    onSettled: () => refreshMachines(qc),
   });
 }
 
@@ -470,6 +487,7 @@ export function useUpdateMachine() {
   const repo = useRepo();
   const qc = useQueryClient();
   return useMutation({
+    ...machineWrite,
     mutationFn: (input: { id: string; patch: MachinePatch }) =>
       repo.updateMachine(input.id, input.patch),
     // Powers in-session setup edits — must feel instant.
@@ -498,7 +516,7 @@ export function useUpdateMachine() {
     onError: (_e, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(["machines"], ctx.prev);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["machines"] }),
+    onSettled: () => refreshMachines(qc),
   });
 }
 
@@ -506,6 +524,7 @@ export function useDeleteMachine() {
   const repo = useRepo();
   const qc = useQueryClient();
   return useMutation({
+    ...machineWrite,
     mutationFn: (id: string) => repo.deleteMachine(id),
     onMutate: (id) => {
       void qc.cancelQueries({ queryKey: ["machines"] });
@@ -519,7 +538,7 @@ export function useDeleteMachine() {
       if (ctx?.prev) qc.setQueryData(["machines"], ctx.prev);
     },
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["machines"] });
+      refreshMachines(qc);
       void qc.invalidateQueries({ queryKey: ["exercises"] });
     },
   });

@@ -75,10 +75,13 @@ test("finish overlay edits title + start-time (duration), and persists the backd
   await expect(page).toHaveURL(new RegExp(`/history/${id}`));
 
   // The backdated start persisted (survives a reload).
+  await page.getByTestId("summary-dismiss").click();
+  await page.getByTestId("history-edit").click();
   await expect(page.getByTestId("session-date-input")).toHaveValue(
     /^2020-01-15/,
   );
   await page.reload();
+  await page.getByTestId("history-edit").click();
   await expect(page.getByTestId("session-date-input")).toHaveValue(
     /^2020-01-15/,
   );
@@ -129,6 +132,7 @@ test("Save as routine and Copy workout from history detail", async ({
   await page.getByTestId("summary-dismiss").click();
 
   // Save as routine → appears on the Routines page.
+  await page.getByTestId("history-menu").click();
   await page.getByTestId("save-as-routine-btn").click();
   await page.getByTestId("routine-name-input").fill(ROUTINE);
   await page.getByTestId("save-as-routine-confirm").click();

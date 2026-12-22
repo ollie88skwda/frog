@@ -225,5 +225,10 @@ export const useSignedIn = e2eBridge ? useE2eSignedIn : useClerkSignedIn;
 /** Display name + email of the signed-in user. */
 export const useUserInfo = e2eBridge ? useE2eUserInfo : useClerkUserInfo;
 
+/** The signed-in user's id: the `ownerId`/`createdBy` on their own rows. */
+export const useUserId: () => string | null = e2eBridge
+  ? () => useE2eSession().userId
+  : () => useClerkAuth().userId ?? null;
+
 /** Signs out and clears per-user client state (query cache, legacy tokens). */
 export const useSignOut = e2eBridge ? useE2eSignOut : useClerkSignOut;

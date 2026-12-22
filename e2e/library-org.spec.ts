@@ -72,9 +72,12 @@ test("'Yours' toggle shows only custom exercises", async ({ page }) => {
   await waitForExercise(page, NAME);
   await openExerciseFilters(page);
   await page.getByTestId("library-filter-yours").click();
+  await expect(page.getByTestId("library-results")).toBeVisible();
+  // A seed exercise is hidden behind the toggle, even when searched for.
+  await page.getByTestId("exercise-search-input").fill("Pushups");
+  await expect(page.getByTestId("exercise-row-Pushups")).toHaveCount(0);
+  await page.getByTestId("exercise-search-input").fill(NAME);
   await expect(page.getByTestId(`exercise-row-${NAME}`)).toBeVisible();
-  // A seed exercise is hidden behind the toggle.
-  await expect(page.getByTestId("exercise-row-Pushups")).not.toBeVisible();
 });
 
 test("recently logged exercises surface in the Recent band", async ({

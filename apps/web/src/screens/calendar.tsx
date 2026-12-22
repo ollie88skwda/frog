@@ -3,6 +3,7 @@ import { CaretLeft, CaretRight, GridFour, Plus } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { HistoryHeader } from "@/components/history-header";
 import { StreakCard } from "@/components/streak-card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -183,7 +184,7 @@ export default function CalendarScreen() {
   if (sessionsQ.isPending || sessionsQ.isLoadingError) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-        <h1 className="text-lg font-semibold tracking-tight">Calendar</h1>
+        <HistoryHeader view="calendar" />
         <div className="mt-4 rounded-md bg-surface">
           <QueryState
             isLoading={sessionsQ.isPending}
@@ -200,19 +201,13 @@ export default function CalendarScreen() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold tracking-tight">Calendar</h1>
-      </div>
+      <HistoryHeader view="calendar" />
 
       {logError && (
         <p role="alert" className="mt-2 text-sm text-neg">
           {logError}
         </p>
       )}
-
-      <div className="mt-4">
-        <StreakCard starts={starts} />
-      </div>
 
       {/* Pager + zoom. */}
       <div className="mt-4 flex items-center justify-between">
@@ -238,7 +233,7 @@ export default function CalendarScreen() {
               setView("month");
             }
           }}
-          className="flex h-11 items-center gap-2 px-3 text-sm font-medium transition-colors duration-150 hover:text-soft"
+          className="flex h-11 items-center gap-2 rounded-sm bg-surface-2 px-3 text-sm font-medium transition-colors duration-150 hover:bg-surface-hover"
           data-testid="cal-zoom"
           title={view === "month" ? "Zoom to year" : "Back to month"}
         >
@@ -247,6 +242,9 @@ export default function CalendarScreen() {
             {view === "month"
               ? monthYearFmt.format(new Date(year, month, 1))
               : String(viewYear)}
+          </span>
+          <span className="text-xs font-normal text-soft">
+            {view === "month" ? "See year" : "See month"}
           </span>
         </button>
 
@@ -274,6 +272,14 @@ export default function CalendarScreen() {
       ) : (
         <YearGrid year={viewYear} byDay={byDay} />
       )}
+
+      {view === "month" && (
+        <p className="mt-3 text-xs text-soft">
+          Tap a day to see its workout, or to log one you missed.
+        </p>
+      )}
+
+      <StreakCard starts={starts} className="mt-4" />
 
       <Dialog
         open={sheetDay != null}

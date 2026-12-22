@@ -1,6 +1,7 @@
 import {
   EQUIPMENT_KINDS,
   EQUIPMENT_LABELS,
+  type Exercise,
   MUSCLE_REGION_LABELS,
   MUSCLE_REGIONS,
   MUSCLES,
@@ -278,4 +279,12 @@ export function FilterField({
       {children}
     </div>
   );
+}
+
+/** Made by this user: private rows, and ones they published for everyone. */
+export function isOwnExercise(
+  ex: Pick<Exercise, "isCustom" | "ownerId" | "createdBy">,
+  me: string | null,
+): boolean {
+  return ex.isCustom && (ex.ownerId !== null || ex.createdBy === me);
 }

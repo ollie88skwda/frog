@@ -1,18 +1,82 @@
+import type { Session } from "@frog/core";
 import { CaretRight } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { DeltaChip } from "@/components/data";
-import { ImportWorkoutsLink } from "@/components/import-workouts-link";
-import { summarizeSessions } from "@/components/progress/derive";
+import { HistoryHeader } from "@/components/history-header";
+import {
+  type SessionSummary,
+  summarizeSessions,
+} from "@/components/progress/derive";
 import { Button } from "@/components/ui/button";
 import { QueryState } from "@/components/ui/query-state";
 import { rowClass } from "@/components/ui/row";
-import { StatusRing } from "@/components/ui/status-ring";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDuration } from "@/lib/format";
 import { useResolvedUserPrefs } from "@/lib/profile-queries";
 import { useSessionHistory } from "@/lib/queries";
 import { useRecordsData } from "@/lib/records-queries";
 import { useVoice } from "@/lib/voice";
+
+const monthFmt = new Intl.DateTimeFormat(undefined, {
+  month: "long",
+  year: "numeric",
+});
+
+/** Newest-first sessions grouped under their month, order kept. */
+function byMonth(sessions: Session[]): [string, Session[]][] {
+  const out = new Map<string, Session[]>();
+  for (const s of sessions) {
+    const key = monthFmt.format(s.startedAt);
+    const list = out.get(key);
+    if (list) list.push(s);
+    else out.set(key, [s]);
+  }
+  return [...out];
+}
+
+function HistoryRow({
+  session: s,
+  summary,
+}: {
+  session: Session;
+  summary?: SessionSummary;
+}) {
+  const facts = [
+    s.title != null && formatDate(s.startedAt),
+    s.endedAt == null
+      ? "Not finished"
+      : formatDuration(s.endedAt - s.startedAt - (s.pausedMs ?? 0)),
+    summary &&
+      `${summary.hardSets} hard ${summary.hardSets === 1 ? "set" : "sets"}`,
+  ].filter(Boolean);
+  return (
+    <li>
+      <Link
+        to={`/history/${s.id}`}
+        data-testid={`history-row-${s.id}`}
+        className={rowClass({ className: "h-auto min-h-16 py-3 md:h-auto" })}
+      >
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-medium">
+            {s.title ?? formatDate(s.startedAt)}
+          </span>
+          <span className="num text-xs text-soft">{facts.join(" · ")}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {summary?.headline?.deltaPct != null && (
+            <DeltaChip
+              delta={summary.headline.deltaPct}
+              noise={10}
+              unit="%"
+              basis="top-set e1RM vs previous session"
+            />
+          )}
+          <CaretRight aria-hidden="true" className="size-4 text-faint" />
+        </span>
+      </Link>
+    </li>
+  );
+}
 
 export default function HistoryScreen() {
   const { t } = useVoice();
@@ -41,11 +105,9 @@ export default function HistoryScreen() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <h1 className="text-lg font-semibold tracking-tight">History</h1>
+      <HistoryHeader view="list" />
 
-      <ImportWorkoutsLink className="mt-4" />
-
-      <div className="mt-4 overflow-hidden rounded-md bg-surface">
+      <div className="mt-4">
         <QueryState
           isLoading={isPending}
           isError={isLoadingError}
@@ -54,7 +116,7 @@ export default function HistoryScreen() {
           loadingLabel={t("Loading…", "The frog is thinking…")}
           empty={sessions.length === 0}
           emptyState={
-            <div className="px-4 py-6 text-center text-xs text-faint">
+            <div className="rounded-md bg-surface px-4 py-6 text-center text-sm text-soft">
               <p>
                 {t(
                   "No sessions yet.",
@@ -63,70 +125,39 @@ export default function HistoryScreen() {
               </p>
               <p className="mt-1">
                 {t(
-                  "Start one from Training and it will show up here.",
+                  "Start one from Today and it will show up here.",
                   "Log your first set. The frog will begin taking notes immediately, possibly before you finish.",
                 )}
               </p>
             </div>
           }
         >
-          <ul className="[&>*+*]:mt-2">
-            {sessions.map((s) => (
-              <li key={s.id}>
-                <Link
-                  to={`/history/${s.id}`}
-                  data-testid={`history-row-${s.id}`}
-                  className={rowClass()}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <StatusRing
-                      state={s.endedAt != null ? "done" : "partial"}
-                      progress={0.5}
-                    />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-sm">
-                        {s.title ?? formatDate(s.startedAt)}
-                      </span>
-                      <span className="num line-clamp-2 text-xs text-faint">
-                        {s.title != null && `${formatDate(s.startedAt)}`}
-                        {s.title != null && summary?.get(s.id) && " · "}
-                        {summary?.get(s.id) &&
-                          `${summary.get(s.id)?.hardSets} ${summary.get(s.id)?.hardSets === 1 ? "set" : "sets"}`}
-                        {summary?.get(s.id)?.rirAvg != null &&
-                          ` · RIR ${Math.round((summary.get(s.id)?.rirAvg ?? 0) * 10) / 10}`}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-2">
-                    {summary?.get(s.id)?.headline?.deltaPct != null && (
-                      <DeltaChip
-                        delta={summary.get(s.id)?.headline?.deltaPct ?? 0}
-                        noise={10}
-                        unit="%"
-                        basis="top-set e1RM vs previous session"
-                      />
-                    )}
-                    <CaretRight
-                      aria-hidden="true"
-                      className="size-4 text-faint"
-                    />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {byMonth(sessions).map(([month, rows]) => (
+            <section key={month} className="mt-6 first:mt-0">
+              <h2 className="px-1 text-sm font-semibold">{month}</h2>
+              <ul className="mt-2 overflow-hidden rounded-md bg-surface">
+                {rows.map((s) => (
+                  <HistoryRow
+                    key={s.id}
+                    session={s}
+                    summary={summary?.get(s.id)}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
         </QueryState>
       </div>
 
       {hasNextPage && (
         <Button
-          variant="ghost"
-          size="sm"
-          className="mt-3"
+          variant="outline"
+          size="lg"
+          className="mt-4 w-full"
           disabled={isFetchingNextPage}
           onClick={() => void fetchNextPage()}
         >
-          {isFetchingNextPage ? "Loading…" : "Load more"}
+          {isFetchingNextPage ? "Loading…" : "Show older workouts"}
         </Button>
       )}
     </div>

@@ -2,42 +2,60 @@ import {
   buildSessionCard,
   countSets,
   type ExerciseType,
-  e1rmOfSet,
   groupSetsBySetNo,
   type NewRoutineInput,
   type SessionExerciseDetail,
   type SetType,
-  toDisplayWeight,
-  unitLabel,
 } from "@frog/core";
-import { Copy, ListPlus, ShareNetwork, Trash } from "@phosphor-icons/react";
+import {
+  ArrowClockwise,
+  CaretRight,
+  DotsThree,
+  ListPlus,
+  PencilSimple,
+  Play,
+  ShareNetwork,
+  Trash,
+} from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { PostSaveSummary } from "@/components/post-save-summary";
 import { SessionPhotoCarousel } from "@/components/session-photos";
+import { SessionSets, SessionSetsEditor } from "@/components/session-sets";
 import { ShareSheet } from "@/components/share-sheet";
 import { BackButton } from "@/components/ui/back-button";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input, Textarea } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
-import { SideTag } from "@/components/ui/side-tag";
-import { Toolbar } from "@/components/ui/toolbar";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime, formatDuration } from "@/lib/format";
 import { useAllSessions, useUserPrefs } from "@/lib/profile-queries";
 import {
   useExercises,
   useMetrics,
   useSession,
   useSessionExercises,
-  useUpdateSessionStartedAt,
 } from "@/lib/queries";
 import { useRepo } from "@/lib/repo";
 import { userFacingRepoError } from "@/lib/repo-error";
-import { effortReadout } from "@/lib/rir";
 import { useCreateRoutine } from "@/lib/routine-queries";
-import { useUnit } from "@/lib/settings";
+import {
+  draftOf,
+  patchFor,
+  type SetDraft,
+  type SetErrors,
+} from "@/lib/set-edit";
+import { useDistanceUnit, useUnit } from "@/lib/settings";
 import { sessionConditionsLine } from "@/lib/share/conditions";
 import { ordinalFor } from "@/lib/share/ordinal";
 import { useLatestBodyweightQuery, useMuscleMap } from "@/lib/stats-queries";
@@ -62,6 +80,16 @@ function toLocalInput(ms: number): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+type EditState = {
+  title: string;
+  startedAt: string;
+  notes: string;
+  /** Only the sets whose text was touched. */
+  drafts: Record<string, SetDraft>;
+  deleted: string[];
+  errors: SetErrors;
+};
 
 /** The share card's data — the whole session list (for the "Experiment #N"
  * ordinal), the exercise catalog and the latest bodyweight — is only ever read
@@ -203,16 +231,13 @@ function ShareWorkoutButton(
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
+      <IconButton
         onClick={() => setOpen(true)}
         title="Share as image"
-        aria-label="Share as image"
         data-testid="history-share-btn"
       >
         <ShareNetwork className="size-4" />
-      </Button>
+      </IconButton>
       {open && <ShareWorkoutSheet {...props} onClose={() => setOpen(false)} />}
     </>
   );
@@ -222,6 +247,7 @@ export default function HistoryDetailScreen() {
   const { id = "" } = useParams();
   const { t } = useVoice();
   const { unit } = useUnit();
+  const { distanceUnit } = useDistanceUnit();
   const repo = useRepo();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -230,6 +256,9 @@ export default function HistoryDetailScreen() {
   const [routineName, setRoutineName] = useState("");
   const [copying, setCopying] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [edit, setEdit] = useState<EditState | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const showSummary = searchParams.get("summary") === "1";
   const sessionQ = useSession(id);
@@ -242,8 +271,101 @@ export default function HistoryDetailScreen() {
     () => new Map(exercises.map((e) => [e.id, e.exerciseType])),
     [exercises],
   );
-  const updateStartedAt = useUpdateSessionStartedAt(id);
   const createRoutine = useCreateRoutine();
+  const typeOf = (exerciseId: string): ExerciseType =>
+    (exerciseTypeById.get(exerciseId) as ExerciseType) ?? "weight_reps";
+
+  function startEdit() {
+    if (!session) return;
+    setActionError(null);
+    setEdit({
+      title: session.title ?? "",
+      startedAt: toLocalInput(session.startedAt),
+      notes: session.notes ?? "",
+      drafts: {},
+      deleted: [],
+      errors: {},
+    });
+  }
+
+  function cancelEdit() {
+    if (!edit || !session) return;
+    const dirty =
+      edit.title !== (session.title ?? "") ||
+      edit.startedAt !== toLocalInput(session.startedAt) ||
+      edit.notes !== (session.notes ?? "") ||
+      edit.deleted.length > 0 ||
+      Object.keys(edit.drafts).length > 0;
+    if (dirty) setDiscarding(true);
+    else setEdit(null);
+  }
+
+  // Nothing is written until Save. Every write is idempotent on its row id, so
+  // after a partial failure the page stays in Edit and Save can run again.
+  async function saveEdit() {
+    if (!edit || !session || saving) return;
+    const errors: SetErrors = {};
+    const writes: (() => Promise<void>)[] = [];
+    for (const b of blocks)
+      for (const s of b.sets) {
+        if (edit.deleted.includes(s.id)) {
+          writes.push(() => repo.deleteSet(s.id));
+          continue;
+        }
+        const draft = edit.drafts[s.id];
+        if (!draft) continue;
+        const r = patchFor(s, draft, typeOf(b.exerciseId), {
+          unit,
+          distanceUnit,
+        });
+        if ("error" in r) errors[s.id] = r.error;
+        else if (r.patch) {
+          const { patch } = r;
+          writes.push(() => repo.updateSet(s.id, patch));
+        }
+      }
+    if (Object.keys(errors).length > 0) {
+      setEdit({ ...edit, errors });
+      setActionError("Some sets need fixing before this can save.");
+      return;
+    }
+    const title = edit.title.trim() || null;
+    if (title !== session.title)
+      writes.push(() => repo.updateSessionTitle(id, title));
+    const notes = edit.notes.trim() || null;
+    if (notes !== (session.notes ?? null))
+      writes.push(() => repo.updateSessionNotes(id, notes));
+    if (edit.startedAt !== toLocalInput(session.startedAt)) {
+      const at = new Date(edit.startedAt).getTime();
+      if (!Number.isFinite(at)) {
+        setActionError("Pick a start date and time.");
+        return;
+      }
+      // Moving a workout to another day keeps its length.
+      const endedAt = session.endedAt;
+      if (endedAt != null)
+        writes.push(() =>
+          repo.updateSessionEndedAt(id, at + (endedAt - session.startedAt)),
+        );
+      writes.push(() => repo.updateSessionStartedAt(id, at));
+    }
+    setSaving(true);
+    setActionError(null);
+    const failed = (await Promise.allSettled(writes.map((w) => w()))).find(
+      (r) => r.status === "rejected",
+    );
+    if (failed) {
+      setActionError(
+        `Not everything saved. ${userFacingRepoError(failed.reason)}`,
+      );
+      setSaving(false);
+      return;
+    }
+    // Sets feed the records, charts, coach and last-time values everywhere.
+    await qc.invalidateQueries();
+    setSaving(false);
+    setEdit(null);
+  }
 
   async function deleteSession() {
     try {
@@ -380,54 +502,69 @@ export default function HistoryDetailScreen() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <BackButton to="/history" label="Back to history" />
-        <Toolbar className="shrink flex-wrap justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setRoutineName(session?.title ?? "");
-              setSavingRoutine(true);
-            }}
-            disabled={blocks.length === 0}
-            data-testid="save-as-routine-btn"
-          >
-            <ListPlus className="size-4" />
-            Save as routine
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void copyWorkout()}
-            disabled={blocks.length === 0 || copying}
-            data-testid="copy-workout-btn"
-          >
-            <Copy className="size-4" />
-            {copying ? "Copying…" : "Copy workout"}
-          </Button>
-          {blocks.length > 0 && session && (
-            <ShareWorkoutButton
-              sessionId={id}
-              title={session.title ?? ""}
-              startedAt={session.startedAt}
-              durationMs={durationMs}
-              conditionValues={session.conditionValues ?? {}}
-              blocks={blocks}
-            />
-          )}
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={() => setConfirming(true)}
-            data-testid="delete-session-btn"
-          >
-            <Trash className="size-4" />
-            Delete
-          </Button>
-        </Toolbar>
-      </div>
-      {actionError && (
+      {edit ? (
+        <PageHeader
+          title="Edit workout"
+          back={{ onClick: cancelEdit, label: "Cancel editing" }}
+        />
+      ) : (
+        <PageHeader
+          title={session.title ?? "Workout"}
+          sub={[
+            formatDateTime(session.startedAt),
+            session.endedAt != null && formatDuration(durationMs),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          back={{ to: "/history", label: "Back to history" }}
+          actions={
+            <>
+              {blocks.length > 0 && (
+                <ShareWorkoutButton
+                  sessionId={id}
+                  title={session.title ?? ""}
+                  startedAt={session.startedAt}
+                  durationMs={durationMs}
+                  conditionValues={session.conditionValues ?? {}}
+                  blocks={blocks}
+                />
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton
+                    title="Workout options"
+                    data-testid="history-menu"
+                  >
+                    <DotsThree className="size-5" weight="bold" />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-60">
+                  <DropdownMenuItem
+                    disabled={blocks.length === 0}
+                    onSelect={() => {
+                      setRoutineName(session.title ?? "");
+                      setSavingRoutine(true);
+                    }}
+                    data-testid="save-as-routine-btn"
+                  >
+                    <ListPlus className="size-4" />
+                    Save as routine
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    danger
+                    onSelect={() => setConfirming(true)}
+                    data-testid="delete-session-btn"
+                  >
+                    <Trash className="size-4" />
+                    Delete workout
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          }
+        />
+      )}
+      {!edit && actionError && (
         <p role="alert" className="mt-2 text-sm text-neg">
           {actionError}
         </p>
@@ -472,56 +609,114 @@ export default function HistoryDetailScreen() {
           </div>
         </DialogContent>
       </Dialog>
-      <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent title="Delete this session?">
-          <p className="text-xs text-soft">
-            {t(
-              "The session and its sets disappear from history and findings. (Soft-deleted — nothing is destroyed.)",
-              "The session and its sets disappear from history and findings. Soft-deleted — nothing is destroyed. The frog does not throw away data.",
-            )}
-          </p>
-          <div className="mt-3 flex justify-end gap-2">
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Delete this workout?"
+        description={t(
+          "The workout and its sets leave your history, charts and records.",
+          "The workout and its sets leave your history, charts and records. The frog will not mention it again.",
+        )}
+        confirmLabel="Delete workout"
+        confirmTestId="confirm-delete-session-btn"
+        onConfirm={() => void deleteSession()}
+      />
+      <ConfirmDialog
+        open={discarding}
+        onOpenChange={setDiscarding}
+        title="Discard your changes?"
+        description="The workout stays as it was."
+        confirmLabel="Discard changes"
+        confirmTestId="history-edit-discard"
+        onConfirm={() => {
+          setEdit(null);
+          setActionError(null);
+        }}
+      />
+
+      {edit ? (
+        <div className="mt-4 flex flex-col gap-3 rounded-md bg-surface p-4">
+          <label className="flex flex-col gap-1 text-xs text-soft">
+            Name
+            <Input
+              value={edit.title}
+              onChange={(e) => setEdit({ ...edit, title: e.target.value })}
+              data-testid="session-title-input"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-soft">
+            Started
+            <Input
+              type="datetime-local"
+              className="num"
+              value={edit.startedAt}
+              onChange={(e) => setEdit({ ...edit, startedAt: e.target.value })}
+              data-testid="session-date-input"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-soft">
+            Notes
+            <Textarea
+              rows={2}
+              value={edit.notes}
+              onChange={(e) => setEdit({ ...edit, notes: e.target.value })}
+              data-testid="session-notes-input"
+            />
+          </label>
+        </div>
+      ) : (
+        <div className="mt-4 flex gap-2">
+          {session.endedAt == null ? (
             <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setConfirming(false)}
+              variant="primary"
+              size="lg"
+              className="flex-1"
+              onClick={() => navigate(`/session/${id}`)}
+              data-testid="history-resume"
             >
-              Cancel
+              <Play className="size-4" weight="fill" />
+              Resume workout
             </Button>
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() => void deleteSession()}
-              data-testid="confirm-delete-session-btn"
-            >
-              Delete session
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <h1 className="mt-2 text-lg font-semibold tracking-tight">
-        {session?.title ?? "Session"}
-      </h1>
-      {session && (
-        <input
-          type="datetime-local"
-          className="num mt-1 block h-11 bg-transparent text-xs text-faint transition-colors duration-100 hover:text-soft focus:text-ink"
-          value={toLocalInput(session.startedAt)}
-          onChange={(e) => {
-            const ms = new Date(e.target.value).getTime();
-            if (Number.isFinite(ms)) updateStartedAt.mutate(ms);
-          }}
-          title="Session start — edit to backdate"
-          data-testid="session-date-input"
-        />
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                size="lg"
+                className="flex-1"
+                onClick={startEdit}
+                data-testid="history-edit"
+              >
+                <PencilSimple className="size-4" />
+                Edit
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                className="flex-1"
+                onClick={() => void copyWorkout()}
+                disabled={blocks.length === 0 || copying}
+                data-testid="copy-workout-btn"
+              >
+                <ArrowClockwise className="size-4" />
+                {copying ? "Starting…" : "Do it again"}
+              </Button>
+            </>
+          )}
+        </div>
       )}
-      {conditionLines.length > 0 && (
-        <p className="num mt-2 text-xs text-soft">
+
+      {!edit && session.notes && (
+        <p className="mt-4 text-sm break-words whitespace-pre-wrap">
+          {session.notes}
+        </p>
+      )}
+      {!edit && conditionLines.length > 0 && (
+        <p className="num mt-3 text-xs text-soft">
           {conditionLines.join(" · ")}
         </p>
       )}
 
-      <SessionPhotoCarousel sessionId={id} />
+      {!edit && <SessionPhotoCarousel sessionId={id} />}
 
       <div className="mt-5 flex flex-col gap-4">
         {blocks.map((block) => (
@@ -529,18 +724,38 @@ export default function HistoryDetailScreen() {
             key={block.id}
             className="overflow-hidden rounded-md bg-surface"
           >
-            <header className="flex items-center justify-between px-4 py-2">
-              <h2 className="text-sm font-medium">{block.exerciseName}</h2>
-              <span className="num text-2xs text-faint">
-                {countSets(block.sets)}{" "}
-                {countSets(block.sets) === 1 ? "set" : "sets"}
-                {avgRestLabel(block.sets) &&
-                  ` · rest ${avgRestLabel(block.sets)} avg`}
-              </span>
+            <header className="px-4 pt-3 pb-1">
+              <h2 className="text-sm font-semibold">
+                {edit ? (
+                  block.exerciseName
+                ) : (
+                  <Link
+                    to={`/exercises/${block.exerciseId}`}
+                    className="flex min-h-7 items-center justify-between gap-2"
+                    data-testid={`history-exercise-${block.exerciseId}`}
+                  >
+                    <span className="min-w-0 break-words">
+                      {block.exerciseName}
+                    </span>
+                    <CaretRight
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-faint"
+                    />
+                  </Link>
+                )}
+              </h2>
+              {!edit && (
+                <p className="num text-xs text-soft">
+                  {countSets(block.sets)}{" "}
+                  {countSets(block.sets) === 1 ? "set" : "sets"}
+                  {avgRestLabel(block.sets) &&
+                    ` · average rest ${avgRestLabel(block.sets)}`}
+                </p>
+              )}
             </header>
             {block.plannedRepsMin != null && (
               <p
-                className="num px-4 text-2xs text-soft"
+                className="num px-4 text-xs text-soft"
                 data-testid="planned-line"
               >
                 Plan{" "}
@@ -556,38 +771,43 @@ export default function HistoryDetailScreen() {
                   : ""}
               </p>
             )}
-            <div className="grid grid-cols-[2rem_1fr_1fr_8rem] items-center gap-x-2 px-4 py-1 text-2xs font-medium tracking-wide text-faint uppercase">
-              <span>#</span>
-              <span>{unitLabel(unit)}</span>
-              <span>reps</span>
-              <span />
-            </div>
-            {block.sets.map((set) => (
-              <div
-                key={set.id}
-                className="grid grid-cols-[2rem_1fr_1fr_8rem] items-center gap-x-2 px-4 py-2"
-              >
-                <span className="num text-xs text-faint">
-                  {set.setNo + 1}
-                  {set.side && <SideTag side={set.side} className="ml-1" />}
-                </span>
-                <span className="num text-sm">
-                  {set.weightKg != null
-                    ? toDisplayWeight(set.weightKg, unit)
-                    : "—"}
-                </span>
-                <span className="num text-sm">{set.reps ?? "—"}</span>
-                <span className="num text-2xs text-faint">
-                  {effortReadout(set)}
-                  {set.setType !== "warmup" &&
-                  (exerciseTypeById.get(block.exerciseId) ?? "weight_reps") ===
-                    "weight_reps" &&
-                  e1rmOfSet(set).value != null
-                    ? ` · e1RM ${toDisplayWeight(Math.round((e1rmOfSet(set).value as number) * 2) / 2, unit)}`
-                    : ""}
-                </span>
-              </div>
-            ))}
+            {edit ? (
+              <SessionSetsEditor
+                sets={block.sets.filter((s) => !edit.deleted.includes(s.id))}
+                type={typeOf(block.exerciseId)}
+                unit={unit}
+                distanceUnit={distanceUnit}
+                drafts={edit.drafts}
+                errors={edit.errors}
+                onChange={(setId, patch) => {
+                  const row = block.sets.find((s) => s.id === setId);
+                  if (!row) return;
+                  const { [setId]: _fixed, ...errors } = edit.errors;
+                  setEdit({
+                    ...edit,
+                    errors,
+                    drafts: {
+                      ...edit.drafts,
+                      [setId]: {
+                        ...(edit.drafts[setId] ??
+                          draftOf(row, { unit, distanceUnit })),
+                        ...patch,
+                      },
+                    },
+                  });
+                }}
+                onDelete={(ids) =>
+                  setEdit({ ...edit, deleted: [...edit.deleted, ...ids] })
+                }
+              />
+            ) : (
+              <SessionSets
+                sets={block.sets}
+                type={typeOf(block.exerciseId)}
+                unit={unit}
+                distanceUnit={distanceUnit}
+              />
+            )}
             {block.sets.length === 0 && (
               <p className="px-4 py-3 text-center text-xs text-faint">
                 {t(
@@ -599,6 +819,31 @@ export default function HistoryDetailScreen() {
           </section>
         ))}
       </div>
+
+      {edit && (
+        <div className="sticky bottom-0 z-10 -mx-4 mt-4 bg-bg px-4 py-3">
+          {actionError && (
+            <p role="alert" className="mb-2 text-sm text-neg">
+              {actionError}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button size="lg" variant="outline" onClick={cancelEdit}>
+              Cancel
+            </Button>
+            <Button
+              size="lg"
+              variant="primary"
+              className="flex-1"
+              disabled={saving}
+              onClick={() => void saveEdit()}
+              data-testid="history-edit-save"
+            >
+              {saving ? "Saving…" : "Save changes"}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {showSummary && (
         <PostSaveSummary

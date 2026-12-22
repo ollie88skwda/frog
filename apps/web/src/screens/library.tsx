@@ -39,6 +39,7 @@ import {
   ExerciseFilterBar,
   FilterField,
   filterExercises,
+  isOwnExercise,
   primaryMuscleKey,
   primaryTier,
   type TierFilter,
@@ -50,6 +51,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { rowClass } from "@/components/ui/row";
+import { useUserId } from "@/lib/auth";
 import { usePendingExercises } from "@/lib/pending-exercises";
 import {
   useResolvedUserPrefs,
@@ -69,7 +71,6 @@ import {
   useSetMetricExercises,
   useUpdateExercise,
 } from "@/lib/queries";
-import { userFacingRepoError } from "@/lib/repo-error";
 import { useUnit } from "@/lib/settings";
 import { useInView } from "@/lib/use-in-view";
 import { cn } from "@/lib/utils";
@@ -93,7 +94,7 @@ type Section = {
 
 export default function LibraryScreen() {
   const { t } = useVoice();
-  const { data, isLoading, isError, error, refetch } = useExercises();
+  const { data, isLoading, isError, refetch } = useExercises();
   // Presence, not query status: a failed background refetch (every bulk run
   // ends in one) flips `status` to error while the fetched list is still in
   // `data` and on screen.
@@ -116,6 +117,7 @@ export default function LibraryScreen() {
   const [equipment, setEquipment] = useState("");
   const [tier, setTier] = useState<TierFilter>("");
   const [yoursOnly, setYoursOnly] = useState(false);
+  const me = useUserId();
   const [limit, setLimit] = useState(STEP);
   const [managingId, setManagingId] = useState<string | null>(null);
   const managing = exercises.find((e) => e.id === managingId);
@@ -162,7 +164,7 @@ export default function LibraryScreen() {
         tier,
         equipment,
         region,
-      ).filter((ex) => !yoursOnly || ex.isCustom);
+      ).filter((ex) => !yoursOnly || isOwnExercise(ex, me));
       if (found.length === 0) return [];
       // Best name match first; ties keep the list's name order.
       const rank = (e: Exercise) => {
@@ -221,6 +223,7 @@ export default function LibraryScreen() {
     equipment,
     tier,
     yoursOnly,
+    me,
     known,
     recentIds,
     favoriteIds,
@@ -369,7 +372,10 @@ export default function LibraryScreen() {
             data-testid="library-error"
           >
             <p role="alert" className="text-sm text-neg">
-              Exercises didn't load. {userFacingRepoError(error)}
+              {t(
+                "Couldn't reach the server. Your exercises may still be there.",
+                "The frog couldn't reach the pond. Your exercises may still be there.",
+              )}
             </p>
             <Button
               variant="outline"

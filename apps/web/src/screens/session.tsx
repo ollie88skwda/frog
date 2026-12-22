@@ -127,6 +127,7 @@ import { ExerciseEditor } from "@/components/exercise-editor";
 import {
   ExerciseFilterBar,
   filterExercises,
+  isOwnExercise,
 } from "@/components/exercise-filter";
 import { InfoTip } from "@/components/lesson";
 import {
@@ -195,6 +196,7 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
 import { SideTag } from "@/components/ui/side-tag";
+import { useUserId } from "@/lib/auth";
 import { formatDurationSeconds, formatMMSS, parseDuration } from "@/lib/format";
 import {
   AnimatePresence,
@@ -2421,6 +2423,7 @@ function ExercisePicker({
   const [query, setQuery] = useState("");
   const [filterMuscle, setFilterMuscle] = useState("");
   const [yoursOnly, setYoursOnly] = useState(false);
+  const me = useUserId();
   const [creatingNew, setCreatingNew] = useState(false);
   const [awaitingPick, setAwaitingPick] = useState<{
     id: string;
@@ -2435,7 +2438,7 @@ function ExercisePicker({
     onOpenChange(false);
   }, [awaitingPick, pendingExercises, exercises, onPick, onOpenChange]);
   const filtered = filterExercises(exercises, query, filterMuscle).filter(
-    (ex) => !yoursOnly || ex.isCustom,
+    (ex) => !yoursOnly || isOwnExercise(ex, me),
   );
   const groups = groupByPrimaryMuscle(filtered);
 

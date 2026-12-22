@@ -152,7 +152,7 @@ export function App() {
                       />
                       <Route
                         path="programs"
-                        element={<RedirectTo to="/plan" />}
+                        element={<RedirectTo to="/plan" search="s=program" />}
                       />
                       <Route
                         path="library"

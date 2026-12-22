@@ -71,7 +71,7 @@ test("Today -> routine -> log sets -> finish -> vs-plan report -> history", asyn
   await expect(page).toHaveURL(/\/session\//);
 
   // The tab bar hides inside the workout (takeover).
-  await expect(page.locator("nav.fixed")).toBeHidden();
+  await expect(page.locator('[data-vt="tab-bar"]')).toBeHidden();
 
   // Prescription: target line, Top set label, planned RIR shown as a non-saved
   // hint (nothing pressed until tapped).
