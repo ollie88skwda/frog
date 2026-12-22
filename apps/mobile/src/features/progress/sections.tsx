@@ -23,7 +23,7 @@ const REGION: Record<string, Region> = {
 };
 export const regionSetsOf = (rows: { muscle: string; sets: number }[]): Record<Region, number> => {
   const out: Record<Region, number> = { chest: 0, back: 0, legs: 0, shoulders: 0, arms: 0, core: 0 };
-  for (const r of rows) { const g = REGION[r.muscle]; if (g) out[g] += r.sets; }
+  for (const r of rows) { const g = REGION[r.muscle] ?? (r.muscle in out ? r.muscle as Region : undefined); if (g) out[g] += r.sets; }
   return out;
 };
 export function Section({ title, testID, children }: { title: string; testID?: string; children: React.ReactNode }) {

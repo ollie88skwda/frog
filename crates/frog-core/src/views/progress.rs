@@ -854,8 +854,10 @@ pub fn pr_kind(t: PrType) -> &'static str {
     match t {
         PrType::HeaviestWeight => "weight",
         PrType::BestE1rm => "e1rm",
-        PrType::BestSetVolume | PrType::BestSessionVolume => "volume",
-        PrType::BestSetReps | PrType::BestSessionReps => "reps",
+        PrType::BestSetVolume => "volume",
+        PrType::BestSessionVolume => "session-volume",
+        PrType::BestSetReps => "reps",
+        PrType::BestSessionReps => "session-reps",
         PrType::BestTime => "time",
         PrType::LongestDistance => "distance",
         PrType::BestPace => "pace",

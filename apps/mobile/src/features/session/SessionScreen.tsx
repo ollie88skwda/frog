@@ -46,6 +46,7 @@ export function SessionScreen({ id }: { id: Id }) {
   const firstFrame = useRef(false);
   useEffect(() => { if (view && !firstFrame.current) { firstFrame.current = true; requestAnimationFrame(() => mark("open-to-first-frame", performance.now() - t0)); } }, [view]);
   if (error) return <Shell><EmptyState title="Couldn't open this workout" body={error.message} /><Button label="Back" kind="ghost" onPress={() => router.back()} /></Shell>;
+  if (!id || view === null) return <Shell><EmptyState title="Workout not found" body="It may have been finished or deleted." action="Back to Today" onAction={() => (router.canGoBack() ? router.back() : router.replace("/"))} /></Shell>;
   if (!view) return <Shell><View style={{ padding: 20, gap: 12 }}><Skeleton height={60} /><Skeleton height={200} /></View></Shell>;
   return <Session key={id} view={view} />;
 }

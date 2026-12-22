@@ -212,6 +212,23 @@ pub fn working_ghost(src: &dyn ViewSource, exercise_id: &str, exclude_block: &st
         .unwrap_or_default()
 }
 
+/// Weight the user accepted from the coach for this lift (`coach.record` applied, payload.loadKg) and has not trained since.
+fn accepted_load(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str) -> Option<f64> {
+    let e = src
+        .coach_events()
+        .iter()
+        .filter(|e| e.exercise_id.as_deref() == Some(exercise_id) && matches!(e.state.as_str(), "applied" | "undone"))
+        .max_by_key(|e| e.created_at)
+        .filter(|e| e.state == "applied")?;
+    let load = e.payload.as_ref()?.get("loadKg")?.as_f64().filter(|w| *w >= 0.0)?;
+    let trained_since = src
+        .blocks_of_exercise(exercise_id)
+        .into_iter()
+        .filter(|b| b.id != exclude_block)
+        .any(|b| src.sets_of_block(&b.id).iter().any(|s| s.created_at > e.created_at));
+    (!trained_since).then_some(load)
+}
+
 fn ghost_sets(sets: &[&SetLog]) -> Vec<GhostSet> {
     group_sets(sets)
         .into_iter()
@@ -300,6 +317,7 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
     let of = planned_set_count(seed_n) as i64;
     let working: Vec<&&SetLog> = sets_rows.iter().filter(|s| s.set_type != "warmup").collect();
     let nudge = drift_nudge(&working.iter().map(|s| (rir_of(s), s.planned_rir_min, s.planned_rir_max)).collect::<Vec<_>>());
+    let accepted = accepted_load(src, &b.exercise_id, &b.id);
     let prefill = {
         let next_no = sets_rows.iter().map(|s| s.set_no + 1).max().unwrap_or(0);
         // a warm-up is only the source when there is no working set, last time or plan to go by
@@ -314,9 +332,9 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
             Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: l.weight_kg, reps: l.reps, rir, rir_source, duration_sec: l.duration_sec, distance_m: l.distance_m, source: "last-set".into(), done, of: Some(of) }
         } else if !ghost.is_empty() {
             let g = &ghost[work_done.min(ghost.len() - 1)];
-            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: g.weight_kg, reps: g.reps, rir, rir_source, duration_sec: g.duration_sec, distance_m: g.distance_m, source: "ghost".into(), done, of: Some(of) }
+            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: accepted.or(g.weight_kg), reps: g.reps, rir, rir_source, duration_sec: g.duration_sec, distance_m: g.distance_m, source: "ghost".into(), done, of: Some(of) }
         } else if let Some(p) = &plan {
-            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: p.load_kg, reps: p.reps_min, rir, rir_source, duration_sec: None, distance_m: None, source: "plan".into(), done, of: Some(of) }
+            Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: accepted.or(p.load_kg), reps: p.reps_min, rir, rir_source, duration_sec: None, distance_m: None, source: "plan".into(), done, of: Some(of) }
         } else {
             Prefill { set_no: next_no, set_type: "normal".into(), side: None, weight_kg: None, reps: None, rir, rir_source, duration_sec: None, distance_m: None, source: "none".into(), done, of: Some(of) }
         };

@@ -66,7 +66,8 @@ fn nothing_anywhere_stays_blank() {
 fn wset(id: &str, blk: &str, no: i64, ty: &str, kg: f64) -> Value {
     json!({"id": id, "sessionExerciseId": blk, "setNo": no, "setType": ty, "weightKg": kg, "reps": 5.0, "completed": true, "createdAt": 10 + no})
 }
-fn block(sets: Vec<Value>) -> Value {
+fn block(sets: Vec<Value>) -> Value { block_ev(sets, vec![]) }
+fn block_ev(sets: Vec<Value>, events: Vec<Value>) -> Value {
     let src = MemSource::from_json(&json!({
         "sessions": [
             {"id": "s-old", "startedAt": 1000, "endedAt": 2000, "createdAt": 1}, {"id": "s-prior", "startedAt": 3000, "endedAt": 4000, "createdAt": 2},
@@ -76,7 +77,7 @@ fn block(sets: Vec<Value>) -> Value {
             {"id": "b-prior", "sessionId": "s-prior", "exerciseId": "e", "orderIndex": 0, "createdAt": 2},
             {"id": "b-cur", "sessionId": "s-cur", "exerciseId": "e", "orderIndex": 0, "createdAt": 3}],
         "exercises": [{"id": "e", "name": "Squat", "exerciseType": "weight_reps"}],
-        "setLogs": sets,
+        "setLogs": sets, "coachEvents": events,
     })).unwrap();
     serde_json::to_value(&session::get(&src, &env(), "s-cur").unwrap().unwrap().blocks[0]).unwrap()
 }
@@ -95,4 +96,24 @@ fn a_logged_warmup_does_not_become_the_first_working_set() {
 fn warmup_only_day_falls_back_to_the_day_before() {
     let b = block(vec![wset("o0", "b-old", 0, "normal", 90.0), wset("p0", "b-prior", 0, "warmup", 40.0)]);
     assert_eq!(b["prefill"]["weightKg"], 90.0);
+}
+
+// ── a coach weight the user applied is the weight the next workout opens with ──
+fn ev(id: &str, state: &str, at: i64) -> Value {
+    json!({"id": id, "createdAt": at, "updatedAt": at, "suggestionId": "s", "ruleId": "C15", "exerciseId": "e", "state": state, "payload": {"loadKg": 85.0}})
+}
+fn prior() -> Value { wset("p1", "b-prior", 1, "normal", 100.0) }
+#[test]
+fn applied_weight_is_prefilled_and_last_time_still_shows() {
+    let b = block_ev(vec![prior()], vec![ev("a", "applied", 50)]);
+    assert_eq!((&b["prefill"]["weightKg"], &b["ghost"][0]["weightKg"]), (&json!(85.0), &json!(100.0)));
+}
+#[test]
+fn applied_weight_ends_when_undone_or_trained_since() {
+    assert_eq!(block_ev(vec![prior()], vec![ev("a", "applied", 50), ev("b", "undone", 51)])["prefill"]["weightKg"], 100.0);
+    assert_eq!(block_ev(vec![prior()], vec![ev("a", "applied", 5)])["prefill"]["weightKg"], 100.0); // p1 was logged at 11
+}
+#[test]
+fn a_logged_set_beats_the_applied_weight() {
+    assert_eq!(block_ev(vec![prior(), wset("c1", "b-cur", 0, "normal", 90.0)], vec![ev("a", "applied", 12)])["prefill"]["weightKg"], 90.0);
 }

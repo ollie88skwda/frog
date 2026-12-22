@@ -526,7 +526,7 @@ export type SpotlightView = {
 export type PrescriptionRow = {
   exerciseId: Id; exerciseName: string; sets: number | null; reps: string | null; rir: string | null; loadKg: number | null; ruleId: string | null; isDeload: boolean;
 };
-export type CoachCard = { id: string; ruleId: string; title: string; body: string; exerciseId: Id | null; evidence: string | null };
+export type CoachCard = { id: string; ruleId: string; title: string; body: string; exerciseId: Id | null; evidence: string | null; /** weight to prefill when applied */ loadKg: number | null };
 
 export type TodayView = {
   date: LocalDate; now: Ms;
@@ -628,7 +628,7 @@ export type Finding = {
 };
 export type FindingsView = { findings: Finding[]; recommendations: { id: string; text: string; findingId: string }[]; minSessions: number; sessionCount: number };
 
-export type RecordRow = { exerciseId: Id; exerciseName: string; kind: "e1rm" | "weight" | "reps" | "volume"; valueKg: number | null; reps: number | null; at: Ms; sessionId: Id };
+export type RecordRow = { exerciseId: Id; exerciseName: string; kind: "e1rm" | "weight" | "reps" | "volume" | "session-volume" | "session-reps" | "time" | "distance" | "pace"; valueKg: number | null; reps: number | null; at: Ms; sessionId: Id };
 export type RecordsView = { records: RecordRow[]; recent: RecordRow[]; total: number };
 
 export type MonthlyReport = { month: string; sessions: number; sets: number; volumeKg: number; prCount: number; topExercises: { exerciseId: Id; name: string; sets: number }[]; muscleSets: { muscle: string; sets: number }[]; narrative: string[];
@@ -886,7 +886,7 @@ export const ASYNC_METHODS = [
 export const VIEW_TABLES: Record<string, string[]> = {
   "stats.get": ["sessions", "session_exercises", "set_logs", "exercises", "user_prefs"],
   "today.get": ["sessions", "session_exercises", "set_logs", "routines", "routine_exercises", "routine_sets", "user_prefs", "tracked_conditions", "metrics", "coach_events", "programs"],
-  "session.get": ["sessions", "session_exercises", "set_logs", "exercises", "machines", "user_prefs", "session_media"],
+  "session.get": ["sessions", "session_exercises", "set_logs", "exercises", "machines", "user_prefs", "session_media", "coach_events"],
   "history.page": ["sessions", "session_exercises", "set_logs"],
   "progress.get": ["sessions", "session_exercises", "set_logs", "measurements", "user_prefs"],
 };

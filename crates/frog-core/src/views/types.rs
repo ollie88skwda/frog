@@ -312,6 +312,8 @@ pub struct CoachCard {
     pub body: String,
     pub exercise_id: Option<String>,
     pub evidence: Option<String>,
+    /// Weight the suggestion asks for (kg), when it is about one lift's weight. Applying it prefills the next workout.
+    pub load_kg: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

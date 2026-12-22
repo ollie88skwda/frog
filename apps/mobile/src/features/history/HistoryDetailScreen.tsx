@@ -20,6 +20,9 @@ import { SharePanel } from "./SharePanel";
 const MAX_PHOTOS = 3;
 const errText = (e: unknown) => (e as EngineError | undefined)?.message ?? "Something went wrong. Try again.";
 
+/** Working sets only: warm-ups are listed but never counted. */
+const workCount = (sets: HistoryDetailView["blocks"][number]["sets"]) => groupSets(sets).filter((g) => g.setType !== "warmup").length;
+
 export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean }) {
   const { c } = useTheme();
   const router = useRouter();
@@ -143,12 +146,12 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
             <View style={{ padding: 16, paddingBottom: 8, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <Text variant="heading" numberOfLines={1} style={{ flex: 1 }}>{b.exercise.name}</Text>
               {edit ? <IconButton testID={`block-remove-${b.id}`} icon={Trash} label={`Remove ${b.exercise.name}`} onPress={() => setRmBlock(b.id)} />
-                : <Text variant="label" tone="secondary">{groupSets(b.sets).length} {groupSets(b.sets).length === 1 ? "set" : "sets"}</Text>}
+                : <Text variant="label" tone="secondary">{workCount(b.sets)} {workCount(b.sets) === 1 ? "set" : "sets"}</Text>}
             </View>
             {b.prs.length > 0 ? <Text variant="label" tone="accent" style={{ paddingHorizontal: 16 }}>{b.prs.map((p) => p.label).join(" · ")}</Text> : null}
-            {b.sets.length === 0 ? <Text tone="secondary" style={{ padding: 16 }}>No sets logged.</Text> : b.sets.map((set) => { const n = [...new Set(b.sets.map((x) => x.setNo))].sort((a, z) => a - z).indexOf(set.setNo) + 1; return (
+            {b.sets.length === 0 ? <Text tone="secondary" style={{ padding: 16 }}>No sets logged.</Text> : b.sets.map((set) => { const n = [...new Set(b.sets.filter((x) => x.setType !== "warmup").map((x) => x.setNo))].sort((a, z) => a - z).indexOf(set.setNo) + 1; return (
               <Pressable key={set.id} testID={edit ? `set-edit-${set.id}` : undefined} disabled={!edit} onPress={() => setSetSheet({ set, n })} accessibilityRole={edit ? "button" : undefined}
-                accessibilityLabel={`Set ${n}${set.side ? ` ${set.side}` : ""}, ${setLine(set, u)}${set.rir != null ? `, RIR ${set.rir}` : ""}${edit ? ". Edit" : ""}`}
+                accessibilityLabel={`${set.setType === "warmup" ? "Warm-up" : `Set ${n}`}${set.side ? ` ${set.side}` : ""}, ${setLine(set, u)}${set.rir != null ? `, RIR ${set.rir}` : ""}${edit ? ". Edit" : ""}`}
                 style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, backgroundColor: edit && pressed ? c.hover : "transparent" })}>
                 <Text tone="secondary" style={{ width: 40, fontVariant: ["tabular-nums"] }}>{set.setType === "warmup" ? "W" : n}{set.side ? ` ${set.side === "left" ? "L" : "R"}` : ""}</Text>
                 <Text variant="bodyStrong" style={{ flex: 1, fontVariant: ["tabular-nums"] }}>{setLine(set, u)}</Text>

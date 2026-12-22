@@ -254,10 +254,16 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
         let mut v: Vec<&ct::CoachSuggestion> = Vec::new();
         if let Some(b) = coach.banner.as_ref() { v.push(b); }
         for s in coach.suggestions.iter().filter(|s| surf(s)) { if !v.iter().any(|x| x.id == s.id) { v.push(s); } }
-        v.into_iter().map(|s| CoachCard {
+        // an answered suggestion stays gone (dismissals are already filtered by the coach itself)
+        let applied = |id: &str| src.coach_events().iter().filter(|e| e.suggestion_id == id && matches!(e.state.as_str(), "applied" | "undone")).max_by_key(|e| e.created_at).is_some_and(|e| e.state == "applied");
+        v.into_iter().filter(|s| !applied(&s.id)).map(|s| CoachCard {
             id: s.id.clone(), rule_id: serde_json::to_value(s.rule_id).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default(),
             title: s.message.clone(), body: s.why.first().map(|w| w.text.clone()).unwrap_or_default(),
             exercise_id: s.exercise_id.clone(), evidence: Some(s.tier_note.clone()),
+            load_kg: match &s.action {
+                ct::CoachAction::SetLoad { load_kg, .. } | ct::CoachAction::HoldLoad { load_kg, .. } | ct::CoachAction::RestartLoad { load_kg, .. } => Some(*load_kg),
+                _ => None,
+            },
         }).collect()
     } else { vec![] };
 

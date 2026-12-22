@@ -16,7 +16,7 @@ export function CoachNote({ card }: { card: CoachCard }) {
   const [open, setOpen] = useState(false);
   if (gone) return null;
   const rec = (state: "applied" | "dismissed") => {
-    try { call("coach.record", { input: { suggestionId: card.id, ruleId: card.ruleId, exerciseId: card.exerciseId, state, scope: state === "dismissed" ? "once" : null } }); } catch {}
+    try { call("coach.record", { input: { suggestionId: card.id, ruleId: card.ruleId, exerciseId: card.exerciseId, state, scope: state === "dismissed" ? "once" : null, payload: state === "applied" && card.loadKg != null ? { loadKg: card.loadKg } : null } }); } catch {}
     setGone(true);
   };
   const act = (kind: "apply" | "dismiss", label: string, state: "applied" | "dismissed") => (
@@ -33,7 +33,7 @@ export function CoachNote({ card }: { card: CoachCard }) {
         {open && card.evidence ? <Text variant="caption" tone="secondary">{card.evidence}</Text> : null}
       </Pressable>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        {act("apply", "Apply", "applied")}
+        {card.loadKg != null ? act("apply", "Apply", "applied") : null}
         {act("dismiss", "Dismiss", "dismissed")}
       </View>
     </Card>
