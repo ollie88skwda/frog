@@ -2,7 +2,8 @@
 import Storage from "expo-sqlite/kv-store";
 import type { LoggerValues } from "../logger/types";
 
-export type Drafts = Record<string, LoggerValues>;
+export type Draft = LoggerValues & { note?: string };
+export type Drafts = Record<string, Draft>;
 const key = (sid: string) => `frog:session-draft:${sid}`;
 export function loadDrafts(sid: string): Drafts {
   try { return JSON.parse(Storage.getItemSync(key(sid)) ?? "{}") as Drafts; } catch { return {}; }

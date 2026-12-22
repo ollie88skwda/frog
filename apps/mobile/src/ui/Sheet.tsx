@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Modal, Pressable, View, useWindowDimensions } from "react-native";
+import { KeyboardAvoidingView, Modal, Pressable, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { motion, radius, useTheme } from "../theme";
@@ -25,7 +25,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
   const s = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, y.value / height) }));
   return (
     <Modal visible={gated} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
         <Animated.View style={[{ position: "absolute", inset: 0, backgroundColor: c.scrim }, s]}>
           <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
         </Animated.View>
@@ -36,7 +36,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
             {children}
           </View>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
