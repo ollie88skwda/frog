@@ -85,7 +85,7 @@ export function StatTile({ label, value, unit, delta, basis, onPress }: { label:
       {basis ? <Text variant="caption" tone="secondary">{basis}</Text> : null}
     </>
   );
-  const st = { flex: 1, minHeight: 112, gap: 4, padding: 16, borderRadius: radius.md, backgroundColor: c.subtle, alignItems: "flex-start" as const };
+  const st = { flex: 1, minHeight: 112, gap: 4, padding: 16, borderRadius: radius.lg, backgroundColor: c.subtle, alignItems: "flex-start" as const };
   return onPress
     ? <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${value}${unit ?? ""}`} onPress={onPress} style={({ pressed }) => [st, pressed && { backgroundColor: c.hover }]}>{inner}</Pressable>
     : <View style={st}>{inner}</View>;

@@ -4,7 +4,7 @@ import { MagnifyingGlass, Plus, Star } from "phosphor-react-native";
 import { memo, useCallback, useDeferredValue, useMemo, useState, type ReactElement } from "react";
 import { FlatList, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useEngine, type ExerciseListFilter, type ExerciseListItem } from "../../engine";
-import { TAB_BAR_CLEAR, fontFamily, radius, useTheme } from "../../theme";
+import { fontFamily, radius, useTheme } from "../../theme";
 import { Button, Chip, EmptyState, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
 import { DotsThree } from "phosphor-react-native";
 import { useCall } from "../../engine";
@@ -128,7 +128,7 @@ export function LibraryList({ header, pad }: { header: ReactElement; pad: { padd
     <FlatList
       testID="screen-plan-scroll" data={items} keyExtractor={(i) => i.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       initialNumToRender={14} windowSize={9} maxToRenderPerBatch={16} removeClippedSubviews
-      contentContainerStyle={{ ...pad, paddingBottom: 32 + TAB_BAR_CLEAR }}
+      contentContainerStyle={{ ...pad, paddingBottom: 32 }}
       ListHeaderComponent={bar}
       ListEmptyComponent={<EmptyState title={f.active ? "No exercises match" : "No exercises yet"} body={f.active ? "Try a shorter name or clear a filter." : "Add your first above."} />}
       renderItem={({ item }) => item.kind === "hdr"

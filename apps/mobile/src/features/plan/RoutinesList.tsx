@@ -4,7 +4,7 @@ import { CaretDown, CaretRight, DotsThree, FolderSimple, Play, Plus } from "phos
 import { useMemo, useState, type ReactElement } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useCall, useEngine, type Id, type RoutineFolder, type RoutineListItem } from "../../engine";
-import { TAB_BAR_CLEAR, useTheme } from "../../theme";
+import { useTheme } from "../../theme";
 import { ImportLink } from "../history/ImportLink";
 import { Button, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
 import { DragList } from "./DragList";
@@ -67,7 +67,7 @@ export function RoutinesList({ header, pad }: { header: ReactElement; pad: { pad
 
   return (
     <>
-      <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ ...pad, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 8 }}>
+      <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ ...pad, paddingBottom: 32, gap: 8 }}>
         {header}
         <View style={{ flexDirection: "row", gap: 8, marginTop: 8, alignItems: "center" }}>
           {reorder ? <Button testID="routine-reorder-done" label="Done" kind="ink" onPress={() => setReorder(false)} /> : (

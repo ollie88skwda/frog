@@ -4,7 +4,7 @@ import { Info } from "phosphor-react-native";
 import { useState, type ReactElement } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useEngine } from "../../engine";
-import { TAB_BAR_CLEAR, useTheme } from "../../theme";
+import { useTheme } from "../../theme";
 import { Button, Card, Dialog, EmptyState, IconButton, SectionHeader, Text } from "../../ui";
 import { Page } from "./Page";
 import { CATALOG, TEMPLATES, type Template } from "./programData";
@@ -25,7 +25,7 @@ export function ProgramsList({ header, pad }: { header: ReactElement; pad: { pad
   const tpl = prog ? TEMPLATES.find((t) => t.id === (prog.config as { templateId?: string } | null)?.templateId) : undefined;
   return (
     <>
-      <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ ...pad, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 12 }}>
+      <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ ...pad, paddingBottom: 32, gap: 12 }}>
         {header}
         {prog ? (
           <Card style={{ gap: 4 }}>
