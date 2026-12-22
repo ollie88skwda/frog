@@ -10,7 +10,7 @@ import { openSession } from "../history/nav";
 import { MuscleMeter } from "./MuscleMeter";
 import { Readiness, type ReadinessValues } from "./Readiness";
 import { SyncStatusCard } from "./SyncStatusCard";
-import { CoachNote, FindingsTeaser, ReportPromo } from "./Extras";
+import { FindingsTeaser, ReportPromo } from "./Extras";
 import { ImportLink } from "../history/ImportLink";
 
 const errText = (e: unknown) => (e as EngineError | undefined)?.message ?? "Something went wrong. Try again.";
@@ -69,9 +69,7 @@ export function TodayScreen() {
       ) : (
         <>
           {t.suggestion?.restartGapDays != null ? (
-            <View testID="restart-banner" accessible style={{ backgroundColor: c.attnSoft, borderRadius: radius.md, padding: 16 }}>
-              <Text style={{ color: c.attn }}><Text weight="bold" style={{ color: c.attn }}>{t.suggestion.restartGapDays} days</Text> since your last session. Consider restarting near 80-90% of your previous loads and rebuilding.</Text>
-            </View>
+            <Text testID="restart-banner" tone="secondary">{t.suggestion.restartGapDays} days since your last workout.</Text>
           ) : null}
           <Readiness defs={t.readiness} values={values} onChange={setValues} skipped={skipped} onSkip={() => setSkipped((s) => !s)} />
           <Card padded={false}>
@@ -122,7 +120,6 @@ export function TodayScreen() {
       )}
       {t.activeSession && error ? <Text variant="label" tone="danger">{error}</Text> : null}
 
-      {t.coachCards.map((cc) => <CoachNote key={cc.id} card={cc} />)}
       <ReportPromo now={t.now} />
 
       <Card style={{ gap: 0 }}>

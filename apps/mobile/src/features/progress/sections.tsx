@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { Info } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { useEngine, type FindingsView, type Finding, type LiftVerdict, type ProgressRange, type ProgressView, type Units } from "../../engine";
+import { useCall, useEngine, type FindingsView, type Finding, type LiftVerdict, type ProgressRange, type ProgressView, type Units } from "../../engine";
 import { radius, useTheme } from "../../theme";
 import { Button, Card, Chip, DeltaChip, EmptyState, Row, Sheet, SparkRow, StatTile, Text } from "../../ui";
 import { BarChart } from "../charts/BarChart";
@@ -218,6 +218,7 @@ export function Body({ units }: { units: Units }) {
 }
 
 export function Coach() {
+  const call = useCall();
   const cards = useEngine("today.get", {}).data?.coachCards ?? [];
   if (!cards.length) return <EmptyState title="No coach notes yet" body="Once you have a few sessions, last week's review and next-step suggestions show up here." />;
   return (
@@ -227,6 +228,7 @@ export function Coach() {
           <Text variant="heading">{c.title}</Text>
           <Text tone="secondary">{c.body}</Text>
           {c.evidence ? <Text variant="caption" tone="secondary" style={{ marginTop: 4 }}>{c.evidence}</Text> : null}
+          <Button testID={`coach-dismiss-${c.id}`} label="Dismiss" kind="ghost" onPress={() => call("coach.record", { input: { suggestionId: c.id, ruleId: c.ruleId, exerciseId: c.exerciseId, state: "dismissed", scope: "once", payload: null } })} style={{ marginTop: 8, alignSelf: "flex-start" }} />
         </Card>
       ))}
     </View>

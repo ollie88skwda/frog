@@ -221,24 +221,16 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
                 let working: Vec<&RoutineSet> = src.routine_sets_of(&re.id).into_iter().filter(|s| s.set_type != "warmup").collect();
                 sec += working.len() as f64 * (re.rest_sec.unwrap_or(90.0) + 45.0);
                 let first = working.first();
-                let mut row = PrescriptionRow {
+                let row = PrescriptionRow {
                     exercise_id: re.exercise_id.clone(),
                     exercise_name: src.exercise_any(&re.exercise_id).map(|e| e.name.clone()).unwrap_or_default(),
                     sets: Some(working.len() as f64),
                     reps: fmt_reps(first.and_then(|f| f.target_reps), first.and_then(|f| f.target_reps_max)),
                     rir: fmt_rir(first.and_then(|f| f.target_rir_min), first.and_then(|f| f.target_rir_max)),
-                    load_kg: first.and_then(|f| f.target_weight_kg), rule_id: None, is_deload: false,
+                    // the user's own target, else what they did last time; never a coach projection (Oliver, 2026-12-22)
+                    load_kg: first.and_then(|f| f.target_weight_kg).or_else(|| super::session::working_ghost(src, &re.exercise_id, "", None).first().and_then(|g| g.weight_kg)),
+                    rule_id: None, is_deload: false,
                 };
-                if coach_on {
-                    if let Some(p) = coach.per_exercise.iter().find(|(id, _)| *id == re.exercise_id).and_then(|(_, s)| s.prescription.as_ref()) {
-                        if p.load_kg.is_some() { row.load_kg = p.load_kg; }
-                        if let Some(rp) = p.reps { row.reps = fmt_reps(Some(rp[0]), Some(rp[1])); }
-                        if let Some(rr) = p.rir { row.rir = fmt_rir(Some(rr[0]), Some(rr[1])); }
-                        if p.sets.is_some() { row.sets = p.sets; }
-                        row.rule_id = p.rule_id.and_then(|r| serde_json::to_value(r).ok()).and_then(|v| v.as_str().map(String::from));
-                        row.is_deload = p.delta == ct::PrescriptionDelta::Deload;
-                    }
-                }
                 rows.push(row);
             }
             let est = ((frog_domain::jsmath::round(sec / 60.0 / 5.0)) * 5.0).max(5.0) as i64;
@@ -260,10 +252,6 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
             id: s.id.clone(), rule_id: serde_json::to_value(s.rule_id).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default(),
             title: s.message.clone(), body: s.why.first().map(|w| w.text.clone()).unwrap_or_default(),
             exercise_id: s.exercise_id.clone(), evidence: Some(s.tier_note.clone()),
-            load_kg: match &s.action {
-                ct::CoachAction::SetLoad { load_kg, .. } | ct::CoachAction::HoldLoad { load_kg, .. } | ct::CoachAction::RestartLoad { load_kg, .. } => Some(*load_kg),
-                _ => None,
-            },
         }).collect()
     } else { vec![] };
 

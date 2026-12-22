@@ -38,19 +38,12 @@ fn run(zone: &str, tzid: Option<&str>, file: &str, with_coach: bool) -> usize {
     assert_eq!(sg.est_minutes, fx["estMinutes"].as_i64().unwrap()); n += 1;
     assert_eq!(sg.restart_gap_days, fx["restartGapDays"].as_i64()); n += 1;
     if with_coach {
-        // rows: authored targets overridden by coach prescriptions; compare to TS coach prescriptions where present
-        let pres = fx["coach"]["prescriptions"].as_array().unwrap();
+        // rows: the user's own targets; a coach prescription never changes them (native app, 2026-12-22)
         for (row, w) in sg.rows.iter().zip(fx["authoredRows"].as_array().unwrap()) {
             assert_eq!(row.exercise_id, w["exerciseId"].as_str().unwrap());
-            if let Some(cp) = pres.iter().find(|c| c["exerciseId"] == w["exerciseId"]) {
-                let cp = &cp["p"];
-                eqo(row.load_kg, cp["loadKg"].as_f64().or(w["loadKg"].as_f64()), "coach load");
-                if let Some(s) = cp["sets"].as_f64() { eqo(row.sets, Some(s), "coach sets"); }
-            } else {
-                eqo(row.load_kg, w["loadKg"].as_f64(), "authored load");
-                assert_eq!(row.reps.as_deref(), w["reps"].as_str());
-                assert_eq!(row.rir.as_deref(), w["rir"].as_str());
-            }
+            if w["loadKg"].is_number() { eqo(row.load_kg, w["loadKg"].as_f64(), "authored load"); }
+            assert_eq!(row.reps.as_deref(), w["reps"].as_str());
+            assert_eq!(row.rir.as_deref(), w["rir"].as_str());
             n += 1;
         }
         let cards = fx["coach"]["cards"].as_array().unwrap();

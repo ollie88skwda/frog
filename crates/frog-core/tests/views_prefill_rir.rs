@@ -98,24 +98,12 @@ fn warmup_only_day_falls_back_to_the_day_before() {
     assert_eq!(b["prefill"]["weightKg"], 90.0);
 }
 
-// ── a coach weight the user applied is the weight the next workout opens with ──
-fn ev(id: &str, state: &str, at: i64) -> Value {
-    json!({"id": id, "createdAt": at, "updatedAt": at, "suggestionId": "s", "ruleId": "C15", "exerciseId": "e", "state": state, "payload": {"loadKg": 85.0}})
-}
-fn prior() -> Value { wset("p1", "b-prior", 1, "normal", 100.0) }
+// ── the workout opens with last time, whatever the coach suggested or the user once applied ──
 #[test]
-fn applied_weight_is_prefilled_and_last_time_still_shows() {
-    let b = block_ev(vec![prior()], vec![ev("a", "applied", 50)]);
-    assert_eq!((&b["prefill"]["weightKg"], &b["ghost"][0]["weightKg"]), (&json!(85.0), &json!(100.0)));
-}
-#[test]
-fn applied_weight_ends_when_undone_or_trained_since() {
-    assert_eq!(block_ev(vec![prior()], vec![ev("a", "applied", 50), ev("b", "undone", 51)])["prefill"]["weightKg"], 100.0);
-    assert_eq!(block_ev(vec![prior()], vec![ev("a", "applied", 5)])["prefill"]["weightKg"], 100.0); // p1 was logged at 11
-}
-#[test]
-fn a_logged_set_beats_the_applied_weight() {
-    assert_eq!(block_ev(vec![prior(), wset("c1", "b-cur", 0, "normal", 90.0)], vec![ev("a", "applied", 12)])["prefill"]["weightKg"], 90.0);
+fn an_applied_coach_weight_never_replaces_last_time() {
+    let ev = json!({"id": "a", "createdAt": 50, "updatedAt": 50, "suggestionId": "s", "ruleId": "C15", "exerciseId": "e", "state": "applied", "payload": {"loadKg": 85.0}});
+    let b = block_ev(vec![wset("p1", "b-prior", 1, "normal", 100.0)], vec![ev]);
+    assert_eq!((&b["prefill"]["weightKg"], &b["ghost"][0]["weightKg"]), (&json!(100.0), &json!(100.0)));
 }
 
 // ── a private copy of a built-in lift keeps the original's last time until it has its own ──

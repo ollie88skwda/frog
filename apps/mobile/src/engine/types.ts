@@ -526,7 +526,7 @@ export type SpotlightView = {
 export type PrescriptionRow = {
   exerciseId: Id; exerciseName: string; sets: number | null; reps: string | null; rir: string | null; loadKg: number | null; ruleId: string | null; isDeload: boolean;
 };
-export type CoachCard = { id: string; ruleId: string; title: string; body: string; exerciseId: Id | null; evidence: string | null; /** weight to prefill when applied */ loadKg: number | null };
+export type CoachCard = { id: string; ruleId: string; title: string; body: string; exerciseId: Id | null; evidence: string | null };
 
 export type TodayView = {
   date: LocalDate; now: Ms;
@@ -886,7 +886,7 @@ export const ASYNC_METHODS = [
 export const VIEW_TABLES: Record<string, string[]> = {
   "stats.get": ["sessions", "session_exercises", "set_logs", "exercises", "user_prefs"],
   "today.get": ["sessions", "session_exercises", "set_logs", "routines", "routine_exercises", "routine_sets", "user_prefs", "tracked_conditions", "metrics", "coach_events", "programs"],
-  "session.get": ["sessions", "session_exercises", "set_logs", "exercises", "machines", "user_prefs", "session_media", "coach_events"],
+  "session.get": ["sessions", "session_exercises", "set_logs", "exercises", "machines", "user_prefs", "session_media"],
   "history.page": ["sessions", "session_exercises", "set_logs"],
   "progress.get": ["sessions", "session_exercises", "set_logs", "measurements", "user_prefs"],
 };
