@@ -307,8 +307,13 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
     // a built-in the user has their own copy of opens the copy (one lift, see MemSource::merge_copies)
     reg!(st, hub, "exercise.get", |s_, a, v, _env| {
         let id = s(a, "id")?;
-        let id = v.src.exercise(id).map_or(id, |e| e.id.as_str());
-        Ok(s_.get_live("exercises", id)?.map_or(Value::Null, Value::Object))
+        let e = v.src.exercise(id);
+        let Some(mut r) = s_.get_live("exercises", e.map_or(id, |e| e.id.as_str()))? else { return Ok(Value::Null) };
+        if let Some(e) = e {
+            r.insert("notes".into(), json!(e.notes)); // may come from an older copy
+            r.insert("machineId".into(), json!(e.machine_id));
+        }
+        Ok(Value::Object(r))
     });
     rows!(st, "exercise.favorites", |s_, _a| Ok(Value::Array(s_.find(&RowQuery::table("exercise_favorites"))?.into_iter().map(Value::Object).collect())));
     rows!(st, "exercise.prefs", |s_, _a| Ok(Value::Array(s_.find(&RowQuery::table("exercise_prefs"))?.into_iter().map(Value::Object).collect())));

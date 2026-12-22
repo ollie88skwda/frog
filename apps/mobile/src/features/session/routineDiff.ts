@@ -1,6 +1,6 @@
 // Pure helpers: how a finished session differs from its routine (web "Save these changes to the routine?"),
 // and the web "beat last time" comparison. Copy matches apps/web screens/session.tsx + lib/spotlight.ts.
-import type { NewRoutineInput, RoutineDetail, SessionBlockView } from "../../engine/types";
+import type { NewRoutineInput, RoutineDetail, RoutineSetInput, SessionBlockView } from "../../engine/types";
 import { groupSets } from "./model";
 
 export type Comparison = { text: string; state: "same" | "up" | "down" | "none" };
@@ -38,13 +38,19 @@ export function templateChanges(blocks: SessionBlockView[], detail: RoutineDetai
     const groups = working(b);
     const targets = t.sets.filter((s) => s.setType !== "warmup");
     if (groups.length > targets.length) out.push(`${b.exercise.name}: ${groups.length} sets instead of ${targets.length}`);
-    const switched = groups.some((g, i) => targets[i] != null && (targets[i]!.laterality === "unilateral") !== (g.sets.length === 2));
-    if (switched) out.push(`${b.exercise.name}: ${groups.some((g) => g.sets.length === 2) ? "per side" : "both sides"}`);
+    const switched = groups.some((g, i) => targets[i] != null && (targets[i]!.laterality === "unilateral") !== perSide(g));
+    if (switched) out.push(`${b.exercise.name}: ${groups.some(perSide) ? "per side" : "both sides"}`);
   }
   return out;
 }
 
-/** The routine as this workout changed it. Everything the workout does not say (rest, notes, warm-ups, rep ranges) is carried over. */
+const perSide = (g: { sets: { side?: unknown }[] }) => g.sets.length === 2 || g.sets[0]?.side != null;
+const plannedSet = (s: RoutineDetail["exercises"][number]["sets"][number], setNo: number): RoutineSetInput => ({
+  setNo, setType: s.setType, targetWeightKg: s.targetWeightKg, targetReps: s.targetReps, targetRepsMax: s.targetRepsMax, targetDurationSec: s.targetDurationSec,
+  targetDistanceM: s.targetDistanceM, targetRirMin: s.targetRirMin, targetRirMax: s.targetRirMax, laterality: s.laterality,
+});
+
+/** The routine as this workout changed it. Everything the workout does not say (sets not logged, rest, notes, warm-ups, rep ranges) is carried over. */
 export function structureInput(blocks: SessionBlockView[], detail: RoutineDetail): NewRoutineInput {
   const byId = new Map(detail.exercises.map((e) => [e.id, e]));
   return {
@@ -53,21 +59,22 @@ export function structureInput(blocks: SessionBlockView[], detail: RoutineDetail
       const t = b.routineExerciseId ? byId.get(b.routineExerciseId) : undefined;
       const warm = (t?.sets ?? []).filter((s) => s.setType === "warmup");
       const targets = (t?.sets ?? []).filter((s) => s.setType !== "warmup");
+      const done = working(b);
+      const first = Math.min(...(t?.sets ?? []).map((x) => x.setNo), 1) > 0 && t?.sets.length ? 1 : 0; // generated programs count from 1
+      const swapped = t != null && t.exerciseId !== b.exercise.id && t.exerciseName !== b.exercise.name;
+      const keep = (x: typeof targets[number], n: number) => ({ ...plannedSet(x, first + n), ...(swapped ? { targetWeightKg: null } : {}) }); // another lift's weight says nothing about this one
       return {
         exerciseId: b.exercise.id, orderIndex: i, supersetGroup: t?.supersetGroup ?? null, restSec: t?.restSec ?? null, note: t?.note ?? null, repClass: t?.repClass ?? null,
-        sets: [...warm.map((s, n) => ({
-          setNo: n, setType: s.setType, targetWeightKg: s.targetWeightKg, targetReps: s.targetReps, targetRepsMax: s.targetRepsMax, targetDurationSec: s.targetDurationSec,
-          targetDistanceM: s.targetDistanceM, targetRirMin: s.targetRirMin, targetRirMax: s.targetRirMax, laterality: s.laterality,
-        })), ...working(b).map((g, si) => {
+        sets: [...warm.map(keep), ...done.map((g, si) => {
           const s = g.sets[0]!;
           const ts = targets[si];
           const range = ts?.targetRepsMax != null; // a rep range is a plan, one day's reps don't replace it
           return {
-            setNo: warm.length + si, setType: s.setType, targetWeightKg: s.weightKg, targetReps: range ? ts.targetReps : s.reps, targetRepsMax: range ? ts.targetRepsMax : null,
-            targetDurationSec: s.durationSec, targetDistanceM: s.distanceM, laterality: g.sets.length === 2 ? "unilateral" as const : "bilateral" as const,
+            setNo: first + warm.length + si, setType: s.setType, targetWeightKg: s.weightKg, targetReps: range ? ts.targetReps : s.reps, targetRepsMax: range ? ts.targetRepsMax : null,
+            targetDurationSec: s.durationSec, targetDistanceM: s.distanceM, laterality: perSide(g) ? "unilateral" as const : "bilateral" as const,
             targetRirMin: ts?.targetRirMin ?? null, targetRirMax: ts?.targetRirMax ?? null,
           };
-        })],
+        }), ...targets.slice(done.length).map((s, n) => keep(s, warm.length + done.length + n))],
       };
     }),
   };

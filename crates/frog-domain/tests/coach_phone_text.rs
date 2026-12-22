@@ -1,7 +1,7 @@
 //! B1: no coach line on the phone names a weight, over every message the parity fixtures produce.
 mod common;
 use frog_domain::coach::evaluate::evaluate_coach;
-use frog_domain::coach::phone_text::{names_a_weight, text_without_weight, why_without_weight};
+use frog_domain::coach::phone_text::{names_a_share_of_weight, names_a_weight, text_without_weight, why_without_weight};
 use frog_domain::coach::types::{CoachInput, CoachSuggestion};
 use std::collections::BTreeMap;
 
@@ -18,9 +18,10 @@ fn no_coach_text_names_a_weight() {
             weighted += names_a_weight(&s.message) as i32;
             let t = text_without_weight(&s);
             assert!(!names_a_weight(&t), "{t}");
-            assert!(!names_a_weight(&why_without_weight(&s)));
+            let why = why_without_weight(&s);
+            assert!(!names_a_weight(&why) && !names_a_share_of_weight(&why) && !names_a_share_of_weight(&t), "{why} / {t}");
             assert!(!t.contains("  ") && !t.contains(" ,") && !t.contains(" ."), "{t}");
-            seen.insert(format!("{:?} {}", s.rule_id, s.message), t);
+            seen.insert(format!("{:?} {}", s.rule_id, s.message), format!("{t} | {why}"));
         }
     }
     assert!(weighted > 0);

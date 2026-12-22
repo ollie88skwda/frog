@@ -31,3 +31,20 @@ test("A4: saving a finished workout to its routine keeps rest, superset, rep cla
   expect(e).toMatchObject({ restSec: 150, supersetGroup: 1, note: "low bar", repClass: "main" });
   expect(e.sets.map((x) => [x.setNo, x.setType, x.targetReps, x.targetRepsMax])).toEqual([[0, "warmup", 5, null], [1, "normal", 5, 8]]);
 });
+
+test("N2: saving to the routine keeps every planned set that was not logged", () => {
+  const t = (setNo: number, kg: number, extra = {}) => ({ setNo, setType: "normal", targetWeightKg: kg, targetReps: 5, targetRepsMax: null, targetDurationSec: null, targetDistanceM: null, targetRirMin: 1, targetRirMax: 3, laterality: null, ...extra });
+  const ex = (id: string, n: number, i: number) => ({ id, exerciseId: `x-${id}`, exerciseName: id, orderIndex: i, supersetGroup: null, restSec: 90, note: null, repClass: null, sets: Array.from({ length: n }, (_, k) => t(k, 60 + k)) });
+  const detail = { routine: { name: "R", folderId: null, description: null }, exercises: [ex("bench", 4, 0), ex("row", 3, 1), ex("curl", 2, 2), ex("fly", 2, 3)] } as never;
+  const log = (setNo: number, side: string | null = null) => ({ id: `${setNo}${side}`, setNo, setType: "normal", side, weightKg: 100, reps: 6, durationSec: null, distanceM: null });
+  const blk = (rid: string | null, name: string, sets: unknown[]) => ({ routineExerciseId: rid, exercise: { id: `x-${name}`, name }, sets });
+  // bench partly done, row untouched, curl done with an extra set, fly removed, press added
+  const out = structureInput([blk("bench", "bench", [log(0)]), blk("row", "row", []), blk("curl", "curl", [log(0), log(1), log(2)]), blk(null, "press", [log(0)])] as never, detail).exercises;
+  expect(out.map((e) => [e.exerciseId, e.sets.map((x) => x.targetWeightKg)])).toEqual([["x-bench", [100, 61, 62, 63]], ["x-row", [60, 61, 62]], ["x-curl", [100, 100, 100]], ["x-press", [100]]]);
+  expect(out[0]!.sets.map((x) => x.setNo)).toEqual([0, 1, 2, 3]);
+  expect(out[1]!.sets[2]).toMatchObject({ targetReps: 5, targetRirMin: 1, targetRirMax: 3 });
+  // a different lift in the same slot keeps the plan but not the old lift's weight; one logged side is still per side
+  const swap = structureInput([blk("bench", "dips", [log(0, "left")])] as never, detail).exercises[0]!;
+  expect(swap.sets.map((x) => x.targetWeightKg)).toEqual([100, null, null, null]);
+  expect(swap.sets[0]!.laterality).toBe("unilateral");
+});

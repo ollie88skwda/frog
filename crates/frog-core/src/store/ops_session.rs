@@ -158,8 +158,14 @@ pub fn register(st: &Store) {
     });
     w!("session.updateBlock", |st, a| {
         st.write("local", |tx| {
-            let p = pick(&Value::Object(obj(a, "patch")?.clone()), &["supersetGroup", "restSec", "note", "exerciseId", "plannedSets", "plannedLoadKg", "plannedRepsMin", "plannedRepsMax"]);
-            tx.patch("session_exercises", s(a, "sessionExerciseId")?, p)?;
+            let mut p = pick(&Value::Object(obj(a, "patch")?.clone()), &["supersetGroup", "restSec", "note", "exerciseId", "plannedSets", "plannedLoadKg", "plannedRepsMin", "plannedRepsMax"]);
+            let id = s(a, "sessionExerciseId")?;
+            if let (Some(to), Some(cur)) = (p.get("exerciseId").and_then(Value::as_str), tx.get("session_exercises", id)?) {
+                let mut w = [to.to_string()];
+                super::ops_library::keep_stored_ids(tx, &[cur["exerciseId"].as_str().unwrap_or_default().to_string()], &mut w)?;
+                p.insert("exerciseId".into(), json!(w[0]));
+            }
+            tx.patch("session_exercises", id, p)?;
             Ok(Value::Null)
         })
     });

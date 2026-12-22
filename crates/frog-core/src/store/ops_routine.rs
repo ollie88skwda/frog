@@ -2,6 +2,7 @@
 use super::db::{Store, Tx};
 use super::dispatch::*;
 use super::error::{EngineError, R};
+use super::ops_library::keep_stored_ids;
 use super::ops_session::row;
 use super::read::{RowQuery, RowSource};
 use super::rowconv::Row;
@@ -142,8 +143,18 @@ pub fn register(st: &Store) {
             p.entry("folderId").or_insert(Value::Null);
             p.entry("description").or_insert(Value::Null);
             tx.patch("routines", id, p)?;
+            let str_of = |v: &Value| v.as_str().unwrap_or_default().to_string();
+            let stored: Vec<String> = tx.find(&RowQuery::table("routine_exercises").eq("routineId", id).asc("orderIndex"))?.iter().map(|r| str_of(&r["exerciseId"])).collect();
+            let mut exercises = input["exercises"].clone();
+            let list = exercises.as_array_mut().map(|l| l.as_mut_slice()).unwrap_or_default();
+            list.sort_by(|a, b| a["orderIndex"].as_f64().partial_cmp(&b["orderIndex"].as_f64()).unwrap_or(std::cmp::Ordering::Equal));
+            let mut wanted: Vec<String> = list.iter().map(|e| str_of(&e["exerciseId"])).collect();
+            keep_stored_ids(tx, &stored, &mut wanted)?;
+            for (e, w) in list.iter_mut().zip(wanted) {
+                e["exerciseId"] = json!(w);
+            }
             delete_children(tx, id)?;
-            insert_children(tx, id, &input["exercises"])?;
+            insert_children(tx, id, &exercises)?;
             Ok(Value::Null)
         })
     });

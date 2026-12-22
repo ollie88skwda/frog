@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.olivernguyen.frog",
-      "buildNumber": "19",
+      "buildNumber": "20",
       "appleTeamId": "NJWLCA252M",
       "supportsTablet": false,
       "usesAppleSignIn": true,

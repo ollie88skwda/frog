@@ -275,6 +275,69 @@ pub struct MemSource {
     log_floor: u64,
 }
 
+impl Exercise {
+    /// Owned by the user: made by hand, or a private copy of a built-in.
+    pub fn is_copy(&self) -> bool {
+        self.is_custom && self.owner_id.is_some()
+    }
+    /// Everything `exercise.fork` copies that sides, setup notes and the machine leave alone, in one comparable form
+    /// (a sync round trip may turn 1 into 1.0 and an empty list into null).
+    fn make(&self) -> String {
+        let list = |v: &Option<Vec<String>>| v.iter().flatten().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect::<Vec<_>>();
+        let mut muscles: Vec<String> = self.muscle_targets.iter().flatten().enumerate().map(|(i, t)| {
+            let role = t["role"].as_str().unwrap_or(if i == 0 { "primary" } else { "secondary" });
+            format!("{:?}", (t["muscle"].as_str(), role, t["tier"].as_str(), t["weight"].as_f64()))
+        }).collect();
+        muscles.sort();
+        format!("{:?}", (
+            (&self.name, &self.exercise_type, &self.equipment, muscles, list(&self.joint_actions), &self.mechanic, &self.movement_pattern),
+            (&self.image_url, list(&self.image_urls), list(&self.instructions), &self.media_path),
+        ))
+    }
+    /// Carries something nobody types into the exercise form, so an equal row can only be a copy.
+    fn traceable(&self) -> bool {
+        let some = |v: &Option<Vec<String>>| v.as_ref().is_some_and(|x| !x.is_empty());
+        self.image_url.is_some() || some(&self.image_urls) || self.media_path.is_some() || some(&self.instructions)
+            || (!self.is_custom && self.mechanic.is_some() && some(&self.joint_actions))
+    }
+}
+
+/// Exercise id -> the id that stands for the same lift; only ids that differ are listed.
+///
+/// Built-in lifts are read-only, so changing sides, setup notes or the machine makes a private copy. The copy and the
+/// built-in are one lift to the user. A lift made by hand is not, even with the same name: nothing stored says where a
+/// row came from, so only a row equal to the built-in in every other field counts as its copy. When in doubt they stay
+/// apart: a split history does less harm than two lifts mixed together.
+pub fn copy_aliases(live: &[Exercise], gone: &[Exercise]) -> HashMap<String, String> {
+    let names: std::collections::HashSet<&str> = live.iter().chain(gone).filter(|e| e.is_copy()).map(|e| e.name.as_str()).collect();
+    let mut groups: HashMap<String, (Vec<&Exercise>, Vec<&Exercise>)> = HashMap::new();
+    for e in live.iter().filter(|e| e.owner_id.is_none() && names.contains(e.name.as_str()) && e.traceable()) {
+        groups.entry(e.make()).or_default().0.push(e);
+    }
+    let mut map = HashMap::new();
+    if groups.is_empty() {
+        return map;
+    }
+    for e in live.iter().filter(|e| e.is_copy()) {
+        if let Some(g) = groups.get_mut(&e.make()) {
+            g.1.push(e);
+        }
+    }
+    for (originals, copies) in groups.values() {
+        if let Some(n) = copies.iter().max_by_key(|e| (e.created_at, &e.id)) {
+            map.extend(originals.iter().chain(copies).filter(|e| e.id != n.id).map(|e| (e.id.clone(), n.id.clone())));
+        }
+    }
+    // a deleted copy's workouts go where the lift lives now
+    for e in gone.iter().filter(|e| e.is_copy()) {
+        if let Some((originals, copies)) = groups.get(&e.make()) {
+            let to = copies.iter().max_by_key(|e| (e.created_at, &e.id)).unwrap_or(&originals[0]);
+            map.insert(e.id.clone(), to.id.clone());
+        }
+    }
+    map
+}
+
 impl MemSource {
     /// Load from a JSON object of camelCase tables: `{sessions:[..], sessionExercises:[..], setLogs:[..], ...}`.
     /// Soft-deleted rows are dropped (the trait contract is live rows only).
@@ -324,34 +387,27 @@ impl MemSource {
         Ok(m)
     }
 
-    /// Built-in lifts are read-only, so changing sides, setup notes or the machine makes a private copy with the same
-    /// name and type. They are one lift to the user: the newest live copy stands in for the built-in and every other
-    /// copy, here, when reading. Stored rows are never touched. Returns true when the mapping changed.
+    /// Reads a built-in and the user's copies of it as one lift (see `copy_aliases`): the newest live copy stands in, and
+    /// shows the newest setup note and machine any of the copies has. Stored rows are never touched. Returns true when
+    /// the mapping changed.
     pub fn merge_copies(&mut self) -> bool {
-        let key = |e: &Exercise| (e.name.clone(), e.exercise_type.clone());
-        let copy = |e: &Exercise| e.is_custom && e.owner_id.is_some();
-        let mut newest: HashMap<(String, String), &Exercise> = HashMap::new();
-        for e in self.exercises.iter().filter(|e| copy(e)) {
-            let n = newest.entry(key(e)).or_insert(e);
-            if (e.created_at, &e.id) > (n.created_at, &n.id) {
-                *n = e;
+        let map = copy_aliases(&self.exercises, &self.gone_exercises);
+        let mut by_stand: HashMap<&str, Vec<&Exercise>> = HashMap::new();
+        for e in self.exercises.iter().filter(|e| e.is_copy()) {
+            by_stand.entry(map.get(&e.id).map_or(e.id.as_str(), |s| s.as_str())).or_default().push(e);
+        }
+        let mut show: HashMap<String, (Option<String>, Option<String>)> = HashMap::new();
+        for (id, mut copies) in by_stand.into_iter().filter(|(_, c)| c.len() > 1) {
+            copies.sort_by(|a, b| (b.created_at, &b.id).cmp(&(a.created_at, &a.id)));
+            let note = copies.iter().find_map(|e| e.notes.clone().filter(|n| !n.trim().is_empty()));
+            show.insert(id.to_string(), (note, copies.iter().find_map(|e| e.machine_id.clone())));
+        }
+        for e in &mut self.exercises {
+            if let Some((note, machine)) = show.remove(&e.id) {
+                e.notes = note;
+                e.machine_id = machine;
             }
         }
-        // the group exists only around a built-in (or shared) original
-        let mut stand: HashMap<(String, String), String> = HashMap::new();
-        for e in self.exercises.iter().filter(|e| e.owner_id.is_none()) {
-            let k = key(e);
-            let id = newest.get(&k).map_or_else(|| e.id.clone(), |n| n.id.clone());
-            stand.entry(k).or_insert(id);
-        }
-        let mut map = HashMap::new();
-        for e in self.exercises.iter().filter(|e| e.owner_id.is_none() || copy(e)).chain(self.gone_exercises.iter().filter(|e| copy(e))) {
-            if let Some(id) = stand.get(&key(e)).filter(|id| **id != e.id) {
-                map.insert(e.id.clone(), id.clone());
-            }
-        }
-        // two originals with one name and no copy are not ours to merge
-        map.retain(|_, to| newest.values().any(|n| n.id == *to) || self.gone_exercises.iter().any(|g| copy(g) && stand.get(&key(g)) == Some(to)));
         let changed = map != self.aliases;
         self.aliases = map;
         self.exercises.retain(|e| !self.aliases.contains_key(&e.id));

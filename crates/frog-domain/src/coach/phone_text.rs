@@ -48,7 +48,17 @@ pub fn text_without_weight(s: &CoachSuggestion) -> String {
     }
 }
 
-/// The line under the title: the first reason, or the next one that names no weight.
+/// "restart near 80-90%", "step is about 2.5%": a share of a weight is a weight to lift too. Shares that describe what
+/// already happened (a drop, logged sets) are fine.
+pub fn names_a_share_of_weight(s: &str) -> bool {
+    let l = s.to_lowercase();
+    l.contains('%') && ["restart", "step is", "previous load", "old top", "of your old"].iter().any(|k| l.contains(k))
+}
+
+/// The line under the title: the first reason that names no weight and no share of one.
 pub fn why_without_weight(s: &CoachSuggestion) -> String {
-    s.why.iter().map(|w| &w.text).find(|t| !names_a_weight(t)).cloned().unwrap_or_default()
+    if s.rule_id == CoachRuleId::C15 {
+        return "Earlier sessions are not compared across the break.".into();
+    }
+    s.why.iter().map(|w| &w.text).find(|t| !names_a_weight(t) && !names_a_share_of_weight(t)).cloned().unwrap_or_default()
 }

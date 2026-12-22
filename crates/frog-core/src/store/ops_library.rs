@@ -5,7 +5,9 @@ use super::error::{EngineError, R};
 use super::ops_session::row;
 use super::read::{RowQuery, RowSource};
 use super::rowconv::Row;
+use crate::views::source::{copy_aliases, Exercise};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 const EX_FIELDS: &[&str] = &[
@@ -50,6 +52,58 @@ fn make_sets_unilateral(tx: &Tx, exercise_id: &str) -> R<()> {
     Ok(())
 }
 
+/// `copy_aliases` over the stored rows.
+fn aliases(tx: &Tx) -> R<HashMap<String, String>> {
+    let mut all: Vec<Exercise> = vec![];
+    for r in tx.find(&RowQuery::table("exercises").with_deleted())? {
+        all.push(serde_json::from_value(Value::Object(r))?);
+    }
+    let (live, gone): (Vec<_>, Vec<_>) = all.into_iter().partition(|e| e.deleted_at.is_none());
+    Ok(copy_aliases(&live, &gone))
+}
+
+/// The screens show the copy that stands in for a built-in, so a save hands its id back. Rows that already name the same
+/// lift keep the id they have: `stored` is what the rows hold now, `wanted` what the save asks for, both in order.
+pub(crate) fn keep_stored_ids(tx: &Tx, stored: &[String], wanted: &mut [String]) -> R<()> {
+    let user = tx.user()?;
+    let mut standing = false;
+    for id in wanted.iter().filter(|id| !stored.contains(id)) {
+        standing |= tx.get("exercises", id)?.is_some_and(|e| e["ownerId"].as_str() == Some(user));
+    }
+    // also when both ids of one lift are stored in the same routine: the screen shows them as one id
+    if stored.is_empty() || (!standing && stored.iter().all(|id| wanted.contains(id))) {
+        return Ok(());
+    }
+    let al = aliases(tx)?;
+    let canon = |id: &str| al.get(id).cloned().unwrap_or_else(|| id.to_string());
+    let mut left: Vec<&String> = stored.iter().collect();
+    for w in wanted.iter_mut() {
+        let c = canon(w);
+        if let Some(i) = left.iter().position(|id| canon(id) == c) {
+            *w = left.remove(i).clone();
+        }
+    }
+    Ok(())
+}
+
+/// Clearing a note or machine clears it on every copy of the lift; otherwise an older copy's would come back.
+fn clear_on_copies(tx: &Tx, id: &str, patch: &Row) -> R<()> {
+    let blank = |v: &Value| v.as_str().map_or(true, |x| x.trim().is_empty());
+    let cleared: Vec<&str> = ["notes", "machineId"].into_iter().filter(|k| patch.get(*k).is_some_and(blank)).collect();
+    if cleared.is_empty() {
+        return Ok(());
+    }
+    let user = tx.user()?;
+    for (other, _) in aliases(tx)?.into_iter().filter(|(_, to)| to == id) {
+        let Some(r) = tx.get_live("exercises", &other)?.filter(|r| r["ownerId"].as_str() == Some(user)) else { continue };
+        let p: Row = cleared.iter().filter(|k| !blank(&r[**k])).map(|k| (k.to_string(), Value::Null)).collect();
+        if !p.is_empty() {
+            tx.patch("exercises", &other, p)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn register(st: &Store) {
     macro_rules! w {
         ($n:expr, $f:expr) => {{
@@ -86,6 +140,7 @@ pub fn register(st: &Store) {
                 }
             }
             let uni = patch.get("laterality").and_then(Value::as_str) == Some("unilateral") && cur["laterality"].as_str() != Some("unilateral");
+            clear_on_copies(tx, id, &patch)?;
             tx.patch("exercises", id, patch)?;
             if uni {
                 make_sets_unilateral(tx, id)?;
