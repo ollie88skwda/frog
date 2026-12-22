@@ -6,7 +6,7 @@ import { Text } from "./Text";
 /** Surface, no border/shadow (no lines). Pressable when onPress is set. */
 export function Card({ children, onPress, style, padded = true, label }: { children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; padded?: boolean; label?: string }) {
   const { c } = useTheme();
-  const base: ViewStyle = { backgroundColor: c.subtle, borderRadius: radius.lg, padding: padded ? 16 : 0, overflow: "hidden" };
+  const base: ViewStyle = { backgroundColor: c.surface, borderRadius: radius.lg, padding: padded ? 16 : 0, overflow: "hidden" };
   if (onPress) return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [base, { minHeight: 44 }, pressed && { backgroundColor: c.hover }, style]}>{children}</Pressable>;
   return <View style={[base, style]}>{children}</View>;
 }

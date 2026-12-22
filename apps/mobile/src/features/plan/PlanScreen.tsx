@@ -29,7 +29,7 @@ export function PlanScreen() {
   const header = (
     <View style={{ gap: 16 }}>
       <Text variant="title" accessibilityRole="header">Plan</Text>
-      <View testID="plan-program-card" style={{ backgroundColor: c.subtle, borderRadius: 16, padding: 16, gap: 8 }}>
+      <View testID="plan-program-card" style={{ backgroundColor: c.surface, borderRadius: 12, padding: 16, gap: 8 }}>
         {prog ? (
           <>
             <Text variant="caption" tone="secondary" weight="medium">ACTIVE PROGRAM</Text>

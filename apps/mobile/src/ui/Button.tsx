@@ -12,7 +12,7 @@ export function Button({ label, onPress, kind = "ink", icon, loading, disabled, 
   const look = {
     ink: { bg: c.action, fg: c.onAction, press: c.focus },
     fern: { bg: c.accent, fg: c.onAccent, press: c.accentSelected },
-    ghost: { bg: "transparent", fg: c.text, press: c.hover },
+    ghost: { bg: c.secondary, fg: c.text, press: c.active },
     danger: { bg: c.danger, fg: c.onDanger, press: c.danger },
   }[kind];
   const off = disabled || loading;

@@ -57,7 +57,7 @@ export function MenuRow({ label, sub, onPress, selected, danger, disabled, icon,
 
 export function Block({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
-  return <View style={[{ backgroundColor: c.subtle, borderRadius: radius.lg, padding: 16, gap: 12 }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor: c.surface, borderRadius: radius.lg, padding: 16, gap: 12 }, style]}>{children}</View>;
 }
 
 export function Pill({ label, tone = "neutral" }: { label: string; tone?: "neutral" | "accent" | "attn" }) {
