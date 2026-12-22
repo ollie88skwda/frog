@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { motion, radius, useTheme } from "../theme";
 import { Button } from "./Button";
 import { useModalGate } from "./modalGate";
+import { Glass } from "./Glass";
 import { Text } from "./Text";
 
 const ease = Easing.bezier(0.2, 0, 0, 1);
@@ -30,11 +31,11 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
           <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
         </Animated.View>
         <Animated.View accessibilityViewIsModal style={[{ maxHeight: height * 0.85 }, a]}>
-          <View style={{ backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: 20, paddingBottom: 20 + bottom, gap: 12 }}>
+          <Glass style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: 20, paddingBottom: 20 + bottom, gap: 12 }}>
             <View style={{ alignSelf: "center", width: 36, height: 5, borderRadius: 3, backgroundColor: c.field, opacity: 0.5 }} />
             {title ? <Text variant="heading" accessibilityRole="header">{title}</Text> : null}
             {children}
-          </View>
+          </Glass>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -47,14 +48,14 @@ export function Dialog({ visible, onClose, title, body, confirm, onConfirm, dang
   return (
     <Modal visible={gated} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center", padding: 24 }} accessibilityViewIsModal>
-        <View style={{ backgroundColor: c.surface, width: "100%", maxWidth: 400, borderRadius: radius.xl, padding: 24, gap: 12 }}>
+        <Glass tone="bg" style={{ width: "100%", maxWidth: 400, borderRadius: radius.xl, padding: 24, gap: 12 }}>
           <Text variant="heading" accessibilityRole="header">{title}</Text>
           {body ? <Text tone="secondary">{body}</Text> : null}
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
             <Button label="Cancel" kind="ghost" onPress={onClose} />
             <Button label={confirm} kind={danger ? "danger" : "ink"} onPress={() => { onConfirm(); onClose(); }} />
           </View>
-        </View>
+        </Glass>
       </View>
     </Modal>
   );

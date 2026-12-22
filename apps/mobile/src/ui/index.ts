@@ -12,3 +12,4 @@ export * from "./Toast";
 export * from "./Screen";
 export * from "./ErrorBoundary";
 export * from "./modalGate";
+export * from "./Glass";

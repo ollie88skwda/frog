@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall, useEngine, useSyncStatus, type EngineError, type Json } from "../../engine";
-import { radius, useTheme } from "../../theme";
+import { TAB_BAR_CLEAR, radius, useTheme } from "../../theme";
 import { Button, Card, EmptyState, SectionHeader, Skeleton, Text } from "../../ui";
 import { daysAgo, fmtDate, fmtLongDate, fmtTime, fmtWeight } from "../history/format";
 import { openSession } from "../history/nav";
@@ -154,7 +154,7 @@ export function TodayScreen() {
 
   return (
     <View testID="screen-today" style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView testID="screen-today-scroll" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: top + 16, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
+      <ScrollView testID="screen-today-scroll" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: top + 16, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 16 }}>
         <View>
           <Text variant="title" accessibilityRole="header">Today</Text>
           <Text tone="secondary">{fmtLongDate(t?.now ?? Date.now())}</Text>

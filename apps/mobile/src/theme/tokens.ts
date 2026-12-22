@@ -4,6 +4,8 @@ import type { TextStyle } from "react-native";
 export const radius = { xs: 4, sm: 8, md: 8, lg: 12, xl: 12, full: 9999 } as const;
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 } as const;
 export const hit = 44; // minimum touch target (pt)
+/** Clearance under tab-screen content for the floating glass tab bar (bar top sits ~80pt above the bottom safe edge). */
+export const TAB_BAR_CLEAR = 84;
 export const motion = { instant: 100, fast: 150, base: 200, sheetIn: 280, sheetOut: 200 } as const;
 
 export type Font = "regular" | "medium" | "semibold" | "bold";
