@@ -66,14 +66,12 @@ export function MonthlyBody({ month, units }: { month: string; units: "kg" | "lb
           <Big label="Workouts" value={String(r.sessions)} />
           <Big label="Sets" value={String(r.sets)} />
           <Big label="Volume" value={fmtVolume(r.volumeKg, units)} />
-          <Big label="PRs" value={String(r.prCount)} />
+          <View testID="monthly-pr-count"><Big label="PRs" value={String(r.prCount)} /></View>
         </View>
-        {r.narrative.map((n) => <Text key={n} tone="secondary">{n}</Text>)}
+        {/* The other narrative lines repeat the numbers above. */}
+        {r.narrative.filter((n) => n.startsWith("most trained")).map((n) => <Text key={n} tone="secondary">{n[0]!.toUpperCase() + n.slice(1)}</Text>)}
       </Slide>
       {r.trend && r.trend.length > 1 ? <Trend trend={r.trend} units={units} /> : null}
-      <Slide title="Personal records" testID="monthly-prs">
-        <Text testID="monthly-pr-count" variant="heading">{r.prCount === 0 ? "No PRs this month." : `${r.prCount} new PR${r.prCount === 1 ? "" : "s"}`}</Text>
-      </Slide>
       <Slide title="Training days" testID="monthly-calendar">
         <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
           {cells.map((d, i) => (
