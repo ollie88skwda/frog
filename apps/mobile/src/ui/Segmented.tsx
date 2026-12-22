@@ -13,8 +13,8 @@ export function Segmented<T extends string>({ options, value, onChange, prefix }
 }
 
 /** Liquid Glass backdrop for a chip on iOS 26; the chip's own solid fill elsewhere. */
-function ChipGlass({ on }: { on: boolean }) {
-  return glassOn ? <Glass tone={on ? "soft" : "surface"} interactive style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius.sm }} /> : null;
+function ChipGlass() {
+  return glassOn ? <Glass tone="soft" interactive style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius.sm }} /> : null;
 }
 
 export function Chip({ label, selected, onPress, icon }: { label: string; selected?: boolean; onPress?: () => void; icon?: React.ReactNode }) {
@@ -22,7 +22,7 @@ export function Chip({ label, selected, onPress, icon }: { label: string; select
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!selected }} accessibilityLabel={label} onPress={onPress}
       style={{ minHeight: 44, minWidth: 44, paddingHorizontal: 14, borderRadius: radius.sm, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: selected ? (glassOn ? "transparent" : c.accentSoft) : c.secondary }}>
-      {selected ? <ChipGlass on /> : null}
+      {selected ? <ChipGlass /> : null}
       {icon}
       <Text variant="label" tone={selected ? "accent" : "primary"}>{label}</Text>
     </Pressable>
@@ -34,8 +34,8 @@ export function Pill({ label, on, onPress, testID }: { label: string; on: boolea
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minHeight: 44, minWidth: 52, paddingHorizontal: 14, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: glassOn ? "transparent" : on ? c.accentSoft : c.secondary }}>
-      <ChipGlass on={on} />
+      style={{ minHeight: 44, minWidth: 52, paddingHorizontal: 14, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: on ? (glassOn ? "transparent" : c.accentSoft) : c.secondary }}>
+      {on ? <ChipGlass /> : null}
       <Text variant="label" tone={on ? "accent" : "primary"}>{label}</Text>
     </Pressable>
   );
