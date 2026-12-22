@@ -74,7 +74,7 @@ export function SettingsScreen() {
       </Group>
 
       <Group title="Coach">
-        <Section title="Coach" hint="Quiet suggestions on Today and in your workout. Nothing changes your plan unless you apply it.">
+        <Section title="Coach" hint="Suggestions show in Progress, under Coach. They never change your weights.">
           <Switch2 testID="coach-enabled" label="Coach suggestions" sub="Turns every rule below on or off." value={prefs.coachEnabled} onChange={(v) => safe(() => update({ coachEnabled: v }))} />
           <Switch2 testID="evidence-labels" label="Evidence labels" sub="Show how strong the evidence is next to a suggestion." value={prefs.showEvidenceLabels} onChange={(v) => safe(() => update({ showEvidenceLabels: v }))} />
           {prefs.coachEnabled ? COACH_TOGGLES.map((g) => {
