@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Barbell, CalendarBlank, CalendarDots, CaretRight, ChartBar, Flask, Gauge, Lightbulb, MagnifyingGlass, PersonSimple, Ruler, Star, Trophy } from "phosphor-react-native";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { useEngine } from "../../engine";
 import { fontFamily, radius, useTheme } from "../../theme";
 import { Card, Header, NavGroup, NavItem, Row, Text } from "../../ui";
@@ -18,6 +18,7 @@ export function ProgressHome() {
   const router = useRouter();
   const p = useLocalSearchParams<{ s?: string }>();
   const [q, setQ] = useState("");
+  const big = useWindowDimensions().fontScale > 1.3;
   const query = q.trim();
   const { data } = useProgress("strength", "12w");
   const units = useEngine("today.get", {}).data?.units;
@@ -64,9 +65,9 @@ export function ProgressHome() {
                 <Text variant="heading">Am I getting stronger?</Text>
                 {lifts.length === 0 ? <Text tone="secondary">Log a weighted exercise twice to see its first read.</Text> : (
                   <>
-                    <Pressable testID="progress-segment-strength" accessibilityRole="button" accessibilityLabel={`${g.up.length} going up, ${g.holding.length} holding, ${g.stuck.length} stuck, last 12 weeks. See all lifts.`} onPress={() => open("strength")} style={{ flexDirection: "row", gap: 8 }}>
+                    <Pressable testID="progress-segment-strength" accessibilityRole="button" accessibilityLabel={`${g.up.length} going up, ${g.holding.length} holding, ${g.stuck.length} stuck, last 12 weeks. See all lifts.`} onPress={() => open("strength")} style={{ flexDirection: big ? "column" : "row", gap: 8 }}>
                       {([["Going up", g.up.length, c.accentSoft, c.accentText], ["Holding", g.holding.length, c.subtle, c.text], ["Stuck", g.stuck.length, c.attnSoft, c.attn]] as const).map(([label, n, bg, fg]) => (
-                        <View key={label} style={{ flex: 1, padding: 12, borderRadius: radius.md, backgroundColor: bg }}>
+                        <View key={label} style={{ flex: big ? undefined : 1, padding: 12, borderRadius: radius.md, backgroundColor: bg }}>
                           <Text variant="numLg" style={{ color: fg }}>{n}</Text>
                           <Text variant="label" style={{ color: fg }}>{label}</Text>
                         </View>

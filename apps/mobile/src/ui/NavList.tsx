@@ -1,6 +1,6 @@
 import { CaretRight, type Icon } from "phosphor-react-native";
 import { Children, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, View, useWindowDimensions } from "react-native";
 import { radius, useTheme } from "../theme";
 import { Text } from "./Text";
 
@@ -21,15 +21,19 @@ export function NavItem({ title, sub, value, icon: I, right, dot, onPress, testI
   title: string; sub?: string; value?: string; icon?: Icon; right?: ReactNode; dot?: boolean; onPress: () => void; testID?: string;
 }) {
   const { c } = useTheme();
+  // Large text: the value goes under the title, so neither is squeezed.
+  const big = useWindowDimensions().fontScale > 1.3;
+  const val = value ? <Text variant="label" tone="secondary" numberOfLines={1} style={{ flexShrink: 1, fontVariant: ["tabular-nums"] }}>{value}</Text> : null;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={[title, value, sub, dot ? "new" : null].filter(Boolean).join(", ")} onPress={onPress}
       style={({ pressed }) => ({ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: pressed ? c.hover : "transparent" })}>
       {I ? <I size={22} color={c.text2} /> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="bodyStrong" numberOfLines={2}>{title}</Text>
-        {sub ? <Text variant="label" tone="secondary" weight="regular" numberOfLines={2}>{sub}</Text> : null}
+        <Text variant="bodyStrong" numberOfLines={big ? undefined : 2}>{title}</Text>
+        {sub ? <Text variant="label" tone="secondary" weight="regular" numberOfLines={big ? undefined : 2}>{sub}</Text> : null}
+        {big ? val : null}
       </View>
-      {value ? <Text variant="label" tone="secondary" numberOfLines={1} style={{ flexShrink: 1, fontVariant: ["tabular-nums"] }}>{value}</Text> : null}
+      {big ? null : val}
       {right}
       {dot ? <View testID={testID ? `${testID}-dot` : undefined} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.accentText }} /> : null}
       <CaretRight size={18} color={c.text2} />
