@@ -18,7 +18,7 @@ Rules for every screen
 | `error-banner` | any blocking error banner |
 
 ## Today (WP7)
-`screen-today`, `today-resume` (Resume active session card), `today-start-routine-<i>` (suggested/next routine start), `today-start-empty` (empty workout), `today-readiness`, `today-last-session`.
+`screen-today`, `today-resume` (Resume active session card), `today-start-routine-<i>` (suggested/next routine start), `today-start-empty` (empty workout), `today-readiness` (opens the check-in sheet, `readiness-done`), `today-all-muscles`, `today-last-session`, `today-history`.
 
 ## Session (WP6): design C Dock, 390x844, pad up by default
 | id | what |
@@ -51,10 +51,10 @@ Rules for every screen
 `screen-plan`, `plan-segment-routines|library|programs`, `routine-row-<id>`, `routine-start-<id>`, `screen-routine-edit`, `routine-name`, `routine-save`, `library-search`, `exercise-row-<id>`, `exercise-create`, `exercise-name`, `exercise-save`, `screen-exercise-detail`, `program-row-<id>`.
 
 ## Progress (WP9)
-`screen-progress`, `progress-segment-<name>`, `progress-chart-<n>`, `screen-measures`, `measure-add`.
+`screen-progress`, `progress-search`, `progress-result-<id>`, `progress-summary`, `progress-pin-<id>`, `progress-segment-<name>` (rows that open `screen-insight-<name>`), `progress-range-<r>`, `coach-dismiss-<id>`, `coach-dismiss-all-<rule>`, `progress-chart-<n>`, `screen-measures`, `measure-add`.
 
 ## You / auth / settings (WP10)
-`screen-you`, `screen-auth`, `auth-email`, `auth-code`, `auth-submit`, `screen-settings`, `settings-units`, `settings-sign-out`, `signout-warning` (unsynced ops warning), `signout-force`, `settings-delete-account`, `delete-confirm`, `screen-changelog`, `screen-privacy`.
+`screen-you`, `screen-auth`, `auth-email`, `auth-code`, `auth-submit`, `you-settings`, `you-history`, `you-calendar`, `you-body-log`, `you-machines`, `you-metrics`, `you-rules`, `you-changelog`, `you-help`, `screen-settings`, `settings-open-<units|workout|coach|notifications|export|account>`, `settings-import`, `settings-units`, `settings-sign-out`, `signout-warning` (unsynced ops warning), `signout-force`, `settings-delete-account`, `delete-confirm`, `screen-changelog`, `screen-privacy`.
 
 ## Widget / Live Activity (WP11, XCUITest, not Maestro)
 Widget bundle id `com.olivernguyen.frog.FrogWidget`. Elements by accessibilityIdentifier in the widget: `widget-exercise`, `widget-weight-reps`, `widget-log` (the one big Log button). Live Activity: `la-log`, `la-rest`. App group file: `group.com.olivernguyen.frog/widget-plan.json`.

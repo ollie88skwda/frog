@@ -1,16 +1,16 @@
 import { useRouter } from "expo-router";
-import { CaretDown, CaretRight, CalendarBlank, ClockCounterClockwise, Flame, Play, Plus } from "phosphor-react-native";
+import { CaretDown, Play, Plus } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useCall, useEngine, useSyncStatus, type EngineError, type Json } from "../../engine";
 import { TAB_BAR_CLEAR, radius, useTheme } from "../../theme";
-import { Button, Card, EmptyState, Header, SectionHeader, Skeleton, Text } from "../../ui";
+import { Button, Card, EmptyState, Header, NavGroup, NavItem, SectionHeader, Skeleton, Text } from "../../ui";
 import { daysAgo, fmtDate, fmtLongDate, fmtTime, fmtWeight } from "../history/format";
 import { openSession } from "../history/nav";
 import { MuscleMeter } from "./MuscleMeter";
 import { Readiness, type ReadinessValues } from "./Readiness";
 import { SyncStatusCard } from "./SyncStatusCard";
-import { FindingsTeaser, ReportPromo } from "./Extras";
+import { ReportPromo } from "./Extras";
 import { ImportLink } from "../history/ImportLink";
 
 const errText = (e: unknown) => (e as EngineError | undefined)?.message ?? "Something went wrong. Try again.";
@@ -24,7 +24,6 @@ export function TodayScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const [showLifts, setShowLifts] = useState(false);
   const [values, setValues] = useState<ReadinessValues>({});
-  const [skipped, setSkipped] = useState(false);
   const [busy, setBusy] = useState<"routine" | "empty" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,7 +37,7 @@ export function TodayScreen() {
   function start(kind: "routine" | "empty") {
     if (busy) return;
     setBusy(kind); setError(null);
-    const conditionValues = skipped ? undefined : (Object.keys(values).length ? (values as Record<string, Json>) : undefined);
+    const conditionValues = Object.keys(values).length ? (values as Record<string, Json>) : undefined;
     try {
       const s = kind === "routine" && selected ? call("session.startFromRoutine", { routineId: selected.id, conditionValues }) : call("session.start", { conditionValues });
       openSession(router, s.id);
@@ -71,7 +70,6 @@ export function TodayScreen() {
           {t.suggestion?.restartGapDays != null ? (
             <Text testID="restart-banner" tone="secondary">{t.suggestion.restartGapDays} days since your last workout.</Text>
           ) : null}
-          <Readiness defs={t.readiness} values={values} onChange={setValues} skipped={skipped} onSkip={() => setSkipped((s) => !s)} />
           <Card padded={false}>
             <View style={{ backgroundColor: c.accentSoft, paddingHorizontal: 16, paddingVertical: 8 }}>
               <Text variant="caption" weight="semibold" tone="accent" style={{ letterSpacing: 1.3 }}>{selected?.id === t.suggestion?.routineId ? (t.suggestion?.reason ?? "Today's session").toUpperCase() : "YOUR PICK"}</Text>
@@ -115,6 +113,7 @@ export function TodayScreen() {
               </ScrollView>
             </View>
           </Card>
+          <Readiness defs={t.readiness} values={values} onChange={setValues} />
           <Button testID="today-start-empty" full kind="ghost" label={busy === "empty" ? "Starting…" : "Start empty workout"} icon={<Plus size={20} color={c.text} />} disabled={busy != null} onPress={() => start("empty")} />
         </>
       )}
@@ -122,26 +121,18 @@ export function TodayScreen() {
 
       <ReportPromo now={t.now} />
 
-      <Card style={{ gap: 0 }}>
-        <SectionHeader title="This week" action={<Pressable testID="today-all-muscles" accessibilityRole="button" accessibilityLabel="All muscles" onPress={() => router.push("/progress")} style={{ minHeight: 44, justifyContent: "center" }}><Text variant="label" tone="accent">All muscles</Text></Pressable>} />
-        {t.weekMuscles.length === 0 ? <Text tone="secondary" style={{ paddingBottom: 8 }}>Hard sets per muscle show up here after your first logged session.</Text>
-          : t.weekMuscles.map((m) => <MuscleMeter key={m.muscle} label={m.label} sets={m.sets} />)}
-      </Card>
-
-      <Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }} >
-        <Flame size={28} color={c.accentText} weight="fill" />
-        <View style={{ flex: 1 }} testID="today-streak" accessible accessibilityLabel={`Streak ${t.streakWeeks} weeks`}>
-          <Text variant="num">{t.streakWeeks} {t.streakWeeks === 1 ? "week" : "weeks"}</Text>
-          <Text variant="label" tone="secondary">{t.streakWeeks > 0 ? "in a row" : "Log a workout this week to start a streak."}</Text>
-        </View>
-      </Card>
-
-      {t.lastSession ? (
-        <NavRow testID="today-last-session" title={`Last: ${t.lastSession.title ?? "Workout"}`} right={fmtDate(t.lastSession.startedAt)} onPress={() => router.push({ pathname: "/history/[id]", params: { id: t.lastSession!.id } })} />
+      {t.weekMuscles.length > 0 ? (
+        <Card style={{ gap: 0 }}>
+          <SectionHeader first title="This week" action={<Pressable testID="today-all-muscles" accessibilityRole="button" accessibilityLabel="All muscles" onPress={() => router.push({ pathname: "/insights/[s]", params: { s: "volume" } })} style={{ minHeight: 44, justifyContent: "center" }}><Text variant="label" tone="accent">All muscles</Text></Pressable>} />
+          {t.weekMuscles.slice(0, 3).map((m) => <MuscleMeter key={m.muscle} label={m.label} sets={m.sets} />)}
+        </Card>
       ) : null}
-      <NavRow testID="today-history" title="History" icon={<ClockCounterClockwise size={24} color={c.text2} />} right={`${t.sessionCount}`} onPress={() => router.push("/history")} />
-      <NavRow testID="today-calendar" title="Calendar" icon={<CalendarBlank size={24} color={c.text2} />} onPress={() => router.push("/calendar")} />
-      <FindingsTeaser />
+      {t.sessionCount > 0 ? (
+        <NavGroup>
+          {t.lastSession ? <NavItem testID="today-last-session" title={t.lastSession.title ?? "Workout"} sub="Last workout" value={fmtDate(t.lastSession.startedAt)} onPress={() => router.push({ pathname: "/history/[id]", params: { id: t.lastSession!.id } })} /> : null}
+          <NavItem testID="today-history" title="History" value={String(t.sessionCount)} onPress={() => router.push("/history")} />
+        </NavGroup>
+      ) : null}
       {t.sessionCount === 0 && !snapshotting ? <EmptyState title="No sessions yet." body="Start one above and it will show up here." /> : null}
       {t.sessionCount === 0 ? <ImportLink /> : null}
     </>
@@ -155,18 +146,5 @@ export function TodayScreen() {
         {body}
       </ScrollView>
     </View>
-  );
-}
-
-function NavRow({ title, right, icon, onPress, testID }: { title: string; right?: string; icon?: React.ReactNode; onPress: () => void; testID: string }) {
-  const { c } = useTheme();
-  return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={right ? `${title}, ${right}` : title} onPress={onPress}
-      style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderRadius: radius.lg, backgroundColor: pressed ? c.hover : c.surface })}>
-      {icon}
-      <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{title}</Text>
-      {right ? <Text tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{right}</Text> : null}
-      <CaretRight size={20} color={c.text2} />
-    </Pressable>
   );
 }

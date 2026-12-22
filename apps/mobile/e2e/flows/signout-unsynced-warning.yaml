@@ -1,9 +1,11 @@
 # check: B1-SIGNOUT  behavior: signing out with unsynced changes warns with the count; force wipes; next user sees nothing
-# requires: tab-you,settings-sign-out,signout-warning,signout-force,screen-auth
+# requires: tab-you,you-settings,settings-open-account,settings-sign-out,signout-warning,signout-force,screen-auth
 appId: com.olivernguyen.frog
 ---
 - launchApp: {arguments: {FROG_E2E: '1', FROG_OFFLINE: '1', FROG_FIXTURE: 'unsynced-3'}, clearState: true}
 - tapOn: {id: tab-you}
+- tapOn: {id: you-settings}
+- tapOn: {id: settings-open-account}
 - tapOn: {id: settings-sign-out}
 - assertVisible: {id: signout-warning, text: '.*3.*'}
 - tapOn: {id: signout-force}

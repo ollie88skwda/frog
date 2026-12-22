@@ -1,13 +1,12 @@
 import { useRouter } from "expo-router";
-import { CaretRight, Camera, Trophy } from "phosphor-react-native";
+import { CalendarBlank, CaretRight, Camera, Trophy, UploadSimple } from "phosphor-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useEngine } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, EmptyState, Text } from "../../ui";
+import { Button, EmptyState, IconButton, NavGroup, NavItem, Text } from "../../ui";
 import { fmtDate, fmtDuration, fmtVolume } from "./format";
 import { openHistory } from "./nav";
-import { ImportLink } from "./ImportLink";
 import { Page } from "./Page";
 
 const PAGE = 30;
@@ -21,9 +20,10 @@ export function HistoryScreen() {
   const unit = today?.units.weight ?? "kg";
   const rows = data?.rows ?? [];
   return (
-    <Page id="screen-history" title="History" back>
+    <Page id="screen-history" title="History" back right={<IconButton testID="history-calendar" icon={CalendarBlank} label="Calendar" onPress={() => router.push("/calendar")} />}>
+      <NavGroup><NavItem testID="import-workouts-link" icon={UploadSimple} title="Import workouts" sub="From Hevy, Strong, a file or text" onPress={() => router.push("/settings/import")} /></NavGroup>
       {data && rows.length === 0 ? (
-        <View style={{ gap: 8 }}><EmptyState title="No sessions yet." body="Start one from Today and it will show up here." /><ImportLink /></View>
+        <EmptyState title="No sessions yet." body="Start one from Today and it will show up here." />
       ) : (
         <View style={{ gap: 8 }}>
           {rows.map((s) => {

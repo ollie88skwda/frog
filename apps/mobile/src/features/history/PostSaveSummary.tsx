@@ -1,11 +1,11 @@
-import { Flame, Medal, Trophy, X } from "phosphor-react-native";
+import { Flame, Medal, ShareNetwork, Trophy, X } from "phosphor-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type Id } from "../../engine";
 import { radius, useTheme } from "../../theme";
 import { Button, Card, IconButton, Text, useModalGate } from "../../ui";
-import { fmtDate, fmtDuration, fmtVolume } from "./format";
+import { fmtDate, fmtDuration, fmtVolume, fmtWeight } from "./format";
 import { SharePanel } from "./SharePanel";
 
 /** Shown once over the fresh history detail after a finish (`?summary=1`): ordinal, streak, then swipeable slides Session / vs plan / PR. */
@@ -19,6 +19,7 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
   const { data: page } = useEngine("history.page", { limit: 1 });
   const { data: today } = useEngine("today.get", {});
   const [active, setActive] = useState(0);
+  const [share, setShare] = useState(false);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const unit = detail?.units.weight ?? "kg";
   const ordinal = page?.total ?? 1;
@@ -62,7 +63,8 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
                     </View>
                   ) : null}
                   {sum?.routineUpdated ? <Text tone="secondary" testID="summary-routine-updated">Routine targets updated from this workout.</Text> : null}
-                  <SharePanel sessionId={sessionId} filename={`workout-${ordinal}`} testID="share-slide-hero" />
+                  {share ? <SharePanel sessionId={sessionId} filename={`workout-${ordinal}`} testID="share-slide-hero" />
+                    : <Button testID="summary-share" full kind="ghost" label="Share" icon={<ShareNetwork size={20} color={c.text} />} onPress={() => setShare(true)} />}
                 </>
               ) : k === "plan" ? (
                 <>
@@ -71,7 +73,7 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
                     <View key={r.exerciseName} testID="summary-range-state" accessible style={{ padding: 16, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
                       <Text variant="bodyStrong" numberOfLines={1}>{r.exerciseName}</Text>
                       <Text variant="label" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>
-                        {r.doneSets}{r.plannedSets != null ? ` of ${r.plannedSets}` : ""} sets{r.topLoadKg != null ? ` · top ${Math.round(r.topLoadKg * 10) / 10} kg` : ""}{r.plannedLoadKg != null ? ` · plan ${Math.round(r.plannedLoadKg * 10) / 10} kg` : ""}
+                        {r.doneSets}{r.plannedSets != null ? ` of ${r.plannedSets}` : ""} sets{r.topLoadKg != null ? ` · top ${fmtWeight(r.topLoadKg, unit)}` : ""}{r.plannedLoadKg != null ? ` · plan ${fmtWeight(r.plannedLoadKg, unit)}` : ""}
                       </Text>
                     </View>
                   ))}
@@ -88,7 +90,6 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
                       <Text style={{ flex: 1 }}>{p.exerciseName} · {p.label}</Text>
                     </View>
                   ))}
-                  <SharePanel sessionId={sessionId} filename={`workout-${ordinal}-pr`} testID="share-slide-pr" />
                 </>
               )}
             </ScrollView>

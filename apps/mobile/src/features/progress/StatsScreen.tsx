@@ -6,9 +6,9 @@ import { useState } from "react";
 import { BarChart } from "../charts/BarChart";
 import { BodyHeatMap } from "../charts/BodyHeatMap";
 import { HBars } from "../charts/HBars";
-import { Card, EmptyState, IconButton, Text } from "../../ui";
+import { EmptyState, IconButton, Text } from "../../ui";
 import { fmtSets, shortDate } from "./format";
-import { regionSetsOf, Section } from "./sections";
+import { regionSetsOf, Section, Tiles } from "./sections";
 import { ReportScreen } from "./ReportScreen";
 
 /** Statistics: consistency, muscle distribution, sets per muscle (last 7 days), body view by week, favorite exercises. */
@@ -20,6 +20,7 @@ export function StatsScreen() {
     <ReportScreen title="Statistics" testID="screen-stats" backID="stats-back">
       {!s ? null : s.sessionCount === 0 ? <EmptyState title="Nothing to chart yet" body="Log a few workouts and your analytics show up here." /> : (
         <>
+          <Tiles range="12w" go={(x) => router.push({ pathname: "/insights/[s]", params: { s: x } })} />
           <Section title="Consistency" testID="stats-consistency">
             <BarChart testID="consistency-bars" label="Sessions per week" bars={s.consistency.map((w) => ({ key: String(w.weekStart), v: w.sessions, label: `Week of ${shortDate(w.weekStart)}` }))} format={(v) => `${v} session${v === 1 ? "" : "s"}`} height={100} />
           </Section>
@@ -37,10 +38,9 @@ export function StatsScreen() {
             </View>
             <BodyHeatMap testID="stats-heatmap" regionSets={regionSetsOf(s.weekMuscles)} />
           </Section>
-          <Section title="Favorite exercises" testID="stats-favorites">
+          <Section title="Most trained exercises" testID="stats-favorites">
             {s.favorites.length === 0 ? <Text tone="secondary">Nothing logged yet.</Text> : <HBars rows={s.favorites.map((f) => ({ key: f.exerciseId, label: f.name, v: f.sessions }))} format={(v) => `${v} sessions`} />}
           </Section>
-          <Card onPress={() => router.push("/records")} label="All-time records" style={{ minHeight: 56, justifyContent: "center" }}><Text variant="bodyStrong">All-time records</Text></Card>
         </>
       )}
     </ReportScreen>

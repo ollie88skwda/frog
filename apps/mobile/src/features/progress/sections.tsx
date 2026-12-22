@@ -1,14 +1,15 @@
 import { useRouter } from "expo-router";
-import { Info } from "phosphor-react-native";
+import { CaretRight, Info } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { useCall, useEngine, type FindingsView, type Finding, type LiftVerdict, type ProgressRange, type ProgressView, type Units } from "../../engine";
+import { useCall, useEngine, type CoachCard, type FindingsView, type Finding, type LiftVerdict, type ProgressRange, type ProgressView, type Units } from "../../engine";
 import { radius, useTheme } from "../../theme";
 import { Button, Card, Chip, DeltaChip, EmptyState, Row, Sheet, SparkRow, StatTile, Text } from "../../ui";
 import { BarChart } from "../charts/BarChart";
 import { BodyHeatMap, type Region } from "../charts/BodyHeatMap";
 import { LineChart } from "../charts/LineChart";
 import { InfoNote } from "../lessons/InfoTip";
+import { evidenceRule } from "../settings/evidence-rules";
 import { fmtSets, fmtWeight, shortDate, values } from "./format";
 
 type Over = Extract<ProgressView, { segment: "overview" }>;
@@ -125,7 +126,7 @@ export function Volume({ range }: { range: ProgressRange }) {
   return (
     <View style={{ gap: 12 }}>
       <Card>
-        <Text variant="label" tone="secondary" style={{ marginBottom: 8 }}>Weekly volume</Text>
+        <Text variant="label" tone="secondary" style={{ marginBottom: 8 }}>Weight lifted per week</Text>
         <BarChart testID="progress-chart-1" label="Weekly volume" bars={data.weeklyVolume.map((p) => ({ key: String(p.t), v: p.v, label: `Week of ${shortDate(p.t)}` }))} format={(v) => `${Math.round(v / 100) / 10}k`} />
       </Card>
       {data.notCounted && (data.notCounted.noRirSets > 0 || data.notCounted.unmapped > 0) ? (
@@ -133,12 +134,13 @@ export function Volume({ range }: { range: ProgressRange }) {
           <Info size={20} color={c.text2} /><Text variant="label" tone="secondary">Some sets not fully counted</Text>
         </Pressable>
       ) : null}
+      <Text variant="heading" accessibilityRole="header" style={{ marginTop: 8 }}>Last 7 days</Text>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Chip label="List" selected={!heat} onPress={() => setHeat(false)} />
         <Chip label="Body map" selected={heat} onPress={() => setHeat(true)} />
       </View>
       {heat ? <Card><BodyHeatMap testID="progress-heatmap" regionSets={regionSetsOf(data.muscleSets)} /></Card> : (
-        data.muscleSets.length === 0 ? <EmptyState title="No hard sets in this window" body="Working sets count. Warm-ups never do." /> :
+        data.muscleSets.length === 0 ? <EmptyState title="No hard sets in the last 7 days" body="Working sets count. Warm-ups never do." /> :
         <Card padded={false} style={{ paddingHorizontal: 16 }}>
           {data.muscleSets.map((m) => (
             <Pressable key={m.muscle} accessibilityRole="button" accessibilityLabel={`${name(m.label)} ${fmtSets(m.sets)} sets, ${m.band}`} onPress={() => setOpen(m.muscle)} style={{ minHeight: 56, justifyContent: "center", gap: 6, paddingVertical: 8 }}>
@@ -217,27 +219,54 @@ export function Body({ units }: { units: Units }) {
   );
 }
 
+/** What a rule's cards share, said once when several lifts trip the same rule. */
+const COACH_GROUP: Record<string, string> = { C15: "Back after a break", C14: "Time for a lighter week", C1: "Missed targets", C2: "Stalled lifts", C3: "Stalled lifts", "C2c-stall": "Stalled lifts", "C2c-progress": "Ready to progress", "C2c-overshoot": "Beating the target" };
+
+/** Coach suggestions: one card per rule. Lifts that trip the same rule are rows in it, not a card each. */
 export function Coach() {
+  const { c } = useTheme();
   const call = useCall();
   const cards = useEngine("today.get", {}).data?.coachCards ?? [];
+  const names = useEngine("exercise.list", {}).data ?? [];
+  const [openId, setOpenId] = useState<string | null>(null);
   if (!cards.length) return <EmptyState title="No coach notes yet" body="Once you have a few sessions, last week's review and next-step suggestions show up here." />;
+  const dismiss = (x: CoachCard) => call("coach.record", { input: { suggestionId: x.id, ruleId: x.ruleId, exerciseId: x.exerciseId, state: "dismissed", scope: "once", payload: null } });
+  const nameOf = (x: CoachCard) => names.find((e) => e.id === x.exerciseId)?.name ?? x.title;
+  const groups = new Map<string, CoachCard[]>();
+  for (const x of cards) groups.set(x.ruleId, [...(groups.get(x.ruleId) ?? []), x]);
+  const open = cards.find((x) => x.id === openId);
   return (
     <View style={{ gap: 12 }}>
-      {cards.map((c) => (
-        <Card key={c.id}>
-          <Text variant="heading">{c.title}</Text>
-          <Text tone="secondary">{c.body}</Text>
-          {c.evidence ? <Text variant="caption" tone="secondary" style={{ marginTop: 4 }}>{c.evidence}</Text> : null}
-          <Button testID={`coach-dismiss-${c.id}`} label="Dismiss" kind="ghost" onPress={() => call("coach.record", { input: { suggestionId: c.id, ruleId: c.ruleId, exerciseId: c.exerciseId, state: "dismissed", scope: "once", payload: null } })} style={{ marginTop: 8, alignSelf: "flex-start" }} />
+      {[...groups].map(([rule, xs]) => xs.length === 1 ? (
+        <Card key={rule}>
+          <Text variant="heading">{xs[0]!.title}</Text>
+          <Text tone="secondary">{xs[0]!.body}</Text>
+          {xs[0]!.evidence ? <Text variant="caption" tone="secondary" style={{ marginTop: 4 }}>{xs[0]!.evidence}</Text> : null}
+          <Button testID={`coach-dismiss-${xs[0]!.id}`} label="Dismiss" kind="ghost" onPress={() => dismiss(xs[0]!)} style={{ marginTop: 8, alignSelf: "flex-start" }} />
+        </Card>
+      ) : (
+        <Card key={rule} style={{ gap: 4 }}>
+          <Text variant="heading">{COACH_GROUP[rule] ?? "Same note, several lifts"}</Text>
+          {evidenceRule(rule) ? <Text tone="secondary">{evidenceRule(rule)!.plain}</Text> : null}
+          {xs.map((x) => <Row key={x.id} dense title={nameOf(x)} right={<CaretRight size={18} color={c.text2} />} onPress={() => setOpenId(x.id)} />)}
+          <Button testID={`coach-dismiss-all-${rule}`} label={`Dismiss all ${xs.length}`} kind="ghost" onPress={() => xs.forEach(dismiss)} style={{ marginTop: 8, alignSelf: "flex-start" }} />
         </Card>
       ))}
+      <Sheet visible={open != null} onClose={() => setOpenId(null)} title={open ? nameOf(open) : undefined}>
+        {open ? <>
+          <Text>{open.title}</Text>
+          <Text tone="secondary">{open.body}</Text>
+          {open.evidence ? <Text variant="caption" tone="secondary">{open.evidence}</Text> : null}
+          <Button testID={`coach-dismiss-${open.id}`} full label="Dismiss" onPress={() => { dismiss(open); setOpenId(null); }} />
+        </> : null}
+        <Button label="Close" kind="ghost" onPress={() => setOpenId(null)} />
+      </Sheet>
     </View>
   );
 }
 
 export function Lab() {
   const f = useEngine("findings.get", {}).data as FindingsView | undefined;
-  const router = useRouter();
   const [open, setOpen] = useState<Finding | null>(null);
   const [first] = useState(0);
   void first;
@@ -253,13 +282,6 @@ export function Lab() {
         </Card>
       )}
       {f.recommendations.map((r) => <Card key={r.id}><Text>{r.text}</Text></Card>)}
-      <Card padded={false} style={{ paddingHorizontal: 16 }}>
-        <Row title="Statistics" onPress={() => router.push("/stats" as never)} />
-        <Row title="Records" onPress={() => router.push("/records" as never)} />
-        <Row title="Consistency calendar" onPress={() => router.push("/calendar" as never)} />
-        <Row title="Monthly report" onPress={() => router.push("/reports/monthly")} />
-        <Row title="Year in review" onPress={() => router.push("/reports/year")} />
-      </Card>
       <Sheet visible={open != null} onClose={() => setOpen(null)} title={open?.title}>
         {open ? <ConditionDetail f={open} /> : null}
         <Button label="Close" kind="ghost" onPress={() => setOpen(null)} />

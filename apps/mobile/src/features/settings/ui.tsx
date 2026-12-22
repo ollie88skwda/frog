@@ -24,11 +24,11 @@ export function Group({ title, children }: { title: string; children: ReactNode 
 }
 
 /** Titled card with optional hint. */
-export function Section({ title, hint, children, testID }: { title: string; hint?: string; children: ReactNode; testID?: string }) {
+export function Section({ title, hint, children, testID }: { title?: string; hint?: string; children: ReactNode; testID?: string }) {
   return (
     <Block style={{ gap: 12 }}>
       <View testID={testID} style={{ gap: 2 }}>
-        <Text variant="bodyStrong" accessibilityRole="header">{title}</Text>
+        {title ? <Text variant="bodyStrong" accessibilityRole="header">{title}</Text> : null}
         {hint ? <Text variant="label" tone="secondary">{hint}</Text> : null}
       </View>
       {children}

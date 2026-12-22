@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { CalendarDots, Flask, Sparkle, X } from "phosphor-react-native";
+import { CalendarDots, Sparkle, X } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useEngine } from "../../engine";
@@ -44,22 +44,5 @@ export function ReportPromo({ now }: { now: number }) {
         </View>
       ))}
     </View>
-  );
-}
-
-/** Findings teaser: one calm line that opens the Lab. */
-export function FindingsTeaser() {
-  const router = useRouter();
-  const { c } = useTheme();
-  const f = useEngine("findings.get", {}).data;
-  if (!f) return null;
-  const top = f.findings[0];
-  const text = top ? `${top.title}: ${top.body}` : `${Math.max(0, f.minSessions - f.sessionCount)} more sessions of any lift for your first finding`;
-  return (
-    <Pressable testID="train-findings-card" accessibilityRole="button" accessibilityLabel={`Findings. ${text}`} onPress={() => router.push({ pathname: "/progress", params: { s: "lab" } })}
-      style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: pressed ? c.hover : c.surface })}>
-      <Flask size={24} color={c.text2} />
-      <Text tone="secondary" style={{ flex: 1 }} numberOfLines={2}>{text}</Text>
-    </Pressable>
   );
 }

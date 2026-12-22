@@ -4,23 +4,23 @@ import * as Application from "expo-application";
 import * as Linking from "expo-linking";
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
-import { CaretRight, Plus, X } from "phosphor-react-native";
+import { Barbell, Bell, CaretRight, DownloadSimple, Lightbulb, Plus, Scales, Trophy, UploadSimple, User, X } from "phosphor-react-native";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
-import { type WeightUnit, useEngine } from "../../engine";
+import { type WeightUnit } from "../../engine";
 import { fontFamily, radius, useTheme } from "../../theme";
-import { Button, Text, useToast } from "../../ui";
+import { Button, NavGroup, NavItem, Text, useToast } from "../../ui";
 import { DeleteAccountSection, SignOutSection } from "../auth/AccountSections";
+import { useAccount } from "../auth/clerk-safe";
 import { LEGAL } from "../auth/legal-links";
 import { ExportSection } from "../export/ExportSection";
 import { errMsg } from "../plan/parts";
 import { SyncRetryRow } from "./SyncRetryRow";
 import { TokensSection } from "../tokens/TokensSection";
-import { CHANGELOG_LATEST } from "./changelog-latest";
-import { PREF, getPref, setPref, useBoolPref, usePref, useWarmupMethod } from "./device-prefs";
+import { PREF, setPref, useBoolPref, usePref, useWarmupMethod } from "./device-prefs";
 import { evidenceRule } from "./evidence-rules";
 import { useUserPrefs } from "./prefs";
-import { Field, Group, LinkButton, Section, SegBar, Switch2, SubPage } from "./ui";
+import { Field, LinkButton, Section, SegBar, Switch2, SubPage } from "./ui";
 import { useVoice, type Register } from "./voice";
 
 const COACH_TOGGLES: { label: string; ids: string[]; rule: string }[] = [
@@ -34,18 +34,65 @@ const COACH_TOGGLES: { label: string; ids: string[]; rule: string }[] = [
   { label: "Pre-workout carbs", ids: ["C19"], rule: "C19" },
 ];
 
+type SectionKey = "units" | "workout" | "coach" | "notifications" | "export" | "account" | "help";
+const TITLES: Record<SectionKey, string> = { units: "Units and display", workout: "Workout", coach: "Coach", notifications: "Notifications", export: "Export and access", account: "Account", help: "Help and privacy" };
+export const isSettingsSection = (s: unknown): s is SectionKey => typeof s === "string" && Object.hasOwn(TITLES, s);
+
+/** Settings: a short list. Each row opens its own page. */
 export function SettingsScreen() {
   const router = useRouter();
+  const { prefs } = useUserPrefs();
+  const { setting } = useTheme();
+  const { email } = useAccount();
+  const open = (section: SectionKey) => router.push({ pathname: "/settings/[section]", params: { section } });
+  return (
+    <SubPage title="Settings" testID="screen-settings">
+      <SyncRetryRow />
+      <NavGroup title="Training">
+        <NavItem testID="settings-open-units" icon={Scales} title={TITLES.units} value={`${prefs.weightUnit}, ${setting === "device" ? "auto" : setting}`} onPress={() => open("units")} />
+        <NavItem testID="settings-open-workout" icon={Barbell} title={TITLES.workout} sub="Rest, lock screen, warm-ups" onPress={() => open("workout")} />
+        <NavItem testID="settings-open-coach" icon={Lightbulb} title={TITLES.coach} value={prefs.coachEnabled ? "On" : "Off"} onPress={() => open("coach")} />
+        <NavItem testID="settings-open-notifications" icon={Bell} title={TITLES.notifications} onPress={() => open("notifications")} />
+      </NavGroup>
+      <NavGroup title="Your data">
+        <NavItem testID="settings-import" icon={UploadSimple} title="Import workouts" sub="From Hevy, Strong, Fitbod, a file or text" onPress={() => router.push("/settings/import")} />
+        <NavItem testID="settings-open-export" icon={DownloadSimple} title={TITLES.export} sub="Files, and access for your own tools" onPress={() => open("export")} />
+        <NavItem testID="settings-records" icon={Trophy} title="Share your records" onPress={() => router.push("/settings/records")} />
+      </NavGroup>
+      <NavGroup title="Account">
+        <NavItem testID="settings-open-account" icon={User} title="Sign out or delete account" sub={email ?? undefined} onPress={() => open("account")} />
+      </NavGroup>
+      <Text variant="caption" tone="secondary" testID="app-version" style={{ textAlign: "center" }}>
+        Frog {Constants.expoConfig?.version ?? "?"} ({Application.nativeBuildVersion ?? "dev"})
+      </Text>
+    </SubPage>
+  );
+}
+
+/** One page of settings. */
+export function SettingsSection({ section }: { section: SectionKey }) {
+  return (
+    <SubPage title={TITLES[section]} testID={`screen-settings-${section}`}>
+      {section === "units" ? <UnitsAndDisplay /> : null}
+      {section === "workout" ? <WorkoutsSection /> : null}
+      {section === "coach" ? <CoachSection /> : null}
+      {section === "notifications" ? <NotificationsSection /> : null}
+      {section === "export" ? <><ExportSection /><TokensSection /></> : null}
+      {section === "account" ? <><SignOutSection /><DeleteAccountSection /></> : null}
+      {section === "help" ? <HelpSection /> : null}
+    </SubPage>
+  );
+}
+
+function UnitsAndDisplay() {
   const toast = useToast();
   const { t, register, setRegister } = useVoice();
   const { prefs, update } = useUserPrefs();
-  const { c, setting, setSetting } = useTheme();
+  const { setting, setSetting } = useTheme();
   const safe = (fn: () => void) => { try { fn(); } catch (e) { toast(errMsg(e)); } };
   const unit = prefs.weightUnit;
-
   return (
-    <SubPage title="Settings" testID="screen-settings">
-      <Group title="Training">
+    <>
         <Section title="Units" hint="Saved to your account, so every device matches. Display only. Data is stored in kg, meters and cm.">
           <Field label="Weight">
             <SegBar prefix="settings-units" value={unit} onChange={(v: WeightUnit) => safe(() => update({ weightUnit: v }))} options={[{ value: "lb", label: "lb" }, { value: "kg", label: "kg" }]} />
@@ -57,9 +104,6 @@ export function SettingsScreen() {
             <SegBar prefix="settings-measurement-unit" value={prefs.measurementUnit} onChange={(v) => safe(() => update({ measurementUnit: v }))} options={[{ value: "in", label: "in" }, { value: "cm", label: "cm" }]} />
           </Field>
         </Section>
-
-        <WorkoutsSection />
-
         <Section title="Display">
           <Field label="Appearance" hint="Device follows your phone's Day or Night setting.">
             <SegBar prefix="settings-appearance" value={setting} onChange={(m) => { setSetting(m); setPref(PREF.mode, m); }} options={[{ value: "device", label: "Device" }, { value: "day", label: "Day" }, { value: "night", label: "Night" }]} />
@@ -71,10 +115,16 @@ export function SettingsScreen() {
             <SegBar prefix="settings-voice" value={register} onChange={(v: Register) => setRegister(v)} options={[{ value: "human", label: "Human" }, { value: "frog", label: "Frog" }, { value: "ultra", label: "Ultrafrog" }]} />
           </Field>
         </Section>
-      </Group>
+    </>
+  );
+}
 
-      <Group title="Coach">
-        <Section title="Coach" hint="Suggestions show in Progress, under Coach. They never change your weights.">
+function CoachSection() {
+  const toast = useToast();
+  const { prefs, update } = useUserPrefs();
+  const safe = (fn: () => void) => { try { fn(); } catch (e) { toast(errMsg(e)); } };
+  return (
+        <Section hint="Suggestions show in Progress, under Coach. They never change your weights.">
           <Switch2 testID="coach-enabled" label="Coach suggestions" sub="Turns every rule below on or off." value={prefs.coachEnabled} onChange={(v) => safe(() => update({ coachEnabled: v }))} />
           <Switch2 testID="evidence-labels" label="Evidence labels" sub="Show how strong the evidence is next to a suggestion." value={prefs.showEvidenceLabels} onChange={(v) => safe(() => update({ showEvidenceLabels: v }))} />
           {prefs.coachEnabled ? COACH_TOGGLES.map((g) => {
@@ -85,26 +135,14 @@ export function SettingsScreen() {
             );
           }) : null}
         </Section>
-      </Group>
+  );
+}
 
-      <Group title="Data">
-        <SyncRetryRow />
-        <NotificationsSection />
-        <ExportSection />
-        <Section title="Import" hint="Bring workouts from Hevy, Strong, Fitbod, a Frog export, or pasted text.">
-          <LinkButton testID="settings-import" label="Import workouts" onPress={() => router.push("/settings/import" as never)} right={<CaretRight size={20} color={c.text2} />} />
-        </Section>
-        <Section title="Records">
-          <LinkButton testID="settings-records" label="Share your records" onPress={() => router.push("/settings/records" as never)} right={<CaretRight size={20} color={c.text2} />} />
-        </Section>
-        <TokensSection />
-      </Group>
-
-      <Group title="Account">
-        <Section title="How Frog decides">
-          <LinkButton testID="tips-link" label="Rules and evidence" onPress={() => router.push("/settings/rules" as never)} right={<CaretRight size={20} color={c.text2} />} />
-        </Section>
-        <ChangelogRow />
+function HelpSection() {
+  const router = useRouter();
+  const { c } = useTheme();
+  return (
+    <>
         <Section title="Report a problem">
           <LinkButton testID="report-problem" label="Something wrong?" onPress={() => void Linking.openURL(`${LEGAL.issues}?title=${encodeURIComponent("Frog: ")}`)} />
           <Text variant="caption" tone="secondary">Opens a GitHub issue form. Don't paste personal data.</Text>
@@ -113,13 +151,7 @@ export function SettingsScreen() {
           <LinkButton testID="privacy-link" label="Privacy policy" onPress={() => router.push("/settings/privacy" as never)} right={<CaretRight size={20} color={c.text2} />} />
           <LinkButton testID="support-link" label="Support" onPress={() => router.push("/settings/support" as never)} right={<CaretRight size={20} color={c.text2} />} />
         </Section>
-        <SignOutSection />
-        <DeleteAccountSection />
-        <Text variant="caption" tone="secondary" testID="app-version" style={{ textAlign: "center" }}>
-          Frog {Constants.expoConfig?.version ?? "?"} ({Application.nativeBuildVersion ?? "dev"})
-        </Text>
-      </Group>
-    </SubPage>
+    </>
   );
 }
 
@@ -134,7 +166,7 @@ function WorkoutsSection() {
   const [awake, setAwake] = useBoolPref(PREF.keepAwake, false);
   const safe = (fn: () => void) => { try { fn(); } catch (e) { toast(errMsg(e)); } };
   return (
-    <Section title="Workouts">
+    <Section>
       <Field label="Rest reminder" hint="A notification when your rest between sets is over, so you can put the phone down. Runs on the device only." note={denied ? "Allow notifications for Frog in iPhone Settings." : undefined}>
         <SegBar prefix="rest-reminder" value={rest} onChange={async (v) => {
           setRest(v);
@@ -201,24 +233,10 @@ function NotificationsSection() {
     toast("Sent. It arrives in 3 seconds.");
   }
   return (
-    <Section title="Notifications" hint="Rest reminders are local to this phone. Nothing is sent to a server.">
+    <Section hint="Rest reminders are local to this phone. Nothing is sent to a server.">
       <Text variant="label" tone="secondary" testID="notif-status">{status === "granted" ? "Notifications are on." : status === "denied" ? "Notifications are off. Turn them on in iPhone Settings, Notifications, Frog." : "Not checked yet."}</Text>
       <LinkButton testID="notif-request" label="Allow notifications" onPress={() => void request()} />
       <LinkButton testID="notif-test" label="Send test" onPress={() => void test()} />
-    </Section>
-  );
-}
-
-function ChangelogRow() {
-  const router = useRouter();
-  const { c } = useTheme();
-  const seen = getPref(PREF.changelogLastSeen);
-  const unseen = CHANGELOG_LATEST != null && (seen == null || seen < CHANGELOG_LATEST);
-  return (
-    <Section title="Changelog">
-      <LinkButton testID="changelog-link" label="What's new" onPress={() => router.push("/settings/changelog" as never)}
-        right={<View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>{unseen ? <View testID="changelog-unseen-dot" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.accentText }} /> : null}<CaretRight size={20} color={c.text2} /></View>} />
-      <Text variant="caption" tone="secondary">Dev log of what shipped, pulled from docs/DECISIONS.md.</Text>
     </Section>
   );
 }
