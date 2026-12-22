@@ -19,8 +19,8 @@ export function Slide({ title, testID, children }: { title: string; testID?: str
     </View>
   );
 }
-export function Big({ label, value }: { label: string; value: string }) {
-  return <View style={{ flex: 1, minWidth: "45%", gap: 2 }}><Text variant="numLg">{value}</Text><Text variant="label" tone="secondary">{label}</Text></View>;
+export function Big({ label, value, testID }: { testID?: string; label: string; value: string }) {
+  return <View testID={testID} style={{ flex: 1, minWidth: "45%", gap: 2 }}><Text variant="numLg">{value}</Text><Text variant="label" tone="secondary">{label}</Text></View>;
 }
 export function PickerRow<T extends string>({ items, value, onChange, tid }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; tid: string }) {
   const { c } = useTheme();
@@ -57,7 +57,7 @@ export function MonthlyBody({ month, units }: { month: string; units: "kg" | "lb
   const days = new Set((r.trainingDays ?? []).map((d) => Number(d.slice(8))));
   const first = new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1);
   const dim = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const lead = (first.getDay() + 6) % 7;
+  const lead = first.getDay(); // weeks start on Sunday, as on Calendar
   const cells = [...Array(lead).fill(0), ...Array.from({ length: dim }, (_, i) => i + 1)];
   return (
     <View style={{ gap: 12 }}>
@@ -66,7 +66,7 @@ export function MonthlyBody({ month, units }: { month: string; units: "kg" | "lb
           <Big label="Workouts" value={String(r.sessions)} />
           <Big label="Sets" value={String(r.sets)} />
           <Big label="Volume" value={fmtVolume(r.volumeKg, units)} />
-          <View testID="monthly-pr-count"><Big label="PRs" value={String(r.prCount)} /></View>
+          <Big testID="monthly-pr-count" label="PRs" value={String(r.prCount)} />
         </View>
         {/* The other narrative lines repeat the numbers above. */}
         {r.narrative.filter((n) => n.startsWith("most trained")).map((n) => <Text key={n} tone="secondary">{n[0]!.toUpperCase() + n.slice(1)}</Text>)}
