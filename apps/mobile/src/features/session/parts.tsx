@@ -127,10 +127,11 @@ export function RestBar({ startedAt, onSkip }: { startedAt: number; onSkip: () =
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
   return (
-    <Glass tone="accent" solid={c.accentSoft} testID="session-rest" accessible accessibilityLabel={`Rest ${fmtClock(sec)}`} accessibilityValue={{ text: String(sec) }} style={{ minHeight: 48, borderRadius: radius.lg, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16, overflow: "hidden" }}>
-      <Text variant="caption" weight="semibold" style={{ color: c.accentText, letterSpacing: 0.6 }}>REST</Text>
-      <Text variant="heading" weight="semibold" style={{ fontVariant: ["tabular-nums"] }}>{fmtClock(sec)}</Text>
-      <View style={{ flex: 1 }} />
+    <Glass tone="soft" style={{ minHeight: 48, borderRadius: radius.lg, flexDirection: "row", alignItems: "center", overflow: "hidden" }}>
+      <View testID="session-rest" accessible accessibilityLabel={`Rest ${fmtClock(sec)}`} accessibilityValue={{ text: String(sec) }} style={{ flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16 }}>
+        <Text variant="caption" weight="semibold" style={{ color: c.accentText, letterSpacing: 0.6 }}>REST</Text>
+        <Text variant="heading" weight="semibold" style={{ fontVariant: ["tabular-nums"] }}>{fmtClock(sec)}</Text>
+      </View>
       <Pressable testID="session-rest-skip" accessibilityRole="button" accessibilityLabel="Skip rest" onPress={onSkip} style={{ minHeight: 44, minWidth: 64, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 }}><Text variant="bodyStrong" tone="accent">Skip</Text></Pressable>
     </Glass>
   );
