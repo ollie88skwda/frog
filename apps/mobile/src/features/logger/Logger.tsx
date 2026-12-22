@@ -203,7 +203,9 @@ function Adjuster({ f, value, cfg, onChange }: { f: FieldKey; value: number; cfg
   useEffect(() => stop, []);
   const bump = (dir: 1 | -1, mult = 1) => { const v = Math.round(Math.min(cfg.max, Math.max(0, vref.current + dir * cfg.button * mult)) * 1000) / 1000; vref.current = v; onChange(v); };
   const hold = (dir: 1 | -1) => { bump(dir); Haptics.selectionAsync(); let n = 0; timers.current.t = setTimeout(() => { timers.current.i = setInterval(() => { n++; bump(dir, n > 12 ? 4 : 1); }, 110); }, 380); };
-  const B = ({ dir, label }: { dir: 1 | -1; label: string }) => (
+  // Called, not rendered as <B/>: a component made during render remounts on every change, and losing the button
+  // mid-press loses onPressOut, which left hold-to-repeat running up to the maximum.
+  const stepButton = ({ dir, label }: { dir: 1 | -1; label: string }) => (
     <Pressable testID={`session-${dir > 0 ? "plus" : "minus"}`} accessibilityRole="button" accessibilityLabel={`${dir > 0 ? "Increase" : "Decrease"} ${f} by ${num(cfg.button)}`} onPressIn={() => hold(dir)} onPressOut={stop}
       style={({ pressed }) => ({ width: 60, height: 48, borderRadius: radius.md, backgroundColor: pressed ? c.active : c.hover, alignItems: "center", justifyContent: "center" })}>
       <Text variant="heading" weight="semibold">{label}</Text>
@@ -212,9 +214,9 @@ function Adjuster({ f, value, cfg, onChange }: { f: FieldKey; value: number; cfg
   const fmt = f === "weight" || f === "distance" ? (v: number) => num(v) : undefined;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <B dir={-1} label={`−${num(cfg.button)}`} />
+      {stepButton({ dir: -1, label: `−${num(cfg.button)}` })}
       <Ruler value={value} step={cfg.step} min={0} max={cfg.max} labelEvery={cfg.labelEvery} onChange={onChange} format={fmt} />
-      <B dir={1} label={`+${num(cfg.button)}`} />
+      {stepButton({ dir: 1, label: `+${num(cfg.button)}` })}
     </View>
   );
 }
@@ -227,20 +229,20 @@ function TimeAdjuster({ value, onChange }: { value: number; onChange: (v: number
   useEffect(() => { if (run == null) return; const i = setInterval(() => tick((n) => n + 1), 250); return () => clearInterval(i); }, [run]);
   const elapsed = run == null ? 0 : Math.floor((Date.now() - run) / 1000);
   const trim = (d: number) => onChange(Math.max(0, value + d));
-  const T = ({ d }: { d: number }) => (
+  const trimButton = ({ d }: { d: number }) => (
     <Pressable testID={`session-time-${d > 0 ? "plus" : "minus"}`} accessibilityRole="button" accessibilityLabel={`${d > 0 ? "Add" : "Remove"} 5 seconds`} onPress={() => trim(d)}
       style={{ width: 72, height: 48, borderRadius: radius.md, backgroundColor: c.hover, alignItems: "center", justifyContent: "center" }}><Text variant="bodyStrong">{d > 0 ? "+5s" : "−5s"}</Text></Pressable>
   );
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
-      <T d={-5} />
+      {trimButton({ d: -5 })}
       <Pressable testID="session-stopwatch" accessibilityRole="button" accessibilityLabel={run == null ? "Start stopwatch" : "Stop stopwatch"}
         onPress={() => { if (run == null) { setRun(Date.now()); } else { onChange(Math.max(1, Math.round((Date.now() - run) / 1000))); setRun(null); } Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
         style={{ flex: 1, height: 48, borderRadius: radius.md, backgroundColor: c.accent, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 }}>
         {run == null ? <Play size={20} color={c.onAccent} /> : <Stop size={20} color={c.onAccent} />}
         <Text variant="bodyStrong" style={{ color: c.onAccent, fontVariant: ["tabular-nums"] }}>{run == null ? "Start stopwatch" : `${clock(elapsed)} Stop`}</Text>
       </Pressable>
-      <T d={5} />
+      {trimButton({ d: 5 })}
     </View>
   );
 }
@@ -262,8 +264,8 @@ function Pad({ field, value, sm, onChange, onDone }: { field: FieldKey; value: n
     if (field === "time") { const d = s.replace(/\D/g, "").padStart(1, "0"); const n = Number(d); onChange(Math.floor(n / 100) * 60 + (n % 100)); }
     else onChange(s === "" || s === "." ? null : Number(s));
   };
-  const K = ({ k, label, wide, tall }: { k: string; label?: React.ReactNode; wide?: boolean; tall?: boolean }) => (
-    <Pressable testID={`pad-key-${k === "back" ? "back" : k === "." ? "dot" : k}`} accessibilityRole="button" accessibilityLabel={k === "back" ? "Delete" : k === "." ? "Decimal point" : k} onPress={() => key(k)}
+  const padKey = (k: string, label?: React.ReactNode) => (
+    <Pressable key={k} testID={`pad-key-${k === "back" ? "back" : k === "." ? "dot" : k}`} accessibilityRole="button" accessibilityLabel={k === "back" ? "Delete" : k === "." ? "Decimal point" : k} onPress={() => key(k)}
       style={({ pressed }) => ({ flex: 1, height: h, borderRadius: radius.md, backgroundColor: pressed ? c.active : c.hover, alignItems: "center", justifyContent: "center" })}>
       {label ?? <Text variant="title" weight="semibold" style={{ fontVariant: ["tabular-nums"] }}>{k}</Text>}
     </Pressable>
@@ -271,9 +273,9 @@ function Pad({ field, value, sm, onChange, onDone }: { field: FieldKey; value: n
   return (
     <View testID="session-pad" style={{ flexDirection: "row", gap: 8 }}>
       <View style={{ flex: 4, gap: 8 }}>
-        <View style={{ flexDirection: "row", gap: 8 }}>{["1", "2", "3"].map((k) => <K key={k} k={k} />)}<K k="back" label={<Backspace size={24} color={c.text} />} /></View>
-        <View style={{ flexDirection: "row", gap: 8 }}>{["4", "5", "6"].map((k) => <K key={k} k={k} />)}{decimal ? <K k="." /> : <View style={{ flex: 1 }} />}</View>
-        <View style={{ flexDirection: "row", gap: 8 }}>{["7", "8", "9", "0"].map((k) => <K key={k} k={k} />)}</View>
+        <View style={{ flexDirection: "row", gap: 8 }}>{["1", "2", "3"].map((k) => padKey(k))}{padKey("back", <Backspace size={24} color={c.text} />)}</View>
+        <View style={{ flexDirection: "row", gap: 8 }}>{["4", "5", "6"].map((k) => padKey(k))}{decimal ? padKey(".") : <View style={{ flex: 1 }} />}</View>
+        <View style={{ flexDirection: "row", gap: 8 }}>{["7", "8", "9", "0"].map((k) => padKey(k))}</View>
       </View>
       <Pressable testID="pad-key-done" accessibilityRole="button" accessibilityLabel="Done" onPress={onDone}
         style={{ flex: 1, borderRadius: radius.md, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }}>
