@@ -199,10 +199,13 @@ test("custom set metric: create, enable on an exercise, log a value", async ({
   await expect(page.getByTestId(`exercise-row-${EX}`)).toBeVisible();
   await waitForExercise(page, EX);
 
+  await page.getByTestId("library-metrics-link").click();
   await page.getByTestId("metric-name-input").fill(METRIC);
   await page.getByTestId("add-metric-btn").click();
   await expect(page.getByTestId(`metric-row-${METRIC}`)).toBeVisible();
 
+  await page.goto("/library");
+  await page.getByTestId("exercise-search-input").fill(EX);
   await page.getByTestId(`exercise-row-toggle-${EX}`).click();
   // .click() + retrying assertion instead of .check(): the controlled checkbox
   // re-renders from the query cache one microtask after the click, which

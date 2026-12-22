@@ -78,9 +78,9 @@ export function TierLegend({
         aria-pressed={active === item.value}
         data-testid={`tier-filter-${item.value}`}
         className={cn(
-          "flex h-11 min-w-11 items-center justify-center px-2 font-semibold transition-colors duration-100",
+          "flex h-11 min-w-11 items-center justify-center rounded-sm px-3 font-semibold transition-colors duration-100",
           item.className,
-          active === item.value ? "bg-accent-soft" : "bg-surface",
+          active === item.value ? "bg-accent-soft" : "bg-surface-2",
         )}
       >
         {item.label}
@@ -92,12 +92,7 @@ export function TierLegend({
     ),
   );
   return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs",
-        className,
-      )}
-    >
+    <div className={cn("flex flex-wrap items-center gap-2 text-xs", className)}>
       {typeof label === "string" ? (
         <span className="text-faint">{label}</span>
       ) : (

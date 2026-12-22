@@ -408,7 +408,7 @@ test("routines-page routine menu flips upward when it would render below the fol
   // otherwise win `.last()` once a menu is open.
   const lastBtn = page.locator('button[data-testid^="routine-menu-"]').last();
   await lastBtn.click();
-  const popup = lastBtn.locator("xpath=following-sibling::div[1]");
+  const popup = page.getByRole("menu");
   await expect(popup).toBeVisible();
   const popupBox = await popup.boundingBox();
   expect(popupBox).not.toBeNull();
@@ -696,6 +696,7 @@ test("exercise ⋯ menu edits the exercise's default machine and laterality", as
   // machine-catalog.spec.ts both already claim Matrix Ultra rows) leaves
   // two same-named rows in "my gym" and a strict-mode locator violation —
   // same collision-avoidance convention as machines.spec.ts's "Photo Row".
+  await page.goto("/plan?s=library&v=machines");
   await page.getByTestId("machine-name-input").fill(MACHINE);
   await page.getByTestId("add-machine-btn").click();
   await expect(page.getByTestId(`machine-row-${MACHINE}`)).toBeVisible();

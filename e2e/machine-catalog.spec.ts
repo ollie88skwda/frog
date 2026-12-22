@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 test("catalog search is server-side and browse filters by category", async ({
   page,
 }) => {
-  await page.goto("/library");
+  await page.goto("/plan?s=library&v=machines");
 
   // Search-as-you-type over brand+model, served from machine_catalog.
   await page
@@ -124,7 +124,7 @@ test("in-session attach: picks an existing machine from my gym", async ({
 
   // Add a machine in the library first (optimistic row; wait for the insert
   // to land before the full-page nav below).
-  await page.goto("/library");
+  await page.goto("/plan?s=library&v=machines");
   await page
     .getByTestId("machine-catalog-search")
     .fill("matrix ultra converging");

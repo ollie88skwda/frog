@@ -143,7 +143,7 @@ test("a seeded lift shows in Strength and opens its Lift page", async ({
   await row.click();
   await expect(page).toHaveURL(new RegExp(`/exercises/${id}`));
   await expect(page.getByTestId("lift-header")).toBeVisible();
-  await expect(page.getByTestId("lift-header")).toContainText("e1RM (Brzycki)");
+  await expect(page.getByTestId("lift-header")).toContainText("Estimated max");
   await expect(page.getByTestId("lift-bandchart")).toBeVisible();
 });
 

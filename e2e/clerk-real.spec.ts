@@ -41,7 +41,7 @@ test("real Clerk sign-in as a new user: empty home, library, session, settings",
   });
   // Convex accepted the Clerk `convex` JWT: data pages load without error.
   await page.goto("/library");
-  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Exercises" })).toBeVisible();
   await expect(
     page.getByText(/Can't reach the server|couldn’t load/i),
   ).toHaveCount(0);

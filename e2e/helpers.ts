@@ -174,3 +174,10 @@ export async function rowCount(page: Page, table: string): Promise<number> {
     return count ?? 0;
   }, table);
 }
+
+/** Open the shared exercise Filters panel (library, session picker, editor). */
+export async function openExerciseFilters(page: Page) {
+  const toggle = page.getByTestId("exercise-filters-toggle");
+  if ((await toggle.getAttribute("aria-expanded")) !== "true")
+    await toggle.click();
+}

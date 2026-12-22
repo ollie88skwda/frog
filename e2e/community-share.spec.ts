@@ -106,6 +106,7 @@ test("shared rows are frozen: no Edit, private-copy fork, shared badge", async (
   await page.getByTestId(`exercise-row-toggle-${name}`).click();
   await expect(page.getByTestId(`fork-exercise-${name}`)).toBeVisible();
   await expect(page.getByTestId(`edit-exercise-${name}`)).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // Detail screen: the ⋯ menu drops Edit for a shared row; the duplicate
   // action reads as the private-copy fork.

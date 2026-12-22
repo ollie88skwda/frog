@@ -80,8 +80,9 @@ test("summary chart + records + set-records + history across two sessions", asyn
   await expect(page.getByTestId("summary-chart")).toBeVisible();
   await expect(page.getByTestId("record-heaviest_weight")).toContainText("120");
 
-  // Switching metric chips keeps the chart mounted.
-  await page.getByTestId("metric-chip-best_e1rm").click();
+  // Switching the metric keeps the chart mounted.
+  await page.getByTestId("metric-select").click();
+  await page.getByRole("option", { name: "Best 1RM (est.)" }).click();
   await expect(page.getByTestId("summary-chart")).toBeVisible();
 
   // Set records: heaviest weight per rep count — 5 reps → 120 kg.

@@ -20,7 +20,7 @@ export function ImportWorkoutsLink({
       aria-label="Import workouts from another app"
       className={cn(
         "flex items-center justify-center gap-2 rounded-sm bg-secondary px-4 text-sm font-medium text-on-secondary transition-colors duration-150 hover:bg-active",
-        compact ? "h-11 shrink-0 px-3" : "h-12 w-full",
+        compact ? "h-12 shrink-0 px-3" : "h-12 w-full",
         className,
       )}
       data-testid="import-workouts-link"

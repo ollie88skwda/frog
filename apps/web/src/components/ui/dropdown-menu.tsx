@@ -4,7 +4,14 @@ import { cn } from "@/lib/utils";
 
 // The one popup menu. Radix handles Escape, outside-click, arrow keys, focus
 // return and viewport collision, so no screen hand-rolls a backdrop + panel.
-export const DropdownMenu = MenuPrimitive.Root;
+//
+// Non-modal on purpose: a modal menu locks `body` pointer events, and the menu
+// and dialog packages resolve different dismissable-layer copies, so a dialog
+// opened from a menu item saved the menu's lock as "normal" and restored it on
+// close, leaving the whole page untappable.
+export function DropdownMenu(props: ComponentProps<typeof MenuPrimitive.Root>) {
+  return <MenuPrimitive.Root modal={false} {...props} />;
+}
 export const DropdownMenuTrigger = MenuPrimitive.Trigger;
 export const DropdownMenuSub = MenuPrimitive.Sub;
 

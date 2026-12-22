@@ -275,7 +275,7 @@ test("motion probe", async ({ page }) => {
   // 3. Plan segments.
   await page.getByRole("link", { name: "Plan" }).last().click();
   await page.waitForTimeout(1200);
-  for (const seg of ["Routines", "Library", "Program", "Routines"]) {
+  for (const seg of ["Routines", "Exercises", "Programs", "Routines"]) {
     await step(page, `segment: Plan -> ${seg}`);
     await page
       .getByRole("radio", { name: seg })
@@ -286,21 +286,21 @@ test("motion probe", async ({ page }) => {
     await page.waitForTimeout(800);
   }
 
-  // 3b. Disclosure (Library "Group & quality"): sample its height per frame.
+  // 3b. Disclosure (Exercises filters): sample its height per frame.
   await page
-    .getByRole("radio", { name: "Library" })
-    .or(page.getByRole("button", { name: "Library", exact: true }))
+    .getByRole("radio", { name: "Exercises" })
+    .or(page.getByRole("button", { name: "Exercises", exact: true }))
     .first()
     .click();
   await page.waitForTimeout(800);
-  await step(page, "collapse: open Group & quality");
-  await page.getByTestId("library-more-toggle").click();
-  const hs = await sampleHeight(page, "library-more-toggle", 500);
+  await step(page, "collapse: open Filters");
+  await page.getByTestId("exercise-filters-toggle").click();
+  const hs = await sampleHeight(page, "exercise-filters-toggle", 500);
   await page.evaluate(
     (t) => window.__motionMark(`collapse height px by ms: ${t}`),
     hs,
   );
-  await page.getByTestId("library-more-toggle").click();
+  await page.getByTestId("exercise-filters-toggle").click();
   await page.waitForTimeout(600);
 
   // 4. Progress segments (volume carries the muscle meters).
@@ -367,14 +367,14 @@ test("motion probe", async ({ page }) => {
   await page.getByRole("link", { name: "Plan" }).last().click();
   await page.waitForTimeout(800);
   await page
-    .getByRole("radio", { name: "Library" })
-    .or(page.getByRole("button", { name: "Library", exact: true }))
+    .getByRole("radio", { name: "Exercises" })
+    .or(page.getByRole("button", { name: "Exercises", exact: true }))
     .first()
     .click();
   await page.waitForTimeout(800);
-  await step(page, "reduced motion: open Group & quality");
-  await page.getByTestId("library-more-toggle").click();
-  const rhs = await sampleHeight(page, "library-more-toggle", 400);
+  await step(page, "reduced motion: open Filters");
+  await page.getByTestId("exercise-filters-toggle").click();
+  const rhs = await sampleHeight(page, "exercise-filters-toggle", 400);
   await page.evaluate(
     (t) => window.__motionMark(`reduced collapse height px by ms: ${t}`),
     rhs,

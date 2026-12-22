@@ -108,6 +108,7 @@ export function AppShell() {
             <Link
               key={to}
               to={to}
+              title={label}
               aria-current={isActive ? "page" : undefined}
               className={cn(
                 "relative flex h-9 items-center gap-2 rounded-sm px-2 text-sm transition-colors duration-150 ease-(--ease-out-quad)",
@@ -201,6 +202,7 @@ export function AppShell() {
             <Link
               key={to}
               to={to}
+              title={label}
               aria-current={isActive ? "page" : undefined}
               className={cn(
                 "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-2xs font-medium press duration-150",

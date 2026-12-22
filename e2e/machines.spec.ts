@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   createExercise,
   EMAIL,
+  openExerciseFilters,
   PASSWORD,
   signIn,
   waitForExercise,
@@ -23,6 +24,7 @@ test("library drills down region → muscle into tier-grouped sections", async (
   // Default view is the flat search-first list — no muscle sections yet.
   await expect(page.getByTestId("muscle-group-quads")).not.toBeVisible();
   // Two-level filter: Legs region narrows the muscle options to legs muscles.
+  await openExerciseFilters(page);
   await page.getByTestId("exercise-region-select").click();
   await page.getByRole("option", { name: "Legs", exact: true }).click();
   await page.getByTestId("exercise-filter-select").click();
@@ -46,7 +48,7 @@ test("machine from catalog: settings remembered into the session setup strip", a
   const EX = `Ultra Row ${Date.now()}`;
   const MACHINE = "Ultra Diverging Seated Row";
 
-  await page.goto("/library");
+  await page.goto("/plan?s=library&v=machines");
 
   // Add from the catalog search.
   await page
@@ -66,6 +68,7 @@ test("machine from catalog: settings remembered into the session setup strip", a
   // Custom exercise linked to the machine, via the row's Edit sheet. The
   // created row is a published shared row (frozen — community phase,
   // docs/DECISIONS.md 2026-08-08), so fork a private copy and edit that.
+  await page.goto("/library");
   await createExercise(page, EX);
   await waitForExercise(page, EX);
   await page.getByTestId(`exercise-row-toggle-${EX}`).click();
@@ -112,7 +115,7 @@ test("machine from catalog: settings remembered into the session setup strip", a
 
   // The setting itself still round-trips through Library, unrelated to the
   // in-session chip.
-  await page.goto("/library");
+  await page.goto("/plan?s=library&v=machines");
   await page.getByTestId(`machine-row-${MACHINE}`).click();
   await page.getByTestId(`setting-value-${MACHINE}-Seat height`).fill("5");
   await page.keyboard.press("Escape");
@@ -138,7 +141,7 @@ test("setup values each carry an optional photo (note 16)", async ({
 }) => {
   const MACHINE = `Photo Row ${Date.now()}`;
 
-  await page.goto("/library");
+  await page.goto("/plan?s=library&v=machines");
   // A custom machine avoids colliding with the catalog-row machine the
   // settings-memory test creates (same model name).
   await page.getByTestId("machine-name-input").fill(MACHINE);

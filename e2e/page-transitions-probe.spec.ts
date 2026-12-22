@@ -53,8 +53,8 @@ test("page transitions probe", async ({ page }) => {
   await burst(page, "tab");
   // 2. Push: Library list -> exercise detail.
   await page
-    .getByRole("radio", { name: "Library" })
-    .or(page.getByRole("button", { name: "Library", exact: true }))
+    .getByRole("radio", { name: "Exercises" })
+    .or(page.getByRole("button", { name: "Exercises", exact: true }))
     .first()
     .click();
   await page.waitForTimeout(1500);

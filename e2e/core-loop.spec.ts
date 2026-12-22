@@ -50,6 +50,9 @@ test("core loop: add exercise, pick in session, persistence", async ({
   // 3) "Relaunch" (reload) -> data persists server-side.
   await page.goto("/library");
   await page.reload();
+  // The full list loads in steps, so an exercise with no logged set is found
+  // by searching for it.
+  await page.getByTestId("exercise-search-input").fill(EX);
   await expect(page.getByTestId(`exercise-row-${EX}`)).toBeVisible();
 });
 

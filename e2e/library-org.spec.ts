@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   createExercise,
   EMAIL,
+  openExerciseFilters,
   PASSWORD,
   signIn,
   waitForExercise,
@@ -38,6 +39,7 @@ test("region → muscle drill-down narrows the muscle options", async ({
 }) => {
   await page.goto("/library");
   // Region filter: Legs narrows the muscle select to legs muscles.
+  await openExerciseFilters(page);
   await page.getByTestId("exercise-region-select").click();
   await page.getByRole("option", { name: "Legs", exact: true }).click();
   await page.getByTestId("exercise-filter-select").click();
@@ -53,6 +55,7 @@ test("region → muscle drill-down narrows the muscle options", async ({
 
 test("equipment filter narrows the flat list", async ({ page }) => {
   await page.goto("/library");
+  await openExerciseFilters(page);
   await page.getByTestId("exercise-equipment-select").click();
   await page.getByRole("option", { name: "Barbell", exact: true }).click();
   // A barbell exercise is listed; a bodyweight exercise is filtered out.
@@ -67,6 +70,7 @@ test("'Yours' toggle shows only custom exercises", async ({ page }) => {
   await page.goto("/library");
   await createExercise(page, NAME);
   await waitForExercise(page, NAME);
+  await openExerciseFilters(page);
   await page.getByTestId("library-filter-yours").click();
   await expect(page.getByTestId(`exercise-row-${NAME}`)).toBeVisible();
   // A seed exercise is hidden behind the toggle.

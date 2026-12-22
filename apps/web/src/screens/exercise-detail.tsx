@@ -29,7 +29,7 @@ import {
   CaretDown,
   CaretRight,
   Copy,
-  DotsThreeVertical,
+  DotsThree,
   PencilSimple,
 } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
@@ -52,8 +52,15 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { rowClass } from "@/components/ui/row";
+import { Select } from "@/components/ui/select";
 import { SideTag } from "@/components/ui/side-tag";
 import { formatDate, formatDateTime, formatMMSS } from "@/lib/format";
 import { useUserPrefs } from "@/lib/profile-queries";
@@ -117,9 +124,9 @@ export default function ExerciseDetailScreen() {
         </p>
         <Link
           to="/library"
-          className="mt-2 inline-block text-xs text-accent-ink"
+          className="mt-3 inline-flex h-11 items-center rounded-sm bg-secondary px-4 text-sm font-semibold text-on-secondary"
         >
-          Back to library
+          Back to Exercises
         </Link>
       </div>
     );
@@ -166,13 +173,6 @@ export default function ExerciseDetailScreen() {
         <MoreMenu exercise={exercise} partial={isPlaceholderData} />
       </div>
 
-      {type === "weight_reps" && (
-        <LiftHeader
-          exerciseId={exercise.id}
-          history={recordsData?.history ?? []}
-        />
-      )}
-
       <div
         role="tablist"
         aria-label="Exercise sections"
@@ -197,19 +197,29 @@ export default function ExerciseDetailScreen() {
               ? "Summary"
               : t === "history"
                 ? "History"
-                : "How-to"}
+                : "How to"}
           </button>
         ))}
       </div>
 
       <div className="mt-4">
         {tab === "summary" && (
-          <SummaryTab
-            exercise={exercise}
-            type={type}
-            data={recordsData}
-            unit={unit}
-          />
+          <>
+            {type === "weight_reps" && (
+              <div className="mb-5">
+                <LiftHeader
+                  exerciseId={exercise.id}
+                  history={recordsData?.history ?? []}
+                />
+              </div>
+            )}
+            <SummaryTab
+              exercise={exercise}
+              type={type}
+              data={recordsData}
+              unit={unit}
+            />
+          </>
         )}
         {tab === "history" && (
           <HistoryTab
@@ -302,29 +312,25 @@ function SummaryTab({
 
   return (
     <div>
-      {/* Metric chips */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {metrics.map((m) => (
-          <button
-            key={m.key}
-            type="button"
-            onClick={() => setMetricKey(m.key)}
-            className={cn(
-              "h-11 shrink-0 whitespace-nowrap px-3 text-xs transition-colors duration-150",
-              m.key === metricKey
-                ? "bg-accent-soft text-accent-ink"
-                : "bg-translucent text-soft hover:bg-surface-hover hover:text-ink",
-            )}
-            data-testid={`metric-chip-${m.key}`}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="rounded-md mt-3 bg-surface p-4">
-        <div className="flex items-baseline justify-between">
-          <span className="text-sm font-medium">{metric?.label}</span>
+      <div className="rounded-md bg-surface p-4">
+        <div className="flex items-center justify-between gap-3">
+          {metrics.length > 1 ? (
+            <Select.Root value={metric?.key} onValueChange={setMetricKey}>
+              <Select.Trigger
+                aria-label="Chart shows"
+                data-testid="metric-select"
+              />
+              <Select.Content>
+                {metrics.map((m) => (
+                  <Select.Item key={m.key} value={m.key}>
+                    {m.label}
+                  </Select.Item>
+                ))}
+              </Select.Content>
+            </Select.Root>
+          ) : (
+            <span className="text-sm font-medium">{metric?.label}</span>
+          )}
           <span className="num text-sm text-soft" data-testid="summary-latest">
             {latest == null || !metric
               ? "—"
@@ -408,7 +414,7 @@ function SummaryTab({
               type="button"
               onClick={() => setRange(r)}
               className={cn(
-                "h-11 flex-1 text-2xs transition-colors duration-150",
+                "h-11 flex-1 rounded-sm text-xs transition-colors duration-150",
                 range === r
                   ? "bg-accent-soft text-accent-ink"
                   : "bg-translucent text-soft hover:bg-surface-hover hover:text-ink",
@@ -626,10 +632,13 @@ function HistoryTab({
         const block = s.exercises.find((e) => e.exerciseId === exerciseId);
         const sets = block?.sets ?? [];
         return (
-          <li key={s.sessionId} className="bg-surface">
+          <li
+            key={s.sessionId}
+            className="overflow-hidden rounded-md bg-surface"
+          >
             <Link
               to={`/history/${s.sessionId}`}
-              className="flex items-center justify-between px-4 py-2 transition-colors duration-150 hover:bg-surface-hover"
+              className="flex min-h-11 items-center justify-between px-4 py-2 transition-colors duration-150 hover:bg-surface-hover"
               data-testid={`history-session-${s.sessionId}`}
             >
               <span className="num text-xs text-soft">
@@ -779,7 +788,6 @@ function MoreMenu({
 }) {
   const create = useCreateExercise();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
 
   // Clone into a fresh custom exercise with NO history (Hevy: the "reset an
@@ -789,7 +797,6 @@ function MoreMenu({
   // share: false — a fork is a private copy, never a publish
   // (docs/DECISIONS.md 2026-08-08).
   async function duplicate() {
-    setOpen(false);
     const copy = await create.mutateAsync({
       name: `${exercise.name} (copy)`,
       opts: { ...copyExerciseOpts(exercise), share: false },
@@ -798,71 +805,44 @@ function MoreMenu({
   }
 
   return (
-    <div className="relative">
-      <IconButton
-        onClick={() => setOpen((o) => !o)}
-        title="More"
-        data-testid="exercise-more"
-      >
-        <DotsThreeVertical className="size-4" />
-      </IconButton>
-      {open && (
-        <>
-          <button
-            type="button"
-            aria-label="Close menu"
-            tabIndex={-1}
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-10 cursor-default"
-          />
-          <div className="floating absolute top-full right-0 z-20 mt-1 min-w-40 py-1">
-            {/* Edit is for the user's own custom rows only — shared rows
-                (isCustom true, ownerId null) are RLS-immutable, same as
-                seeds, so the menu drops to Duplicate for them. */}
-            {exercise.isCustom && exercise.ownerId !== null && (
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  setEditing(true);
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-soft transition-colors duration-150 hover:bg-surface-hover hover:text-ink"
-                data-testid="exercise-edit"
-              >
-                <PencilSimple className="size-3.5" />
-                Edit
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={partial}
-              title={partial ? "Still loading this exercise" : undefined}
-              onClick={() => void duplicate()}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-soft transition-colors duration-150 hover:bg-surface-hover hover:text-ink disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-soft"
-              data-testid="exercise-duplicate"
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton title="Exercise options" data-testid="exercise-more">
+            <DotsThree className="size-5" weight="bold" />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-60">
+          {/* Edit is for the user's own custom rows only: shared and built-in
+              rows are immutable, so they get a private copy instead. */}
+          {exercise.isCustom && exercise.ownerId !== null && (
+            <DropdownMenuItem
+              onSelect={() => setEditing(true)}
+              data-testid="exercise-edit"
             >
-              <Copy className="size-3.5" />
-              {/* Seed rows are immutable book data — "duplicate" undersells
-                  that this is the only way to get an editable copy. Custom
-                  rows keep the literal label since they're also editable
-                  directly (see the Edit action above); shared community rows
-                  are equally immutable, so their fork says what it does. */}
-              {exercise.isCustom && exercise.ownerId === null
-                ? "Make a private copy"
-                : exercise.isCustom
-                  ? "Duplicate exercise"
-                  : "Customise this exercise"}
-            </button>
-          </div>
-        </>
-      )}
+              <PencilSimple className="size-4 text-soft" />
+              Edit
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            disabled={partial}
+            onSelect={() => void duplicate()}
+            data-testid="exercise-duplicate"
+          >
+            <Copy className="size-4 text-soft" />
+            {exercise.isCustom && exercise.ownerId !== null
+              ? "Duplicate exercise"
+              : "Make a private copy"}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <ExerciseEditor
         open={editing}
         onOpenChange={setEditing}
         mode="edit"
         exercise={exercise}
       />
-    </div>
+    </>
   );
 }
 

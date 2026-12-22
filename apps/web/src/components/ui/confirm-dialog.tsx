@@ -12,6 +12,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  confirmTestId,
   onConfirm,
 }: {
   open: boolean;
@@ -19,6 +20,7 @@ export function ConfirmDialog({
   title: string;
   description?: ReactNode;
   confirmLabel: string;
+  confirmTestId?: string;
   onConfirm: () => void;
 }) {
   return (
@@ -31,6 +33,7 @@ export function ConfirmDialog({
           </DialogClose>
           <Button
             variant="danger"
+            data-testid={confirmTestId}
             onClick={() => {
               onConfirm();
               onOpenChange(false);

@@ -183,7 +183,7 @@ import {
   type PendingPhoto,
 } from "@/components/session-photos";
 import { Button } from "@/components/ui/button";
-import { ChipGroup, ChipItem } from "@/components/ui/chip";
+import { ChipGroup, ChipItem, ToggleChip } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
@@ -2449,23 +2449,18 @@ function ExercisePicker({
             muscle={filterMuscle}
             onMuscle={setFilterMuscle}
             autoFocus
-            after={
-              <button
-                type="button"
-                onClick={() => setYoursOnly((v) => !v)}
-                aria-pressed={yoursOnly}
-                className={cn(
-                  "h-11 shrink-0 px-3 text-2xs transition-colors duration-150 md:h-8",
-                  yoursOnly
-                    ? "bg-accent-soft text-accent-ink"
-                    : "bg-translucent text-soft hover:bg-surface-hover hover:text-ink",
-                )}
-                data-testid="picker-filter-yours"
-              >
-                Yours
-              </button>
-            }
-          />
+            extraCount={yoursOnly ? 1 : 0}
+            onClearExtra={() => setYoursOnly(false)}
+          >
+            <ToggleChip
+              className="self-start"
+              pressed={yoursOnly}
+              onClick={() => setYoursOnly((v) => !v)}
+              data-testid="picker-filter-yours"
+            >
+              Only my exercises
+            </ToggleChip>
+          </ExerciseFilterBar>
           {isLoading ? (
             <p className="px-4 py-6 text-center text-xs text-faint">Loading…</p>
           ) : isError && !exercisesLoaded ? (

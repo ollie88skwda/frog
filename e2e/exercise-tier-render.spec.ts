@@ -32,9 +32,8 @@ test("an untiered custom exercise does not render at tier-S brightness", async (
   await waitForExercise(page, NAME);
 
   const nameEl = page
-    .getByTestId(`exercise-row-toggle-${NAME}`)
-    .locator("span")
-    .first();
+    .getByTestId(`open-exercise-${NAME}`)
+    .getByText(NAME, { exact: true });
   await expect(nameEl).toBeVisible();
   const className = (await nameEl.getAttribute("class")) ?? "";
   const tokens = className.split(/\s+/);

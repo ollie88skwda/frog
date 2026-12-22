@@ -21,13 +21,9 @@ export function MachinesSection({ machines }: { machines: Machine[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   return (
-    <div className="mt-8">
-      <h2 className="text-2xs font-medium tracking-widest text-faint uppercase">
-        My gym — machines
-      </h2>
-      <p className="mt-1 text-2xs text-faint">
-        Settings entered once show up in every session. Photos: shoot your own
-        machine.
+    <div>
+      <p className="text-sm text-soft">
+        Save a machine's settings once and they show up in every workout.
       </p>
 
       <AddMachine />
@@ -77,18 +73,23 @@ function AddMachine() {
     <div className="mt-3">
       <MachineCatalogPicker onPick={addFromCatalog} />
 
-      <form onSubmit={addCustom} className="mt-2 flex gap-2">
+      <form
+        onSubmit={addCustom}
+        className="mt-4 flex flex-col gap-2 rounded-md bg-surface p-3"
+      >
+        <p className="text-sm font-semibold">Not in the catalog?</p>
         <Input
           value={customName}
           onChange={(e) => setCustomName(e.target.value)}
-          placeholder="…or custom machine name"
+          placeholder="Machine name"
+          aria-label="Machine name"
           data-testid="machine-name-input"
         />
         <Input
           value={customBrand}
           onChange={(e) => setCustomBrand(e.target.value)}
-          placeholder="Brand"
-          className="w-28 shrink-0"
+          placeholder="Brand (optional)"
+          aria-label="Brand"
           data-testid="machine-brand-input"
         />
         <Button
@@ -97,7 +98,7 @@ function AddMachine() {
           disabled={customName.trim().length === 0}
           data-testid="add-machine-btn"
         >
-          Add
+          Add machine
         </Button>
       </form>
     </div>

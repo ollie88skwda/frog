@@ -7,12 +7,16 @@ import {
   type MuscleTarget,
   muscleLabelMatches,
   musclesInRegion,
+  regionOf,
   type Tier,
 } from "@frog/core";
-import { MagnifyingGlass } from "@phosphor-icons/react";
-import type { ReactNode } from "react";
+import { MagnifyingGlass, SlidersHorizontal } from "@phosphor-icons/react";
+import { type ReactNode, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { ToggleChip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Collapse } from "@/lib/motion";
 
 // Radix Select forbids an empty-string item value, so the "All …" options use
 // a sentinel that maps to "" (the filter's "no value") at the boundary.
@@ -78,12 +82,14 @@ export function filterExercises<
   muscle: string,
   tier: TierFilter = "",
   equipment = "",
+  region = "",
 ): T[] {
   const q = query.trim().toLowerCase();
   return items.filter((e) => {
     if (q && !matchesQuery(e, q)) return false;
     if (muscle && primaryMuscleKey(e) !== muscle) return false;
     if (equipment && e.equipment !== equipment) return false;
+    if (region && regionOf(primaryMuscleKey(e)) !== region) return false;
     if (tier) {
       const t = primaryTier(e);
       if (tier === "unrated" ? t !== null : t !== tier) return false;
@@ -92,9 +98,11 @@ export function filterExercises<
   });
 }
 
-// Search box + region/muscle/equipment filters, shared by the Library and the
-// session exercise picker so both stay in sync. The region and equipment
-// selects are optional — the picker passes only the muscle filter.
+// Search first, everything else behind one Filters button with a count
+// (docs/DECISIONS.md 2026-12-22). Shared by the Library, the session picker and
+// the routine editor. Region and equipment are optional; `children` adds a
+// screen's own filters, and `extraCount` / `onClearExtra` keep the badge and
+// Clear honest about them.
 export function ExerciseFilterBar({
   query,
   onQuery,
@@ -105,7 +113,9 @@ export function ExerciseFilterBar({
   equipment,
   onEquipment,
   autoFocus,
-  after,
+  children,
+  extraCount = 0,
+  onClearExtra,
 }: {
   query: string;
   onQuery: (v: string) => void;
@@ -118,95 +128,154 @@ export function ExerciseFilterBar({
   equipment?: string;
   onEquipment?: (v: string) => void;
   autoFocus?: boolean;
-  /** Extra control appended after the muscle select (e.g. a "Yours" toggle). */
-  after?: ReactNode;
+  children?: ReactNode;
+  extraCount?: number;
+  onClearExtra?: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   const muscles = region
     ? musclesInRegion(region as (typeof MUSCLE_REGIONS)[number])
     : MUSCLES;
+  const count = [region, muscle, equipment].filter(Boolean).length + extraCount;
+
+  function pickRegion(v: string) {
+    const next = v === ALL ? "" : v;
+    onRegion?.(next);
+    // A region change can invalidate the current muscle: clear it so the
+    // muscle select never shows an option outside the region.
+    if (
+      next &&
+      muscle &&
+      !musclesInRegion(next as (typeof MUSCLE_REGIONS)[number]).some(
+        (m) => m.key === muscle,
+      )
+    )
+      onMuscle("");
+  }
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="relative min-w-40 flex-1">
-        <MagnifyingGlass className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-faint" />
-        <Input
-          placeholder="Search exercises…"
-          value={query}
-          onChange={(e) => onQuery(e.target.value)}
-          autoFocus={autoFocus}
-          className="pl-8"
-          data-testid="exercise-search-input"
-        />
+    <div>
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <MagnifyingGlass className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
+          <Input
+            type="search"
+            placeholder="Search exercises"
+            aria-label="Search exercises"
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            autoFocus={autoFocus}
+            className="w-full pl-9"
+            data-testid="exercise-search-input"
+          />
+        </div>
+        <ToggleChip
+          pressed={open || count > 0}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          data-testid="exercise-filters-toggle"
+        >
+          <SlidersHorizontal className="size-4" />
+          Filters
+          {count > 0 && <span className="num">{count}</span>}
+        </ToggleChip>
       </div>
-      {onRegion && (
-        <Select.Root
-          value={region || ALL}
-          onValueChange={(v) => {
-            const next = v === ALL ? "" : v;
-            onRegion(next);
-            // A region change can invalidate the current muscle — clear it so
-            // the muscle select never shows an option outside the region.
-            if (
-              next &&
-              muscle &&
-              !musclesInRegion(next as (typeof MUSCLE_REGIONS)[number]).some(
-                (m) => m.key === muscle,
-              )
-            )
-              onMuscle("");
-          }}
-        >
-          <Select.Trigger
-            className="w-28 shrink-0"
-            data-testid="exercise-region-select"
-          />
-          <Select.Content>
-            <Select.Item value={ALL}>All regions</Select.Item>
-            {MUSCLE_REGIONS.map((r) => (
-              <Select.Item key={r} value={r}>
-                {MUSCLE_REGION_LABELS[r]}
-              </Select.Item>
-            ))}
-          </Select.Content>
-        </Select.Root>
-      )}
-      <Select.Root
-        value={muscle || ALL}
-        onValueChange={(v) => onMuscle(v === ALL ? "" : v)}
-      >
-        <Select.Trigger
-          className="w-32 shrink-0"
-          data-testid="exercise-filter-select"
-        />
-        <Select.Content>
-          <Select.Item value={ALL}>All muscles</Select.Item>
-          {muscles.map((m) => (
-            <Select.Item key={m.key} value={m.key}>
-              {m.label}
-            </Select.Item>
-          ))}
-          {!region && <Select.Item value="other">Other</Select.Item>}
-        </Select.Content>
-      </Select.Root>
-      {onEquipment && (
-        <Select.Root
-          value={equipment || ALL}
-          onValueChange={(v) => onEquipment(v === ALL ? "" : v)}
-        >
-          <Select.Trigger
-            className="w-28 shrink-0"
-            data-testid="exercise-equipment-select"
-          />
-          <Select.Content>
-            <Select.Item value={ALL}>All equipment</Select.Item>
-            {EQUIPMENT_KINDS.map((k) => (
-              <Select.Item key={k} value={k}>
-                {EQUIPMENT_LABELS[k]}
-              </Select.Item>
-            ))}
-          </Select.Content>
-        </Select.Root>
-      )}
-      {after}
+      <Collapse open={open}>
+        <div className="mt-2 flex flex-col gap-3 rounded-md bg-surface p-3">
+          {onRegion && (
+            <FilterField label="Body region">
+              <Select.Root value={region || ALL} onValueChange={pickRegion}>
+                <Select.Trigger
+                  className="w-full"
+                  aria-label="Body region"
+                  data-testid="exercise-region-select"
+                />
+                <Select.Content>
+                  <Select.Item value={ALL}>All regions</Select.Item>
+                  {MUSCLE_REGIONS.map((r) => (
+                    <Select.Item key={r} value={r}>
+                      {MUSCLE_REGION_LABELS[r]}
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select.Root>
+            </FilterField>
+          )}
+          <FilterField label="Muscle">
+            <Select.Root
+              value={muscle || ALL}
+              onValueChange={(v) => onMuscle(v === ALL ? "" : v)}
+            >
+              <Select.Trigger
+                className="w-full"
+                aria-label="Muscle"
+                data-testid="exercise-filter-select"
+              />
+              <Select.Content>
+                <Select.Item value={ALL}>All muscles</Select.Item>
+                {muscles.map((m) => (
+                  <Select.Item key={m.key} value={m.key}>
+                    {m.label}
+                  </Select.Item>
+                ))}
+                {!region && <Select.Item value="other">Other</Select.Item>}
+              </Select.Content>
+            </Select.Root>
+          </FilterField>
+          {onEquipment && (
+            <FilterField label="Equipment">
+              <Select.Root
+                value={equipment || ALL}
+                onValueChange={(v) => onEquipment(v === ALL ? "" : v)}
+              >
+                <Select.Trigger
+                  className="w-full"
+                  aria-label="Equipment"
+                  data-testid="exercise-equipment-select"
+                />
+                <Select.Content>
+                  <Select.Item value={ALL}>All equipment</Select.Item>
+                  {EQUIPMENT_KINDS.map((k) => (
+                    <Select.Item key={k} value={k}>
+                      {EQUIPMENT_LABELS[k]}
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select.Root>
+            </FilterField>
+          )}
+          {children}
+          {count > 0 && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                onRegion?.("");
+                onMuscle("");
+                onEquipment?.("");
+                onClearExtra?.();
+              }}
+              data-testid="exercise-filters-clear"
+            >
+              Clear filters
+            </Button>
+          )}
+        </div>
+      </Collapse>
+    </div>
+  );
+}
+
+export function FilterField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <p className="mb-1 text-xs text-soft">{label}</p>
+      {children}
     </div>
   );
 }
