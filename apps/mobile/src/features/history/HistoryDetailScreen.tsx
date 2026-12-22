@@ -100,7 +100,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
     setSetSheet(null);
     try {
       call("set.delete", { setId });
-      toast(`Set ${n} deleted`, () => { try { call("set.restore", { setId }); } catch (e) { setError(errText(e)); } });
+      toast(n > 0 ? `Set ${n} deleted` : "Warm-up deleted", () => { try { call("set.restore", { setId }); } catch (e) { setError(errText(e)); } });
     } catch (e) { setError(errText(e)); }
   }
 
@@ -328,7 +328,7 @@ function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { se
     setRir(entry.set.rir == null ? "" : String(entry.set.rir));
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Sheet visible={entry != null} onClose={onClose} title={entry ? `Set ${entry.n}` : ""}>
+    <Sheet visible={entry != null} onClose={onClose} title={!entry ? "" : entry.n > 0 ? `Set ${entry.n}` : "Warm-up"}>
       <View style={{ flexDirection: "row", gap: 12 }}>
         <View style={{ flex: 1 }}><TextField testID="set-edit-weight" label={`Weight (${unitLabel(units)})`} value={w} onChangeText={setW} keyboardType="decimal-pad" selectTextOnFocus /></View>
         <View style={{ flex: 1 }}><TextField testID="set-edit-reps" label="Reps" value={r} onChangeText={setR} keyboardType="number-pad" selectTextOnFocus /></View>

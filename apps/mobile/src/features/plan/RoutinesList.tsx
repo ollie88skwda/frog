@@ -56,7 +56,8 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
   const [delF, setDelF] = useState<RoutineFolder | null>(null);
   const [name, setName] = useState("");
   const [reorder, setReorder] = useState(false);
-  const rowRoom = useWindowDimensions().width - 40 - 24 - 104; // page padding, row padding, the two buttons
+  const { width, fontScale } = useWindowDimensions();
+  const rowRoom = width - 40 - 24 - 104; // page padding, row padding, the two buttons
 
   const menuId = menu?.routine?.id;
   const menuName = menu?.routine?.name;
@@ -129,8 +130,11 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
                 <Pressable testID={`folder-toggle-${f.id}`} accessibilityRole="button" accessibilityLabel={`${f.name}, ${list.length} routines`} accessibilityState={{ expanded: !closed }} onPress={() => setCollapsed((x) => ({ ...x, [f.id]: !closed }))}
                   style={{ flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8 }}>
                   {closed ? <CaretRight size={20} color={c.text2} /> : <CaretDown size={20} color={c.text2} />}
-                  <Text variant="heading" wordWidth={rowRoom} numberOfLines={1} style={{ flexShrink: 1 }}>{f.name}</Text>
-                  {prog?.folderId === f.id ? <Text variant="caption" tone="accent" weight="semibold">PROGRAM</Text> : null}
+                  {/* at the accessibility sizes the tag goes under the name, which needs the whole line */}
+                  <View style={fontScale > 1.35 ? { flex: 1 } : { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <Text variant="heading" wordWidth={rowRoom} numberOfLines={1} style={{ flexShrink: 1 }}>{f.name}</Text>
+                    {prog?.folderId === f.id ? <Text variant="caption" tone="accent" weight="semibold">PROGRAM</Text> : null}
+                  </View>
                   <Text variant="label" tone="secondary">{list.length}</Text>
                 </Pressable>
                 <IconButton testID={`folder-menu-${f.id}`} icon={DotsThree} label={`${f.name} folder options`} onPress={() => setFolderMenu(f)} />
