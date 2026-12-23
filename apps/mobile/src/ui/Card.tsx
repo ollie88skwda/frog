@@ -13,7 +13,7 @@ export function Card({ children, onPress, style, padded = true, label }: { child
 
 export function SectionHeader({ title, action, first }: { title: string; action?: ReactNode; first?: boolean }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44, marginTop: first ? 0 : 8 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, alignItems: "center", justifyContent: "space-between", minHeight: 44, marginTop: first ? 0 : 8 }}>
       <Text variant="label" tone="secondary" accessibilityRole="header">{title}</Text>
       {action}
     </View>

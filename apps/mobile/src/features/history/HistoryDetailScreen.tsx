@@ -5,7 +5,7 @@ import { randomUUID } from "expo-crypto";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useCall, useEngine, useEngineInstance, type EngineError, type HistoryDetailView, type Id, type NewRoutineInput } from "../../engine";
 import { radius, useTheme } from "../../theme";
 import { Button, Card, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast, ListName } from "../../ui";
@@ -37,6 +37,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
   const [routineName, setRoutineName] = useState("");
   const [share, setShare] = useState(false);
   const [dateSheet, setDateSheet] = useState(false);
+  const big = useWindowDimensions().fontScale > 1.3;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -125,9 +126,9 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
         </View>
       ) : null}
 
-      <View testID="history-totals" accessible accessibilityLabel={`${fmtDuration(d.totals.durationMs)}, ${d.totals.setCount} sets, ${fmtVolume(d.totals.volumeKg, u)}, ${d.totals.prCount} records`} style={{ flexDirection: "row", gap: 8 }}>
+      <View testID="history-totals" accessible accessibilityLabel={`${fmtDuration(d.totals.durationMs)}, ${d.totals.setCount} sets, ${fmtVolume(d.totals.volumeKg, u)}, ${d.totals.prCount} records`} style={{ flexDirection: big ? "column" : "row", gap: 8 }}>
         {[["Time", fmtDuration(d.totals.durationMs)], ["Sets", String(d.totals.setCount)], ["Volume", fmtVolume(d.totals.volumeKg, u)]].map(([l, v]) => (
-          <View key={l} style={{ flex: 1, padding: 12, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
+          <View key={l} style={{ ...(big ? { flexDirection: "row", justifyContent: "space-between", alignItems: "center" } : { flex: 1 }), padding: 12, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
             <Text variant="label" tone="secondary">{l}</Text>
             <Text variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontVariant: ["tabular-nums"] }}>{v}</Text>
           </View>

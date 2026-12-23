@@ -13,7 +13,8 @@ import { SharePanel } from "./SharePanel";
 export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDismiss: () => void }) {
   const { c } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  const big = fontScale > 1.3;
   const gated = useModalGate(true);
   const { data: sum } = useEngine("session.summary", { sessionId });
   const { data: detail } = useEngine("history.detail", { sessionId });
@@ -43,13 +44,13 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
                 <>
                   <Card style={{ alignItems: "center", gap: 4, paddingVertical: 24 }}>
                     <Text variant="title" style={{ textAlign: "center" }}>{title}</Text>
-                    <Text testID="summary-ordinal" tone="accent" weight="semibold">Your {nth(ordinal)} workout</Text>
+                    <Text testID="summary-ordinal" tone="accent" weight="semibold" style={{ textAlign: "center" }}>Your {nth(ordinal)} workout</Text>
                     <Text variant="label" tone="secondary">{detail ? fmtDate(detail.session.startedAt) : ""}</Text>
                   </Card>
                   {sum ? (
-                    <View style={{ flexDirection: "row", gap: 8 }}>
+                    <View style={{ flexDirection: big ? "column" : "row", gap: 8 }}>
                       {[["Time", fmtDuration(sum.durationMs)], ["Sets", String(sum.setCount)], ["Volume", fmtVolume(sum.volumeKg, unit)]].map(([l, v]) => (
-                        <View key={l} accessible accessibilityLabel={`${l} ${v}`} style={{ flex: 1, padding: 12, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
+                        <View key={l} accessible accessibilityLabel={`${l} ${v}`} style={{ ...(big ? { flexDirection: "row", justifyContent: "space-between", alignItems: "center" } : { flex: 1 }), padding: 12, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
                           <Text variant="label" tone="secondary">{l}</Text>
                           <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{v}</Text>
                         </View>
