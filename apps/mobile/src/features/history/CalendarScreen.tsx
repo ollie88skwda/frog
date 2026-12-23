@@ -8,8 +8,8 @@ import { Button, Card, IconButton, Row, Segmented, Sheet, Text, Page } from "../
 import { BarChart } from "../charts/BarChart";
 import { count, fmtDate, fmtTime, localDateKey, monthKey, noonOf } from "./format";
 import { canLogOn, monthParam, retroStart, rowTarget } from "./logic";
-import { openHistory, openSession } from "./nav";
-import { AFTER_SHEET_MS, useStartGuard } from "./useStartGuard";
+import { AFTER_SHEET_MS, openHistory, openSession } from "./nav";
+import { useStartWorkout } from "../session/start";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]; // FIRST_WEEKDAY = 0 (Sunday)
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -19,7 +19,7 @@ export function CalendarScreen() {
   const { c } = useTheme();
   const router = useRouter();
   const call = useCall();
-  const guard = useStartGuard();
+  const startWorkout = useStartWorkout();
   const { month } = useLocalSearchParams<{ month?: string }>();
   const [ym, setYm] = useState(() => monthParam(month, Date.now()));
   const [view, setView] = useState<"month" | "year">("month");
@@ -44,13 +44,12 @@ export function CalendarScreen() {
 
   const closeDay = () => setDay(null);
   function retroLog(key: string) {
-    guard(() => {
-      try {
-        const s = call("session.start", { startedAt: retroStart(key, Date.now()) });
-        closeDay();
-        setTimeout(() => openSession(router, s.id), AFTER_SHEET_MS);
-      } catch (e) { closeDay(); setError((e as EngineError).message ?? "Could not start a workout."); }
-    }, closeDay);
+    closeDay();
+    // after the day sheet has closed: iOS cannot present the workout while a sheet is still closing
+    setTimeout(() => {
+      try { startWorkout(() => call("session.start", { startedAt: retroStart(key, Date.now()) })); }
+      catch (e) { setError((e as EngineError).message ?? "Could not start a workout."); }
+    }, AFTER_SHEET_MS);
   }
 
   const weeks = today?.streakWeeks ?? 0;

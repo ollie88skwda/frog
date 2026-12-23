@@ -64,7 +64,7 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
                   ) : null}
                   {sum?.routineUpdated ? <Text tone="secondary" testID="summary-routine-updated">Routine targets updated from this workout.</Text> : null}
                   {share ? <SharePanel sessionId={sessionId} filename={`workout-${ordinal}`} testID="share-slide-hero" auto />
-                    : <Button testID="summary-share" full kind="ghost" label="Share as image" icon={<ShareNetwork size={20} color={c.text} />} onPress={() => setShare(true)} />}
+                    : <Button testID="summary-share" full kind="ghost" label="Share" icon={<ShareNetwork size={20} color={c.text} />} onPress={() => setShare(true)} />}
                 </>
               ) : k === "plan" ? (
                 <>

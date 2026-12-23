@@ -19,12 +19,6 @@ export const canLogOn = (day: string, now: Ms) => day <= localDateKey(now);
 /** An open workout is continued, not read. */
 export const rowTarget = (row: { endedAt: Ms | null }): "detail" | "session" => (row.endedAt == null ? "session" : "detail");
 
-/** Only one workout is open at a time: ask about the open one instead of starting another. */
-export function startUnlessOpen(openId: string | null, start: () => void, ask: (id: string) => void) {
-  if (openId) ask(openId);
-  else start();
-}
-
 type Editable = { weightKg: number | null; reps: number | null; rir: number | null; rirMin: number | null; rirMax: number | null; durationSec: number | null; distanceM: number | null };
 type Values = { weight?: number | null; reps?: number | null; rir?: number | null; time?: number | null; distance?: number | null };
 

@@ -11,7 +11,7 @@ export function HBars({ rows, format, testID }: { rows: { key: string; label: st
       {rows.map((r) => (
         <View key={r.key} accessible accessibilityLabel={`${r.label} ${format(r.v)}${r.sub ? `, ${r.sub}` : ""}`} style={{ gap: 4 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-            <Text style={{ flex: 1 }} numberOfLines={1}>{r.label}</Text>
+            <Text style={{ flex: 1 }}>{r.label}</Text>
             <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{format(r.v)}</Text>
           </View>
           <View style={{ height: 8, borderRadius: radius.full, backgroundColor: c.hover }}>

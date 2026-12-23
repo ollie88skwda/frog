@@ -82,9 +82,12 @@ const Label = memo(function Label({ slot, n, pos, width, step, pps, labelEvery, 
     const v = value();
     const x = width / 2 + ((v - pos.value) / step) * pps;
     const dc = Math.abs(x - width / 2);
-    const room = dc - digitsWidth(rulerText(v, plusAt), 15) / 2 - pill.value / 2 - 2;
+    const half = digitsWidth(rulerText(v, plusAt), 15) / 2;
+    const room = dc - half - pill.value / 2 - 2;
     const hidden = v < min - 1e-9 || v > max + 1e-9 || dc <= pill.value / 2 + 4;
-    return { opacity: hidden ? 0 : clamp(room / 14, 0, 1) * edgeFade(x, width), transform: [{ translateX: x - 28 }] };
+    // a number the edge would cut goes entirely: a cut "107.5" reads as 107
+    const inside = clamp((Math.min(x, width - x) - half) / 6, 0, 1);
+    return { opacity: hidden ? 0 : clamp((room + 2) / 8, 0, 1) * edgeFade(x, width) * inside, transform: [{ translateX: x - 28 }] };
   });
   const props = useAnimatedProps(() => ({ text: rulerText(value(), plusAt) }) as object);
   const [first] = useState(() => rulerText(value(), plusAt));

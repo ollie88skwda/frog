@@ -5,7 +5,8 @@ import type { Id, WeightUnit } from "../../engine/types";
 import { matchBlocks } from "./matchBlocks";
 export { matchBlocks };
 type Block = { id: Id; name: string };
-export type VoiceMatch = { blockId: Id; weightDisplay: number | null; reps: number | null; ambiguous: Block[] | null };
+/** `weightDisplay` is in `unit` as said; the screen converts it for the exercise it lands on (`spokenWeight`). */
+export type VoiceMatch = { blockId: Id; weightDisplay: number | null; unit: WeightUnit; unitExplicit: boolean; reps: number | null; ambiguous: Block[] | null };
 type Parsed = { name: string; weightDisplay: number | null; unit: WeightUnit; unitExplicit: boolean; reps: number | null } | null;
 
 export function useVoiceLog({ unit, blocks, onMatch, onMessage }: {
@@ -30,7 +31,7 @@ export function useVoiceLog({ unit, blocks, onMatch, onMessage }: {
     if (!p) return l.onMessage("Didn't catch that");
     const m = matchBlocks(p.name, l.blocks);
     if (!m.length) return l.onMessage(`No exercise called "${p.name}" in this workout`);
-    l.onMatch({ blockId: m[0].id, weightDisplay: p.weightDisplay, reps: p.reps, ambiguous: m.length > 1 ? m : null });
+    l.onMatch({ blockId: m[0].id, weightDisplay: p.weightDisplay, unit: p.unit, unitExplicit: p.unitExplicit, reps: p.reps, ambiguous: m.length > 1 ? m : null });
   }, []);
 
   const start = useCallback(async () => {

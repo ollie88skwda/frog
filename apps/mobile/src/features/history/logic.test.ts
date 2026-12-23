@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { fmtDuration, localDateKey, noonOf, setLine } from "./format";
-import { canLogOn, movedTimes, retroStart, rowTarget, setPatch, startUnlessOpen, monthParam, wrapTitle } from "./logic";
+import { canLogOn, movedTimes, retroStart, rowTarget, setPatch, monthParam, wrapTitle } from "./logic";
 
 const H = 3_600_000, D = 24 * H;
 const now = new Date(2026, 11, 23, 9, 0).getTime();
@@ -24,12 +24,6 @@ test("a future day cannot be logged", () => {
 });
 test("an open workout opens the workout, not the saved page", () => {
   expect([rowTarget({ endedAt: null }), rowTarget({ endedAt: now })]).toEqual(["session", "detail"]);
-});
-test("nothing new starts while a workout is open", () => {
-  const seen: string[] = [];
-  startUnlessOpen("open-1", () => seen.push("started"), (id) => seen.push(`asked ${id}`));
-  startUnlessOpen(null, () => seen.push("started"), () => seen.push("asked"));
-  expect(seen).toEqual(["asked open-1", "started"]);
 });
 test("saving a set sends only what changed", () => {
   expect(setPatch(set, { weight: 100, reps: 6, rir: null }, "kg", "km")).toEqual({ reps: 6 });

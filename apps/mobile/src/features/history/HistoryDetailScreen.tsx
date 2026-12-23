@@ -14,12 +14,12 @@ import { ExercisePicker } from "../library/Picker";
 import { fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, liftDone } from "./format";
 import { movedTimes, setPatch } from "./logic";
 import { useMediaUrl } from "../media/useMediaUrl";
-import { openSession } from "./nav";
 import { fieldsOf, rirOf, rirValue, valuesOfSet } from "../session/model";
 import { plainWords } from "../words";
 import { PostSaveSummary } from "./PostSaveSummary";
 import { SharePanel } from "./SharePanel";
-import { AFTER_SHEET_MS, useStartGuard } from "./useStartGuard";
+import { useStartWorkout } from "../session/start";
+import { AFTER_SHEET_MS } from "./nav";
 
 const MAX_PHOTOS = 3;
 const errText = (e: unknown) => (e as EngineError | undefined)?.message ?? "Something went wrong. Try again.";
@@ -34,7 +34,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
   const router = useRouter();
   const call = useCall();
   const toast = useToast();
-  const guard = useStartGuard();
+  const startWorkout = useStartWorkout();
   const { data: d } = useEngine("history.detail", { sessionId: id });
   const photos = usePhotos(d ?? null);
   const [showSummary, setShowSummary] = useState(summary);
@@ -82,21 +82,20 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
   }
 
   function doAgain() {
-    guard(() => {
-      setMenu(false);
-      attempt(() => {
-        const n = call("session.start", { title: s.title });
-        for (const b of d!.blocks) {
-          const bid = call("session.addExercise", { sessionId: n.id, exerciseId: b.exercise.id });
-          // seed: carry the source block's rest, superset, note and its working-set targets so the new session prefills the same values
-          const work = groupSets(b.sets).filter((x) => x.setType !== "warmup");
-          const top = work.reduce<number | null>((m, x) => (x.weightKg != null && (m == null || x.weightKg > m) ? x.weightKg : m), null);
-          const reps = work.map((x) => x.reps).filter((x): x is number => x != null);
-          call("session.updateBlock", { sessionExerciseId: bid, patch: { supersetGroup: b.supersetGroup, restSec: b.restSec ?? null, note: b.note, plannedSets: work.length || null, plannedLoadKg: top, plannedRepsMin: reps.length ? Math.min(...reps) : null, plannedRepsMax: reps.length ? Math.max(...reps) : null } });
-        }
-        setTimeout(() => openSession(router, n.id), AFTER_SHEET_MS);
-      });
-    }, () => setMenu(false));
+    setMenu(false);
+    // after the menu has closed: iOS cannot present the workout while a sheet is still closing
+    setTimeout(() => attempt(() => startWorkout(() => {
+      const n = call("session.start", { title: s.title });
+      for (const b of d!.blocks) {
+        const bid = call("session.addExercise", { sessionId: n.id, exerciseId: b.exercise.id });
+        // seed: carry the source block's rest, superset, note and its working-set targets so the new session prefills the same values
+        const work = groupSets(b.sets).filter((x) => x.setType !== "warmup");
+        const top = work.reduce<number | null>((m, x) => (x.weightKg != null && (m == null || x.weightKg > m) ? x.weightKg : m), null);
+        const reps = work.map((x) => x.reps).filter((x): x is number => x != null);
+        call("session.updateBlock", { sessionExerciseId: bid, patch: { supersetGroup: b.supersetGroup, restSec: b.restSec ?? null, note: b.note, plannedSets: work.length || null, plannedLoadKg: top, plannedRepsMin: reps.length ? Math.min(...reps) : null, plannedRepsMax: reps.length ? Math.max(...reps) : null } });
+      }
+      return n;
+    })), AFTER_SHEET_MS);
   }
 
   function addSet(b: Block) {
@@ -191,7 +190,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
         <NavGroup>
           {noBlocks ? null : <MenuRow testID="copy-workout-btn" label="Do this workout again" icon={Copy} onPress={doAgain} />}
           {noBlocks ? null : <MenuRow testID="save-as-routine-btn" label="Save as routine" icon={ListPlus} onPress={() => { setMenu(false); setRoutineName(s.title ?? ""); setSaveRoutine(true); }} />}
-          <MenuRow testID="history-share-btn" label="Share as image" icon={ShareNetwork} onPress={() => { setMenu(false); setShare(true); }} />
+          <MenuRow testID="history-share-btn" label="Share" icon={ShareNetwork} onPress={() => { setMenu(false); setShare(true); }} />
           {d.media.length < MAX_PHOTOS ? <MenuRow testID="menu-add-photo" label="Add photo" icon={Camera} onPress={() => { setMenu(false); setTimeout(() => void photos.add(), AFTER_SHEET_MS); }} /> : null}
         </NavGroup>
         <View style={{ marginTop: 8 }}>
@@ -209,7 +208,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
         <TextField testID="routine-name-input" label="Routine name" value={routineName} onChangeText={setRoutineName} placeholder="Routine name" autoFocus />
       </Sheet>
 
-      <Sheet visible={share} onClose={() => setShare(false)} title="Share as image" scroll>
+      <Sheet visible={share} onClose={() => setShare(false)} title="Share" scroll>
         <SharePanel sessionId={id} filename={`workout-${id.slice(0, 8)}`} testID="share-export" />
       </Sheet>
 

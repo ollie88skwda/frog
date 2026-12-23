@@ -10,14 +10,12 @@ import { ImportLink } from "./ImportLink";
 import { LogPastSheet } from "./LogPastSheet";
 import { rowTarget } from "./logic";
 import { openHistory, openSession } from "./nav";
-import { useStartGuard } from "./useStartGuard";
 
 const PAGE = 30;
 
 export function HistoryScreen() {
   const { c } = useTheme();
   const router = useRouter();
-  const guard = useStartGuard();
   const [limit, setLimit] = useState(PAGE);
   const [logPast, setLogPast] = useState(false);
   const { data } = useEngine("history.page", { limit });
@@ -26,7 +24,7 @@ export function HistoryScreen() {
   const rows = data?.rows ?? [];
   return (
     <Page fallback="/you" testID="screen-history" title="History" right={<>
-      <IconButton testID="history-log-past" icon={Plus} label="Log a past workout" onPress={() => guard(() => setLogPast(true))} />
+      <IconButton testID="history-log-past" icon={Plus} label="Log a past workout" onPress={() => setLogPast(true)} />
       <IconButton testID="history-calendar" icon={CalendarBlank} label="Calendar" onPress={() => router.push("/calendar")} />
     </>}>
       {data && rows.length === 0 ? (

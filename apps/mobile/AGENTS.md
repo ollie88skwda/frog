@@ -42,6 +42,7 @@ All from `src/ui`. Do not build a local copy; if one is missing something, exten
 | Destroys something for good | `confirmDestructive({ title, message, action, onConfirm })`; `action` repeats the thing: "Delete routine". No tap-twice, no `Dialog danger` in new code. |
 | Can be undone | Do it at once, then `toast(message, undo)`; `UndoBar` inside the workout. Close an open sheet first, or the toast is hidden behind it. |
 | Editor with unsaved changes | `const guard = useUnsavedGuard(dirty)`. Call `guard.allow()` before leaving after a save; use `guard.ask(close)` for a sheet's X. |
+| Start a workout | `useStartWorkout` in `features/session/start.ts`, never `session.start` on its own. If one is already open it offers to continue that one. Catch errors from the start call yourself. |
 | Row that goes somewhere | `NavItem` in a `NavGroup` |
 | Row that does something | `MenuRow` in a `NavGroup`; destructive last |
 | On or off | `Switch2` (never React Native's `Switch`) |

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { Pause, Play } from "phosphor-react-native";
 import { useCall, type ConditionDef, type Json, type SessionView } from "../../engine";
 import { Sheet, TextField, useToast, MenuRow, Stepper, NavGroup, Switch2 } from "../../ui";
+import { conditionStep, isPastDayLog } from "./logic";
 import { errMsg, Label } from "./sheetParts";
-
-const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+import { Started } from "./Started";
 
 export function DetailsSheet({ visible, view, paused, onTogglePause, onClose }: { visible: boolean; view: SessionView; paused: boolean; onTogglePause: () => void; onClose: () => void }) {
   const call = useCall();
@@ -26,20 +26,19 @@ export function DetailsSheet({ visible, view, paused, onTogglePause, onClose }: 
       <NavGroup key={d.metricId}><Switch2 label={d.name} value={v === true} onChange={(x) => cond(d.metricId, x)} /></NavGroup>
     );
     if (d.type === "text") return <TextField key={d.metricId} label={d.name} value={texts[d.metricId] ?? (typeof v === "string" ? v : "")} onChangeText={(t) => setTexts({ ...texts, [d.metricId]: t })} onEndEditing={() => cond(d.metricId, texts[d.metricId] ?? "")} />;
-    const n = typeof v === "number" ? v : 0;
-    return <Stepper key={d.metricId} label={label} value={typeof v === "number" ? String(v) : "–"} onMinus={() => cond(d.metricId, Math.max(0, n - 1))} onPlus={() => cond(d.metricId, n + 1)} />;
+    const { step, min, max, start } = conditionStep(d);
+    const nudge = (dir: number) => cond(d.metricId, Math.min(max, Math.max(min, (typeof v === "number" ? v : start) + dir * step)));
+    return <Stepper key={d.metricId} label={label} value={typeof v === "number" ? String(v) : "–"} onMinus={() => nudge(-1)} onPlus={() => nudge(1)} />;
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Workout details">
-      <ScrollView testID="session-details" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={{ gap: 12 }}>
-          <MenuRow testID="details-pause" icon={paused ? Play : Pause} label={paused ? "Resume" : "Pause"} onPress={onTogglePause} />
-          <Stepper testID="details-start" label="Started" value={clock(s.startedAt)} onMinus={() => shift(-5)} onPlus={() => shift(5)} />
-          {view.conditions.length ? <View style={{ gap: 8 }}><Label>CONDITIONS</Label>{view.conditions.map(condRow)}</View> : null}
-          <TextField testID="details-note" label="SESSION NOTE" value={notes} onChangeText={setNotes} multiline onBlur={() => { if ((notes.trim() || null) !== (s.notes ?? null)) upd({ notes: notes.trim() || null }); }} />
-        </View>
-      </ScrollView>
+    <Sheet visible={visible} onClose={onClose} title="Workout details" scroll>
+      <View testID="session-details" style={{ gap: 12 }}>
+        {isPastDayLog(s) ? null : <MenuRow testID="details-pause" icon={paused ? Play : Pause} label={paused ? "Resume" : "Pause"} onPress={onTogglePause} />}
+        <Started startedAt={s.startedAt} createdAt={s.createdAt} onShift={shift} />
+        {view.conditions.length ? <View style={{ gap: 8 }}><Label>Conditions</Label>{view.conditions.map(condRow)}</View> : null}
+        <TextField testID="details-note" label="Workout note" value={notes} onChangeText={setNotes} multiline onBlur={() => { if ((notes.trim() || null) !== (s.notes ?? null)) upd({ notes: notes.trim() || null }); }} />
+      </View>
     </Sheet>
   );
 }

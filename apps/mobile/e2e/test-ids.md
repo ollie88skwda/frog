@@ -30,7 +30,7 @@ Rules for every screen
 | `session-pad` | the number pad container (visible = pad up) |
 | `pad-key-0` .. `pad-key-9`, `pad-key-dot`, `pad-key-back`, `pad-key-next` | pad keys |
 | `session-log` | the Log key (works from any field; one tap logs) |
-| `session-log-label` | text "Log set n" (disabled reason e.g. "Add right reps") |
+| `session-log-label` | text of the Log button: "Log 100 kg × 5 · 3 RIR", "Log warm-up …", "Save changes" |
 | `session-logged-<n>` | logged row n (1-based); accessibilityLabel "175 lb x 8 RIR 2" |
 | `session-last-time` | previous values card |
 | `session-rest` | rest bar/tile count-up; accessibilityValue seconds |
@@ -38,10 +38,12 @@ Rules for every screen
 | `session-save-error` | "Set n not saved. Retry" banner; `session-retry` retry button |
 | `session-undo` | undo toast action |
 | `session-prev-exercise` `session-next-exercise` | (swipe also) |
-| `session-menu` | exercise menu (`session-menu-swap|warmup|plates|history|...`); `session-finish` is in the top bar |
+| `session-menu` | Exercise options: `session-menu-swap|warmup|plates|history|setup|machine|rest|more|later|remove`; More settings holds `session-menu-sides|firstSide|unit|superset`; `session-finish` is in the top bar |
+| `session-edit-delete`, `session-edit-cancel` | trash and X at the top of a logged set being fixed (one tap, then Undo) |
+| `session-remove-queued`, `warmup-remove` | remove a waiting warm-up or added set |
 | `session-add-exercise-inline` | add exercise, after the last lift |
 | `session-add-exercise` | add exercise; picker: `picker-search`, `picker-row-<id>` |
-| `finish-confirm`, `finish-title`, `finish-notes`, `finish-update-routine` (switch), `finish-summary` | finish flow |
+| `finish-confirm`, `finish-title`, `finish-notes`, `finish-update-routine` and `finish-update-structure` (switches), `finish-duration` (past day), `finish-add-photo`, `finish-summary` | finish flow |
 | `session-discard` | last item of the All exercises sheet (`session-progress`), then the system confirm "Discard workout" |
 | `session-draft-indicator` | present while unlogged draft exists |
 
@@ -52,7 +54,9 @@ Rules for every screen
 `screen-plan`, `plan-segment-routines|library|programs`, `routine-row-<id>`, `routine-start-<id>`, `screen-routine-edit`, `routine-name`, `routine-save`, `library-search`, `exercise-row-<id>`, `exercise-create`, `exercise-name`, `exercise-save`, `screen-exercise-detail`, `program-row-<id>`.
 
 ## Progress (WP9)
-`screen-progress`, `progress-search`, `progress-result-<id>`, `progress-summary`, `progress-pin-<id>`, `progress-segment-<name>` (rows that open `screen-insight-<name>`), `progress-range-<r>`, `coach-dismiss-<id>`, `coach-dismiss-all-<rule>`, `progress-chart-<n>`, `screen-measures`, `measure-add`.
+`screen-progress`, `progress-search`, `progress-result-<id>`, `progress-summary`, `progress-empty`, `progress-empty-start`, `progress-pin-<id>`, `progress-all-lifts` (All exercises), `progress-segment-<strength|volume|effort|coach|lab>` (open `screen-insight-<name>`; effort is on All exercises), `progress-segment-body` (opens `screen-measures`), `progress-records`, `progress-monthly` (Reports), `progress-range` + `progress-range-<r>` (menu), `lifts-<up|holding|stuck|unsure>`, `lift-<id>`, `confidence-open`, `confidence-badge`, `volume-view-<list|map>`, `volume-total`, `stats-week-prev|label|next`, `stats-dist-chart`, `coach-dismiss-<id>`, `coach-dismiss-all-<rule>`, `progress-chart-<n>`, `screen-records`, `records-search`, `records-share-open`, `records-exercise-<id>`.
+Reports: `screen-monthly` / `screen-year`, `reports-back`, `reports-<month|year>`, `monthly-picker-prev|label|next`, `year-picker-prev|label|next`, `monthly-summary`, `monthly-calendar`, `stats-consistency`, `stats-favorites`.
+Measures: `screen-measures`, `measure-date`, `measure-date-prev|next`, `measure-field-<key>`, `measure-more`, `measure-add` (Save), `measure-photo-add`, `measure-metric`, `measure-average`, `measure-row-<date>`, `measure-older`, `measures-more`, `measures-share-btn`, `measure-delete-<date>` (in the ··· sheet), `photo-remove`, `photo-compare-open`.
 
 ## You / auth / settings (WP10)
 `screen-you`, `screen-auth`, `auth-email`, `auth-code`, `auth-submit`, `you-settings`, `you-history`, `you-calendar`, `you-body-log`, `you-machines`, `you-metrics`, `you-rules`, `you-changelog`, `you-help`, `screen-settings`, `settings-open-<units|workout|coach|export|account>`, `settings-import`, `settings-units`, `settings-sign-out`, `signout-warning` (unsynced ops warning), `signout-force`, `settings-delete-account`, `delete-confirm`, `screen-changelog`, `screen-privacy`, `profile-edit`, `screen-profile`, `profile-save`, `report-problem`, `support-link`, `privacy-link`, `review-confirm`.
@@ -71,5 +75,5 @@ Widget bundle id `com.olivernguyen.frog.FrogWidget`. Elements by accessibilityId
 | `session-set-note` `session-set-note-input` `session-set-note-done` | per-set note (exercise note stays `session-note`) |
 | `session-top-set` | TOP SET mark |
 | `you-tab-profile` `you-tab-settings` | You tab chips |
-| `tile-info-<tile id>` `goal-info` `progress-section-info` | info buttons |
+| `goal-info` `progress-section-info` `measures-about` | info buttons |
 
