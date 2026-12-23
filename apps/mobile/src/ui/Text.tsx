@@ -10,6 +10,10 @@ export function toneColor(c: Palette, t: Tone) {
 /** Largest text growth inside fixed-height controls (logger, workout bar), where bigger text would be cut off. */
 export const TextScaleCap = createContext<number | undefined>(undefined);
 
+/** Text grows to twice its size with the phone's setting. Titles start big, so they grow less and leave room for the rest. */
+const GROW: Partial<Record<Variant, number>> = { display: 1.4, title: 1.5, num: 1.5, numLg: 1.4, heading: 1.7 };
+const GROW_MAX = 2;
+
 /** iOS splits a word that is wider than its line. The growth at which the longest word still fits `width`, never below 1. */
 export function wordCap(children: ReactNode, fontSize: number, width: number): number | undefined {
   const s = Children.toArray(children).filter((x) => typeof x === "string" || typeof x === "number").join("");
@@ -25,7 +29,7 @@ export function Text({ variant = "body", tone = "primary", weight, style, number
   const { fontScale, width } = useWindowDimensions();
   const lines = numberOfLines === 1 && cap == null && fontScale > 1.35 ? 2 : numberOfLines;
   const fit = fontScale > 1.35 ? wordCap(children, t.fontSize ?? 17, wordWidth ?? width - 72) : undefined;
-  const max = cap == null ? fit : fit == null ? cap : Math.min(cap, fit);
+  const max = Math.min(GROW[variant] ?? GROW_MAX, cap ?? GROW_MAX, fit ?? GROW_MAX);
   return <RNText maxFontSizeMultiplier={max} numberOfLines={lines} {...p} style={[t, { fontFamily: fontFamily[weight ?? font], color: toneColor(c, tone) }, style]}>{children}</RNText>;
 }
 
@@ -36,7 +40,7 @@ export function Text({ variant = "body", tone = "primary", weight, style, number
  */
 
 /** Exercise or routine name as a title: two lines, then one size smaller, then "...". Put nothing beside it. */
-export function TitleName({ children, testID, from = "display" }: { children: string; testID?: string; from?: "display" | "title" }) {
+export function TitleName({ children, testID, from = "display", lines: max = 2 }: { children: string; testID?: string; from?: "display" | "title"; /** 3 where no other place shows the full name */ lines?: number }) {
   const { width, fontScale } = useWindowDimensions();
   const scale = Math.min(fontScale, 1.3);
   // Geologica averages ~0.56 em per character at these weights; long words waste the end of a line.
@@ -44,7 +48,7 @@ export function TitleName({ children, testID, from = "display" }: { children: st
   const longest = Math.max(0, ...children.split(/[\s-]+/).map((w) => w.length));
   const small = lines(type[from].fontSize ?? 28) > 1.8 || longest * (type[from].fontSize ?? 28) * scale * 0.6 > width - 40;
   return (
-    <Text testID={testID} variant={small ? (from === "display" ? "title" : "heading") : from} numberOfLines={2} maxFontSizeMultiplier={1.3} accessibilityRole="header" accessibilityLabel={children}>
+    <Text testID={testID} variant={small ? (from === "display" ? "title" : "heading") : from} numberOfLines={max} maxFontSizeMultiplier={1.3} accessibilityRole="header" accessibilityLabel={children}>
       {children}
     </Text>
   );

@@ -38,7 +38,7 @@ export function YouScreen() {
       <Block>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
           <View style={{ width: 56, height: 56, borderRadius: radius.sm, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }}>
-            <Text variant="title" style={{ color: c.onAccent }}>{(displayName[0] ?? "?").toUpperCase()}</Text>
+            <Text variant="title" maxFontSizeMultiplier={1} style={{ color: c.onAccent }}>{(displayName[0] ?? "?").toUpperCase()}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             {editing ? (

@@ -37,7 +37,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
             <View style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: c.field, opacity: 0.5 }} />
             {title ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <Text variant="title" accessibilityRole="header" numberOfLines={3} style={{ flex: 1 }}>{title}</Text>
+                <Text variant="title" accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ flex: 1 }}>{title}</Text>
                 <IconButton icon={X} label="Close" onPress={onClose} />
               </View>
             ) : null}

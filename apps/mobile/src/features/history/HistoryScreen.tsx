@@ -36,7 +36,7 @@ export function HistoryScreen() {
                 style={({ pressed }) => ({ minHeight: 72, flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: pressed ? c.hover : c.surface })}>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <ListName>{title}</ListName>
-                  <Text variant="label" tone="secondary" numberOfLines={2} style={{ fontVariant: ["tabular-nums"] }}>{sub}</Text>
+                  <Text variant="label" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{sub}</Text>
                   {s.exerciseNames.length > 0 ? <Text variant="label" tone="secondary" numberOfLines={1}>{s.exerciseNames.join(", ")}</Text> : null}
                 </View>
                 {s.prCount > 0 ? <View accessibilityLabel={`${s.prCount} records`} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Trophy size={20} color={c.accentText} weight="fill" /><Text variant="label" tone="accent">{s.prCount}</Text></View> : null}

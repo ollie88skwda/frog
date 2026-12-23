@@ -3,7 +3,7 @@ import { count } from "../history/format";
 import { useRouter } from "expo-router";
 import { CaretDown, CaretRight, DotsThree, FolderSimple, Play } from "phosphor-react-native";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useCall, useEngine, type Id, type RoutineFolder, type RoutineListItem } from "../../engine";
 import { TAB_BAR_CLEAR, edge, radius, useTheme } from "../../theme";
 import { ImportLink } from "../history/ImportLink";
@@ -56,7 +56,6 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
   const [delF, setDelF] = useState<RoutineFolder | null>(null);
   const [name, setName] = useState("");
   const [reorder, setReorder] = useState(false);
-  const { fontScale } = useWindowDimensions();
 
   const menuId = menu?.routine?.id;
   const menuName = menu?.routine?.name;
@@ -130,12 +129,11 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
                 <Pressable testID={`folder-toggle-${f.id}`} accessibilityRole="button" accessibilityLabel={`${f.name}, ${list.length} routines`} accessibilityState={{ expanded: !closed }} onPress={() => setCollapsed((x) => ({ ...x, [f.id]: !closed }))}
                   style={{ flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8 }}>
                   {closed ? <CaretRight size={20} color={c.text2} /> : <CaretDown size={20} color={c.text2} />}
-                  {/* at the accessibility sizes the tag goes under the name, which needs the whole line */}
-                  <View style={fontScale > 1.35 ? { flex: 1 } : { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <View style={{ flex: 1 }}>
                     <Text variant="heading" numberOfLines={2} style={{ flexShrink: 1 }}>{f.name}</Text>
                     {prog?.folderId === f.id ? <Text variant="caption" tone="accent" weight="semibold">Current program</Text> : null}
                   </View>
-                  <Text variant="label" tone="secondary">{list.length}</Text>
+                  <Text variant="label" tone="secondary" style={{ paddingRight: 12 }}>{list.length}</Text>
                 </Pressable>
                 <IconButton testID={`folder-menu-${f.id}`} icon={DotsThree} label={`${f.name} folder options`} onPress={() => setFolderMenu(f)} />
               </View>

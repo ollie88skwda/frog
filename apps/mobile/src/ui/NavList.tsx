@@ -79,8 +79,8 @@ export function NavItem({
     <Text
       variant="label"
       tone="secondary"
-      numberOfLines={1}
-      style={{ flexShrink: 0, maxWidth: "50%", fontVariant: ["tabular-nums"] }}
+      numberOfLines={big ? undefined : 1}
+      style={{ flexShrink: 0, maxWidth: big ? undefined : "50%", fontVariant: ["tabular-nums"] }}
     >
       {value}
     </Text>

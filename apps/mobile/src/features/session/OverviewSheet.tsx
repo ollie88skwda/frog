@@ -264,7 +264,7 @@ export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, on
   return (
     <Sheet visible={visible} onClose={onClose} title="All lifts">
       <GestureHandlerRootView style={{ gap: 12 }}>
-        <Text variant="label" weight="regular" tone="secondary" numberOfLines={2}>
+        <Text variant="label" weight="regular" tone="secondary" maxFontSizeMultiplier={1.35} numberOfLines={dragName ? 2 : undefined}>
           {dragName ? `Moving ${dragName}` : `${done} of ${planned} sets done. Tap a lift to go to it, hold the dots to move it.`}
         </Text>
         <Animated.ScrollView ref={scrollRef} style={{ maxHeight: listH, flexGrow: 0 }} scrollEventThrottle={16} onLayout={(e) => { viewH.value = e.nativeEvent.layout.height; }}>
