@@ -9,6 +9,7 @@ import { Button, Chip, EmptyState, IconButton, Sheet, Text, TextField, useToast,
 import { useCall } from "../../engine";
 import { InfoTip } from "../lessons/InfoTip";
 import { useAttempt } from "../plan/parts";
+import { bestFirst } from "./order";
 import { equipLabel, EQUIPMENT, MUSCLES, muscleLabel, REGIONS } from "./taxonomy";
 
 type Item = { kind: "hdr"; key: string; title: string } | { kind: "ex"; key: string; ex: ExerciseListItem };
@@ -93,7 +94,7 @@ export function FilterBar({ f, searchID = "library-search", autoFocus, tip }: { 
 
 /** Default browse (no filter): Recent, Favorites, then A-Z. With a filter/query: flat results. */
 export type GroupBy = "flat" | "region" | "muscle";
-export function buildItems(list: ExerciseListItem[], active: boolean, group: GroupBy = "flat"): Item[] {
+export function buildItems(list: ExerciseListItem[], active: boolean, group: GroupBy = "flat", query = ""): Item[] {
   const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name));
   if (!active && group !== "flat") {
     const keyOf = (e: ExerciseListItem) => { const m = e.muscleTargets.find((x) => x.role === "primary")?.muscle; return m ? (group === "muscle" ? muscleLabel(m) : (REGIONS.find((r) => r.key === MUSCLES.find((x) => x.key === m)?.region)?.label ?? "Other")) : "Other"; };
@@ -103,7 +104,7 @@ export function buildItems(list: ExerciseListItem[], active: boolean, group: Gro
     [...by.keys()].sort((a, b) => (a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b))).forEach((k) => { out.push({ kind: "hdr", key: `g-${k}`, title: `${k} (${by.get(k)!.length})` }); by.get(k)!.forEach((ex) => out.push({ kind: "ex", key: `g-${k}-${ex.id}`, ex })); });
     return out;
   }
-  if (active) return sorted.map((ex) => ({ kind: "ex", key: ex.id, ex }));
+  if (active) return bestFirst(sorted, query).map((ex) => ({ kind: "ex", key: ex.id, ex }));
   const recent = list.filter((e) => e.recentRank != null).sort((a, b) => a.recentRank! - b.recentRank!).slice(0, 8);
   // a favourite already under Recent is not listed again right below it
   const fav = sorted.filter((e) => e.favorite && !recent.includes(e));
@@ -126,7 +127,7 @@ export function LibraryList({ menu, onCloseMenu }: { menu: boolean; onCloseMenu:
   const [bulk, setBulk] = useState(false);
   const [best, setBest] = useState(false);
   const { inRegion } = f;
-  const items = useMemo(() => buildItems(inRegion(list), f.active, group), [list, inRegion, f.active, group]);
+  const items = useMemo(() => buildItems(inRegion(list), f.active, group, f.filter.query), [list, inRegion, f.active, group, f.filter.query]);
   const open = useCallback((id: string) => router.push(`/exercises/${id}`), [router]);
   return (<>
     <View style={{ paddingHorizontal: 20, paddingBottom: 4 }}><FilterBar f={f} tip /></View>

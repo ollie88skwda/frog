@@ -28,7 +28,7 @@ function Inner({ title, initialQuery, exclude, onPick, onPickMany, onClose, onCr
   const toggle = (e: ExerciseListItem) => setPicked((l) => (l.some((x) => x.id === e.id) ? l.filter((x) => x.id !== e.id) : [...l, e]));
   const list = useEngine("exercise.list", { filter: f.filter }).data ?? [];
   const { inRegion } = f;
-  const items = useMemo(() => buildItems(inRegion(exclude ? list.filter((e) => !exclude.includes(e.id)) : list), f.active), [list, inRegion, f.active, exclude]);
+  const items = useMemo(() => buildItems(inRegion(exclude ? list.filter((e) => !exclude.includes(e.id)) : list), f.active, "flat", f.filter.query), [list, inRegion, f.active, f.filter.query, exclude]);
   return (
     <View testID="routine-picker" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, gap: 8, minHeight: 48, paddingBottom: 8 }}>

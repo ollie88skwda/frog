@@ -27,7 +27,7 @@ function Inner({ title, exclude, onPick, onCreate, onClose }: { title: string; e
   const f = useExerciseFilter("");
   const list = useEngine("exercise.list", { filter: f.filter }).data ?? [];
   const { inRegion } = f;
-  const items = useMemo(() => buildItems(inRegion(exclude ? list.filter((e) => !exclude.includes(e.id)) : list), f.active), [list, inRegion, f.active, exclude]);
+  const items = useMemo(() => buildItems(inRegion(exclude ? list.filter((e) => !exclude.includes(e.id)) : list), f.active, "flat", f.filter.query), [list, inRegion, f.active, f.filter.query, exclude]);
   let n = -1;
   return (
     <View testID="session-picker" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 8 }}>

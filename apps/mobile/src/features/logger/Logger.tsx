@@ -30,7 +30,7 @@ export function Logger(p: LoggerProps) {
   // Names everything that is about to be saved: weight, reps and RIR. Each part stays whole when the line wraps.
   const whole = (x: string) => x.replace(/ /g, "\u00a0");
   const what = `${p.side ? `${p.side.toLowerCase()} ` : warm ? "warm-up " : ""}${whole(sum)}`;
-  const logLabel = edit ? "Save changes" : `Log ${what}${rirTxt ? ` · ${whole(rirTxt.slice(3))}` : ""}`;
+  const logLabel = edit ? "Save changes" : sum.includes("–") ? "Log set" : `Log ${what}${rirTxt ? ` · ${whole(rirTxt.slice(3))}` : ""}`;
 
   // grab-handle drag: up opens, down peeks/closes typing. Separate from the ruler region by construction.
   const toState = (s: "up" | "down") => {

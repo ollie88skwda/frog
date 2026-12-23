@@ -204,7 +204,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
       <ExercisePicker visible={picker} onClose={() => setPicker(false)} onPick={(e) => { setPicker(false); attempt(() => call("session.addExercise", { sessionId: id, exerciseId: e.id })); }} />
 
       <Sheet visible={saveRoutine} onClose={() => setSaveRoutine(false)} title="Save as routine"
-        footer={<Button testID="save-as-routine-confirm" full label="Create routine" icon={<ListPlus size={20} color={c.onAction} />} disabled={noBlocks} onPress={doSaveRoutine} />}>
+        footer={<Button testID="save-as-routine-confirm" full label="Create routine" icon={<ListPlus size={20} color={c.onAccent} />} disabled={noBlocks} onPress={doSaveRoutine} />}>
         <TextField testID="routine-name-input" label="Routine name" value={routineName} onChangeText={setRoutineName} placeholder="Routine name" autoFocus />
       </Sheet>
 
@@ -223,7 +223,7 @@ function Tile({ label, value, big, wide }: { label: string; value: string; big?:
   return (
     <View accessible accessibilityLabel={`${label} ${value}`} style={{ ...(wide ? { flexGrow: 1, minWidth: 104 } : big ? { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 } : { flex: 1 }), padding: 12, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
       <Text variant="label" tone="secondary">{label}</Text>
-      <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{value}</Text>
+      <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }} {...(big || wide ? {} : { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.8 })}>{value}</Text>
     </View>
   );
 }
@@ -282,7 +282,7 @@ function DateSheet({ visible, onClose, startedAt, onSave }: { visible: boolean; 
   useEffect(() => { if (visible) setMs(startedAt); }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Sheet visible={visible} onClose={onClose} title="Date and time" scroll footer={<Button testID="date-save" full label="Save" onPress={() => onSave(ms)} />}>
-      <DateTimePicker testID="date-picker" value={new Date(ms)} mode="datetime" display="inline" maximumDate={new Date()} accentColor={c.accent} themeVariant={mode === "night" ? "dark" : "light"} onValueChange={(_, v) => setMs(v.getTime())} />
+      <DateTimePicker testID="date-picker" value={new Date(ms)} mode="datetime" display="inline" maximumDate={new Date()} accentColor={c.accentText} themeVariant={mode === "night" ? "dark" : "light"} onValueChange={(_, v) => setMs(v.getTime())} />
     </Sheet>
   );
 }

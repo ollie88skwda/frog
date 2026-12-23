@@ -113,7 +113,7 @@ export function CalendarScreen() {
       ) : null}
 
       <Sheet visible={day != null} onClose={closeDay} title={day ? fmtDate(noonOf(day)) : undefined}
-        footer={day && canLogOn(day, Date.now()) ? <Button testID="cal-log-workout" full kind="fern" icon={<Plus size={20} color={c.onAction} />} label={daySessions.length > 0 ? "Log another workout" : "Log a workout"} onPress={() => retroLog(day)} /> : undefined}>
+        footer={day && canLogOn(day, Date.now()) ? <Button testID="cal-log-workout" full kind="fern" icon={<Plus size={20} color={c.onAccent} />} label={daySessions.length > 0 ? "Log another workout" : "Log a workout"} onPress={() => retroLog(day)} /> : undefined}>
         {day && !canLogOn(day, Date.now()) ? <Text tone="secondary" testID="cal-future">That day has not happened yet.</Text> : daySessions.length === 0 ? <Text tone="secondary">No workouts logged this day.</Text> : (
           <View>
             {daySessions.map((id) => <SessionRow key={id} id={id} onPress={(open) => {

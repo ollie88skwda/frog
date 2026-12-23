@@ -27,7 +27,7 @@ export function LogPastSheet({ visible, onClose }: { visible: boolean; onClose: 
   return (
     <Sheet visible={visible} onClose={onClose} title="Log a past workout" scroll
       footer={<Button testID="log-past-start" full label="Log workout" onPress={start} />}>
-      <DateTimePicker testID="log-past-day" value={day} mode="date" display="inline" maximumDate={new Date()} accentColor={c.accent} themeVariant={mode === "night" ? "dark" : "light"} onValueChange={(_, d) => setDay(d)} />
+      <DateTimePicker testID="log-past-day" value={day} mode="date" display="inline" maximumDate={new Date()} accentColor={c.accentText} themeVariant={mode === "night" ? "dark" : "light"} onValueChange={(_, d) => setDay(d)} />
     </Sheet>
   );
 }
