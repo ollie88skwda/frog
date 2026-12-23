@@ -223,10 +223,8 @@ describe("detectInputKind", () => {
 
 const FIX = new URL("./fixtures/", import.meta.url).pathname;
 const haveOcr = existsSync(
-  new URL(
-    "../../../../../apps/web/node_modules/@tesseract.js-data",
-    import.meta.url,
-  ).pathname,
+  new URL("../../../../../node_modules/@tesseract.js-data", import.meta.url)
+    .pathname,
 );
 
 // Real tesseract over the committed synthetic screenshots (1170x2532).

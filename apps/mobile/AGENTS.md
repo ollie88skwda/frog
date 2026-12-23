@@ -1,4 +1,4 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+This is **the Frog product**: an iPhone app (Expo/React Native). There is no website; "the site" means this app. Read the root `AGENTS.md` first and never touch `archive/web`. Its behavior is defined here and in `packages/core` / `crates/`, not by anything archived.
 
 ## Expo has changed — do not trust your training data
 

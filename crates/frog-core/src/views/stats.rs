@@ -1,5 +1,5 @@
 //! `stats.get`: the Statistics screen (consistency bars, distribution vs prior period, a week of sets per muscle,
-//! last-7-days muscles, favorite exercises). Mirrors apps/web `screens/stats.tsx` over the shared history cache.
+//! last-7-days muscles, favorite exercises). Ported from the retired website's `screens/stats.tsx` over the shared history cache.
 use super::common::*;
 use super::progress::Cache;
 use super::source::*;

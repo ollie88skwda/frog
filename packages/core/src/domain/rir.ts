@@ -3,7 +3,7 @@
  * only that scalar — reads back as a zero-width range, min=max, never
  * fabricating a spread that was never captured).
  *
- * Owned here (framework-free) so both the UI readers (apps/web/src/lib/rir.ts
+ * Owned here (framework-free) so both the UI readers (the app
  * re-exports this) and the findings engine's RIR statistics collapse the same
  * way. Every RIR reader goes through this. */
 export function rirRange(s: {

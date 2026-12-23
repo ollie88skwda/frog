@@ -1,4 +1,4 @@
-// Mirrors apps/web/src/lib/legal.ts. Public pages (no auth) are served by the web app.
+// Public pages (no auth) served by legal-site/; its wording mirrors InfoScreens.tsx: change them together.
 export const SUPPORT_EMAIL = "niobium.co+frog@gmail.com";
 export const LEGAL_UPDATED = "December 1, 2026";
 export const PUBLIC_ORIGIN = "https://frog.olivernguyen.com";

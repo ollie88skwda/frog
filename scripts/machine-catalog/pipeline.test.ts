@@ -1,6 +1,6 @@
 // Unit tests for the machine-catalog pipeline's pure logic. Not part of
 // `bun run test` (that filter only runs the three workspace packages —
-// apps/web, packages/core, packages/mcp — per package.json; scripts/ is
+// packages/core, packages/mcp — per package.json; scripts/ is
 // intentionally outside every workspace). Run directly:
 //   bun test scripts/machine-catalog
 import { describe, expect, test } from "bun:test";

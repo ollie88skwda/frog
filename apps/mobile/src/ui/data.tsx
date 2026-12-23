@@ -1,4 +1,4 @@
-// Native equivalents of apps/web/src/components/data (Row, SparkRow, StatTile, DeltaChip).
+// Data rows and tiles: Row, SparkRow, StatTile, DeltaChip.
 import { ArrowDown, ArrowUp, Minus } from "phosphor-react-native";
 import type { ReactNode } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";

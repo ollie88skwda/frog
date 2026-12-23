@@ -1,7 +1,7 @@
-// biome-ignore-all lint/suspicious/noExplicitAny: tesseract.js is loaded dynamically from apps/web and has no types here
+// biome-ignore-all lint/suspicious/noExplicitAny: tesseract.js is loaded dynamically by path and has no types here
 // Node OCR engine + PNG loader for the universal-import scripts and tests.
-// Same RegionEngine contract the browser implements in
-// apps/web/src/lib/ocr/universal-import.ts (one tesseract worker per mode).
+// Implements the RegionEngine contract from packages/core/src/import/layout
+// (one tesseract worker per mode).
 import { readFileSync } from "node:fs";
 import { PNG } from "pngjs";
 import type { Bitmap } from "../../packages/core/src/import/layout/bitmap";
@@ -11,7 +11,7 @@ import type {
   RegionEngine,
 } from "../../packages/core/src/import/layout/types";
 
-const WEB = new URL("../../apps/web/node_modules/", import.meta.url).pathname;
+const WEB = new URL("../../node_modules/", import.meta.url).pathname;
 
 export function loadPng(path: string): Bitmap {
   const png = PNG.sync.read(readFileSync(path));

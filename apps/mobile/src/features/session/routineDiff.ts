@@ -1,5 +1,5 @@
 // Pure helpers: how a finished session differs from its routine (web "Save these changes to the routine?"),
-// and the web "beat last time" comparison. Copy matches apps/web screens/session.tsx + lib/spotlight.ts.
+// and the "beat last time" comparison.
 import type { NewRoutineInput, RoutineDetail, RoutineSetInput, SessionBlockView } from "../../engine/types";
 import { groupSets, type SetGroup } from "./model";
 

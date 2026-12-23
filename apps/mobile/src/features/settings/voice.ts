@@ -1,4 +1,4 @@
-// Voice registers: Human / Frog / Ultrafrog. Port of apps/web/src/lib/voice.ts (text transform only; numbers never change).
+// Voice registers: Human / Frog / Ultrafrog. A text transform only; numbers never change.
 import { useCallback } from "react";
 import { PREF, getPref, usePref } from "./device-prefs";
 

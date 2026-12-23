@@ -1,7 +1,7 @@
 // Dev-facing changelog: parses docs/DECISIONS.md's own dated bullet log
 // rather than standing up separate git-log or GitHub-API tooling (see
 // docs/DECISIONS.md's own header for the format this depends on). Vite plugin
-// hook is apps/web/vite.config.ts; the nav badge + /changelog screen consume
+// hook is apps/mobile/scripts/gen-changelog.mjs; the nav badge + /changelog screen consume
 // its output via the `virtual:changelog-*` modules it exposes.
 
 export type ChangelogEntry = {

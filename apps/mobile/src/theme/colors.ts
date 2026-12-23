@@ -1,4 +1,4 @@
-// Fern system, ported from apps/web/src/styles/theme.css ([data-theme=green] day/night roles).
+// Fern system, day/night color roles (docs/brand/README.md). This is the phone's token source.
 export type Palette = {
   bg: string; subtle: string; surface: string; hover: string; active: string; scrim: string;
   text: string; text2: string; disabled: string; link: string;

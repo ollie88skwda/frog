@@ -1,4 +1,4 @@
-//! Progress segments, findings, records (WP4 / worker C). Mirrors apps/web `components/progress/derive.ts` +
+//! Progress segments, findings, records (WP4 / worker C). Ported from the retired website's `components/progress/derive.ts` +
 //! `sections.tsx` + `lib/findings.ts` + `records-queries.ts`, computed from rows via `ViewSource`.
 //!
 //! Caching: `Cache` memoizes the assembled history (RecordsSessionInput[], muscle map, names, records, findings

@@ -1,6 +1,6 @@
 // On-device screenshot import, stage contract: image -> OCR text lines ->
 // parsed rows with confidence. Everything here is framework-free; the actual
-// OCR engine (tesseract.js, lazy chunk in apps/web) implements OcrEngine and
+// OCR engine (tesseract.js in the scripts/ocr harness) implements OcrEngine and
 // never leaves the device. No AI/ML provider, no network (docs/DECISIONS.md).
 
 export type OcrLine = {

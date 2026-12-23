@@ -70,7 +70,7 @@ export function convexHttpTransport(opts: ConvexHttpOpts): ConvexTransport {
         },
       });
     } catch (e) {
-      // Keep the "<ConstructorName>: msg" shape apps/web/src/lib/repo-error.ts
+      // Keep the "<ConstructorName>: msg" shape callers of this transport
       // recognises as a transport failure.
       const err = e as Error;
       throw new Error(`${err?.name ?? "FetchError"}: ${err?.message ?? e}`, {

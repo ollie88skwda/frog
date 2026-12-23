@@ -1,4 +1,4 @@
-// Generated from packages/core program templates + apps/web program-catalog (display + materialize data). Do not hand-edit.
+// Generated from packages/core program templates + the program catalog (display + materialize data). Do not hand-edit.
 export type Slot = { slot: string; menu: string[]; sets: number; reps: [number, number]; rir: [number, number] };
 export type Template = { id: string; name: string; summary: string; short: string; schedule: { kind: "interval"; everyDays: number } | { kind: "weekdays"; days: number[] }; minutes: [number, number]; weeks: number | null; sessions: { name: string; slots: Slot[] }[] };
 export type CatalogEntry = { key: string; name: string; level: string; goal: string; days: number; minutes: number; equipment: string; description: string };

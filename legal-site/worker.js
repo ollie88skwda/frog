@@ -43,7 +43,8 @@ ${body}
 `;
 
 const section = (heading, text) => `<h2>${heading}</h2>\n<p>${text}</p>`;
-const dated = (title) => `<h1>${title}</h1>\n<p class="date">Updated ${UPDATED}</p>`;
+const dated = (title) =>
+  `<h1>${title}</h1>\n<p class="date">Updated ${UPDATED}</p>`;
 
 const RETIRED = page(
   "Frog website retired",
@@ -56,12 +57,30 @@ const PRIVACY = page(
   [
     dated("Privacy policy"),
     `<p>Frog is a training lab notebook. This page says what it keeps, who handles it, and how to delete it. Questions: ${MAIL_LINK}.</p>`,
-    section("What Frog stores", "The training you log (exercises, sets, reps, weights, effort, notes, workout photos you attach) and the conditions you choose to record (sleep, bodyweight, caffeine, stress and similar, plus any body measurements). Your account identifiers (name, email, and your sign-in method) are held by our sign-in provider. Frog reads no contacts, location, or health-app data."),
-    section("How it is used", "Only to run the app for you: showing your history and computing the statistics and findings on your own data. We do not sell your data, show ads, or track you across other apps or sites. There is no third-party analytics or advertising code in the app."),
-    section("Who handles it", "Convex stores your training data. Clerk handles sign-in (email, Google, or Sign in with Apple). Each acts as a processor for Frog and sees data only to provide that service."),
-    section("Your controls", `Export everything any time from Settings, Export your data. Delete your account from Settings, Account: your training data, photos and sign-in record are erased and cannot be recovered. If you cannot open the app, email ${MAIL_LINK} from the address on the account and we will delete it.`),
-    section("Notifications", "The iPhone app can show a local reminder when your rest between sets is over. It is off by default, runs on your phone, and sends nothing to a server."),
-    section("Children and changes", "Frog is not directed at children under 13. If this policy changes materially the date above changes and the app shows the update."),
+    section(
+      "What Frog stores",
+      "The training you log (exercises, sets, reps, weights, effort, notes, workout photos you attach) and the conditions you choose to record (sleep, bodyweight, caffeine, stress and similar, plus any body measurements). Your account identifiers (name, email, and your sign-in method) are held by our sign-in provider. Frog reads no contacts, location, or health-app data.",
+    ),
+    section(
+      "How it is used",
+      "Only to run the app for you: showing your history and computing the statistics and findings on your own data. We do not sell your data, show ads, or track you across other apps or sites. There is no third-party analytics or advertising code in the app.",
+    ),
+    section(
+      "Who handles it",
+      "Convex stores your training data. Clerk handles sign-in (email, Google, or Sign in with Apple). Each acts as a processor for Frog and sees data only to provide that service.",
+    ),
+    section(
+      "Your controls",
+      `Export everything any time from Settings, Export your data. Delete your account from Settings, Account: your training data, photos and sign-in record are erased and cannot be recovered. If you cannot open the app, email ${MAIL_LINK} from the address on the account and we will delete it.`,
+    ),
+    section(
+      "Notifications",
+      "The iPhone app can show a local reminder when your rest between sets is over. It is off by default, runs on your phone, and sends nothing to a server.",
+    ),
+    section(
+      "Children and changes",
+      "Frog is not directed at children under 13. If this policy changes materially the date above changes and the app shows the update.",
+    ),
   ].join("\n"),
 );
 
@@ -69,11 +88,26 @@ const SUPPORT = page(
   "Frog support",
   [
     dated("Support"),
-    section("Contact", `Stuck or something looks wrong? Email ${MAIL_LINK} with your phone model and iOS version and we will reply. Never send your password.`),
-    section("Sign-in trouble", "Use the same method you signed up with (email and password, Google, or Apple). Forgot your password? Use Forgot password on the sign-in screen: it sends a 6-digit code, check spam if it does not arrive."),
-    section("My workouts are missing", "Frog saves on your phone first and syncs when you are online. Check you are signed in to the same account, then pull the app back to the front."),
-    section("Rest reminders do not show", "In Settings, Workout, turn on Rest reminder, then allow notifications for Frog in iPhone Settings, Notifications."),
-    section("Delete my account and data", `Open Frog, go to You, Settings, Account, tap Delete account, type DELETE and confirm. Or email ${MAIL_LINK} from your account address.`),
+    section(
+      "Contact",
+      `Stuck or something looks wrong? Email ${MAIL_LINK} with your phone model and iOS version and we will reply. Never send your password.`,
+    ),
+    section(
+      "Sign-in trouble",
+      "Use the same method you signed up with (email and password, Google, or Apple). Forgot your password? Use Forgot password on the sign-in screen: it sends a 6-digit code, check spam if it does not arrive.",
+    ),
+    section(
+      "My workouts are missing",
+      "Frog saves on your phone first and syncs when you are online. Check you are signed in to the same account, then pull the app back to the front.",
+    ),
+    section(
+      "Rest reminders do not show",
+      "In Settings, Workout, turn on Rest reminder, then allow notifications for Frog in iPhone Settings, Notifications.",
+    ),
+    section(
+      "Delete my account and data",
+      `Open Frog, go to You, Settings, Account, tap Delete account, type DELETE and confirm. Or email ${MAIL_LINK} from your account address.`,
+    ),
   ].join("\n"),
 );
 

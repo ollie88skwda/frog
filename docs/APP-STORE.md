@@ -8,7 +8,7 @@ Bundle `com.olivernguyen.frog`, team `NJWLCA252M`, iPhone (portrait). Status 202
 - **Category:** Primary Health & Fitness, secondary Productivity
 - **Keywords (100 max):** `workout,gym,lifting,strength,log,tracker,sets,reps,RIR,progress,sleep,bodyweight,notebook,hypertrophy`
 - **Support URL:** https://frog.olivernguyen.com/support
-- **Privacy policy URL:** https://frog.olivernguyen.com/privacy (routed signed-out; deploys with the web app, so these URLs are live only after the next production deploy. Oliver's call.)
+- **Privacy policy URL:** https://frog.olivernguyen.com/privacy (served by `legal-site/`, live)
 - **Marketing URL:** https://frog.olivernguyen.com
 - **Support email:** niobium.co+frog@gmail.com
 - **Copyright:** 2026 Oliver Nguyen
@@ -70,8 +70,8 @@ Capture: `xcrun simctl io <udid> screenshot`. Seed a realistic account first.
 ## Human-only steps left for submission
 1. Apple Developer: create App ID `com.olivernguyen.frog` with **Sign in with Apple** capability; add an entitlements file (`com.apple.developer.applesignin = Default`) to the Xcode target.
 2. Clerk Apple connection: create a **Services ID** (e.g. `com.olivernguyen.frog.web`), a Sign in with Apple **Key** (.p8, key id) and enter Team ID `NJWLCA252M`, Services ID, key id and .p8 in Clerk (dev shared credentials work only for testing). To enable the native Apple sheet, set `VITE_APPLE_CLIENT_ID=com.olivernguyen.frog` and use the Apple connection's native bundle id in Clerk.
-3. Production Clerk: add redirect URL `com.olivernguyen.frog://oauth-callback`, enable Google and Apple; set `CLERK_SECRET_KEY` on the production Convex deployment; run the Convex push. Point `apps/web/.env.ios` at production Convex + Clerk for the release build.
-4. Deploy the web app (privacy/support URLs must be public before submitting) and verify https://frog.olivernguyen.com/privacy.
+3. Production Clerk: add redirect URL `com.olivernguyen.frog://oauth-callback`, enable Google and Apple; set `CLERK_SECRET_KEY` on the production Convex deployment; run the Convex push. The release build uses production Convex and Clerk (`apps/mobile/app.json`, build env).
+4. Check https://frog.olivernguyen.com/privacy and /support load (`legal-site/`; there is no website to deploy).
 5. Production backend: the iOS build must not use the tailnet dev URL.
 6. Create the App Store Connect record, fill this listing, privacy label, age rating, review notes and demo account; upload screenshots.
 7. Archive in Xcode (team NJWLCA252M), upload to TestFlight, then submit.

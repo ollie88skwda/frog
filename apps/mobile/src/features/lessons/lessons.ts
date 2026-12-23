@@ -1,4 +1,4 @@
-// Ported from apps/web/src/lib/lessons.ts. Add a lesson by adding one entry; LessonId is derived.
+// Add a lesson by adding one entry; LessonId is derived.
 export type Lesson = { title: string; body: string[]; citations?: string[] };
 
 export const LESSONS = {
