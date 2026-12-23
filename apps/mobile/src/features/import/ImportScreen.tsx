@@ -3,8 +3,8 @@ import { count } from "../history/format";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { Keyboard, type ScrollView, TextInput, View } from "react-native";
 import { type ImportResult, useCall } from "../../engine";
 import { fontFamily, radius, useTheme } from "../../theme";
 import { Button, Card, Text } from "../../ui";
@@ -41,8 +41,17 @@ export function ImportScreen() {
 
   function showDraft(d: ImportDraft) { setDraft(d); setError(null); }
 
+  // The paste box and its button are the end of the page: show both above the keyboard.
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const typing = useRef(false);
+  useEffect(() => {
+    const s = Keyboard.addListener("keyboardDidShow", () => { if (typing.current) scroller.current?.scrollToEnd({ animated: true }); });
+    return () => s.remove();
+  }, []);
+
   function readText() {
     if (!text.trim()) return;
+    Keyboard.dismiss();
     setFile(null); setSleep(null);
     const d = parseWorkoutText(text, { defaultUnit: unit });
     if (d.sessions.length + d.routines.length === 0) { setError(NO_WORKOUT); return; }
@@ -164,7 +173,7 @@ export function ImportScreen() {
   }
 
   return (
-    <Page title="Import" testID="screen-import">
+    <Page scrollRef={scroller} title="Import" testID="screen-import">
       <Card style={{ gap: 12 }}>
         <Text variant="heading">From another app</Text>
         <Text variant="label" tone="secondary">Export your data in Hevy, Strong, Fitbod, JEFIT or Frog, then choose that file here. Screenshots, PDFs, spreadsheets and Fitbit sleep files work too.</Text>
@@ -176,7 +185,7 @@ export function ImportScreen() {
         <Text variant="heading">Paste text</Text>
         <Text variant="label" tone="secondary">Paste a workout from any app or your notes. On iPhone, press and hold text in a screenshot and tap Copy (Live Text), then paste it here.</Text>
         <TextInput
-          testID="import-text" accessibilityLabel="Workout text" multiline value={text} onChangeText={setText}
+          testID="import-text" onFocus={() => { typing.current = true; }} onBlur={() => { typing.current = false; }} accessibilityLabel="Workout text" multiline value={text} onChangeText={setText}
           placeholder={"Push day\nNov 12, 2026\nBench Press\n1  100 kg x 8\n2  100 kg x 7"} placeholderTextColor={c.text2} autoCapitalize="none" autoCorrect={false}
           style={{ minHeight: 112, textAlignVertical: "top", backgroundColor: c.bg, color: c.text, borderRadius: radius.md, padding: 12, fontSize: 14, fontFamily: fontFamily.regular }}
         />
