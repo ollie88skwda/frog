@@ -56,7 +56,7 @@ export function TodayScreen() {
       {t.activeSession ? (
         <Card style={{ gap: 4 }}>
           <Text variant="label" tone="secondary">Workout in progress</Text>
-          <TitleName from="title" lines={3}>{t.activeSession.title ?? "Workout"}</TitleName>
+          <TitleName from="title" lines={5}>{t.activeSession.title ?? "Workout"}</TitleName>
           <Text tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>started {fmtTime(t.activeSession.startedAt)} · {t.activeSession.setCount} set{t.activeSession.setCount === 1 ? "" : "s"} · {t.activeSession.blockCount} lift{t.activeSession.blockCount === 1 ? "" : "s"}</Text>
           <Button testID="today-resume" full label="Continue workout" kind="fern" icon={<Play size={20} color={c.onAccent} weight="fill" />} onPress={() => openSession(router, t.activeSession!.id)} style={{ marginTop: 12 }} />
         </Card>
@@ -76,7 +76,7 @@ export function TodayScreen() {
               <Text variant="label" tone="accent">{selected?.id === t.suggestion?.routineId ? (t.suggestion ? t.suggestion.reason[0]!.toUpperCase() + t.suggestion.reason.slice(1) : "Next workout") : "Your pick"}</Text>
             </View>
             <View style={{ padding: 16, gap: 4 }}>
-              <TitleName testID="today-plan-name" lines={3}>{selected?.name ?? "Workout"}</TitleName>
+              <TitleName testID="today-plan-name" lines={5}>{selected?.name ?? "Workout"}</TitleName>
               <Text tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>
                 {selected && selected.id === t.suggestion?.routineId ? `About ${t.suggestion.estMinutes} min · ` : ""}{selected?.exerciseCount ?? 0} lift{selected?.exerciseCount === 1 ? "" : "s"} · {selected?.lastPerformedAt == null ? "new to you" : `last done ${daysAgo(selected.lastPerformedAt, t.now)}`}
               </Text>
