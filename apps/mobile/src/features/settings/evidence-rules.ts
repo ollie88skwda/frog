@@ -383,10 +383,8 @@ export const EVIDENCE_RULES: readonly EvidenceRule[] = [
   {
     id: "C15",
     tier: "T5",
-    plain:
-      "After 2+ weeks off, start lighter than before and rebuild.",
-    tierNote:
-      "No trial in trained lifters; the one break studied was a week.",
+    plain: "After 2+ weeks off, start lighter than before and rebuild.",
+    tierNote: "No trial in trained lifters; the one break studied was a week.",
     cites: [c("Coleman 2024", "38274324")],
   },
   {

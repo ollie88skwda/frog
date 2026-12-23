@@ -14,8 +14,9 @@ export function useStartWorkout() {
   const router = useRouter();
   return (start: () => { id: Id }) => {
     let id: Id;
-    try { id = start().id; }
-    catch (e) {
+    try {
+      id = start().id;
+    } catch (e) {
       const open = openWorkoutId(e);
       if (!open) throw e;
       Alert.alert("You have a workout open", undefined, [

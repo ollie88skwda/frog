@@ -12,7 +12,10 @@ const INFO: Partial<Record<Insight, string[]>> = {
     "A change under 10% reads as normal swing.",
     "Every verdict is a best guess. Its confidence rises as you log more workouts with the exercise.",
   ],
-  volume: ["A hard set is one close to your limit, or one with no RIR logged. Warm-ups never count.", "It counts 1 for the main muscle and half for a helping muscle. 10-20 sets a week is a starting range, not a rule."],
+  volume: [
+    "A hard set is one close to your limit, or one with no RIR logged. Warm-ups never count.",
+    "It counts 1 for the main muscle and half for a helping muscle. 10-20 sets a week is a starting range, not a rule.",
+  ],
   effort: ["RIR is how many more reps you could have done when you stopped."],
   lab: [
     "Correlation, not causation: each finding compares your top sets on high and low days of a condition.",
@@ -29,7 +32,15 @@ export function InsightScreen({ s }: { s: Exclude<Insight, "body"> }) {
       title={INSIGHTS[s]}
       testID={`screen-insight-${s}`}
       backID="insight-back"
-      right={INFO[s] ? <InfoNote testID="progress-section-info" title={INSIGHTS[s]} lines={INFO[s]} /> : undefined}
+      right={
+        INFO[s] ? (
+          <InfoNote
+            testID="progress-section-info"
+            title={INSIGHTS[s]}
+            lines={INFO[s]}
+          />
+        ) : undefined
+      }
     >
       {s === "strength" ? <Strength range={range} onRange={setRange} /> : null}
       {s === "volume" ? <Volume range={range} onRange={setRange} /> : null}

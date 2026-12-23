@@ -2,7 +2,13 @@
 // "worklet" lets the same functions run on the UI thread.
 
 /** "Slow" flick feel, the website's numbers: coast = v·tau·gain·(1 + boost·|v|) px, v in px/ms. */
-export const FLICK = { tau: 280, gain: 0.6, boost: 0.1, maxV: 3.2, minV: 0.15 } as const;
+export const FLICK = {
+  tau: 280,
+  gain: 0.6,
+  boost: 0.1,
+  maxV: 3.2,
+  minV: 0.15,
+} as const;
 
 export type Sample = { t: number; x: number };
 export type Scale = { step: number; pps: number; min: number; max: number };
@@ -18,13 +24,24 @@ export function clamp(v: number, min: number, max: number): number {
 }
 
 /** Nearest step inside the range. Only for a tape the finger moved: a shown or typed value is never snapped. */
-export function snapToStep(v: number, step: number, min: number, max: number): number {
+export function snapToStep(
+  v: number,
+  step: number,
+  min: number,
+  max: number,
+): number {
   "worklet";
   return r2(clamp(Math.round(v / step) * step, min, max));
 }
 
 /** -, + and VoiceOver: to the next multiple of the step that way, so 187 goes to 190 or 185 (rule N3). */
-export function stepBy(value: number, dir: 1 | -1, step: number, min: number, max: number): number {
+export function stepBy(
+  value: number,
+  dir: 1 | -1,
+  step: number,
+  min: number,
+  max: number,
+): number {
   "worklet";
   const n = value / step;
   const next = dir > 0 ? Math.floor(n + 1e-6) + 1 : Math.ceil(n - 1e-6) - 1;
@@ -64,7 +81,9 @@ export function coastMs(distPx: number): number {
 /** Exponential ease over `ms`: monotonic from 0 to 1, so the tape never overshoots. */
 export function coastEase(t: number, ms: number): number {
   "worklet";
-  return (1 - Math.exp((-t * ms) / FLICK.tau)) / (1 - Math.exp(-ms / FLICK.tau));
+  return (
+    (1 - Math.exp((-t * ms) / FLICK.tau)) / (1 - Math.exp(-ms / FLICK.tau))
+  );
 }
 
 /** Which mark a recycled slot draws: `n` slots cover the n marks around the middle one. */

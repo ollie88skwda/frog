@@ -29,14 +29,30 @@ describe('a number followed by a unit or "reps" is not a set number', () => {
 
 test("a mixed paste reads every set", () => {
   const d = parseWorkoutText("Bench Press\n60 kg x 5\n80 kg x 5\n100 kg x 5");
-  expect(d.sessions.flatMap((s) => s.exercises.map((e) => [e.rawName, e.sets.map((x) => [x.weight, x.reps])]))).toEqual([
-    ["Bench Press", [[60, 5], [80, 5], [100, 5]]],
+  expect(
+    d.sessions.flatMap((s) =>
+      s.exercises.map((e) => [
+        e.rawName,
+        e.sets.map((x) => [x.weight, x.reps]),
+      ]),
+    ),
+  ).toEqual([
+    [
+      "Bench Press",
+      [
+        [60, 5],
+        [80, 5],
+        [100, 5],
+      ],
+    ],
   ]);
   expect(d.unparsed).toEqual([]);
 });
 
 test("a line that cannot be read is kept to show before Import", () => {
   const d = parseWorkoutText("Bench Press\n60 kg x 5\n?? 80 ~ 5\n100 kg x 5");
-  expect(d.sessions[0]!.exercises[0]!.sets.map((x) => x.weight)).toEqual([60, 100]);
+  expect(d.sessions[0]!.exercises[0]!.sets.map((x) => x.weight)).toEqual([
+    60, 100,
+  ]);
   expect(d.unparsed).toEqual(["?? 80 ~ 5"]);
 });

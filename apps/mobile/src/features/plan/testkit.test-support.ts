@@ -20,7 +20,10 @@ const cell = (init: () => Cell) => {
   return cells[at++]!;
 };
 const changed = (c: Cell, deps?: Any[]) =>
-  !c.deps || !deps || deps.length !== c.deps.length || deps.some((d, i) => !Object.is(d, c.deps![i]));
+  !c.deps ||
+  !deps ||
+  deps.length !== c.deps.length ||
+  deps.some((d, i) => !Object.is(d, c.deps![i]));
 const useState = (init: Any) => {
   const c = cell(() => ({ v: typeof init === "function" ? init() : init }));
   return [
@@ -68,9 +71,20 @@ const react = {
   forwardRef: (f: Any) => (p: Any) => f(p, null),
 };
 mock.module("react", () => ({ ...react, default: react }));
-const jsx = (type: Any, props: Any, key?: Any) => ({ type, props: props ?? {}, key });
-mock.module("react/jsx-runtime", () => ({ jsx, jsxs: jsx, Fragment: "Fragment" }));
-mock.module("react/jsx-dev-runtime", () => ({ jsxDEV: jsx, Fragment: "Fragment" }));
+const jsx = (type: Any, props: Any, key?: Any) => ({
+  type,
+  props: props ?? {},
+  key,
+});
+mock.module("react/jsx-runtime", () => ({
+  jsx,
+  jsxs: jsx,
+  Fragment: "Fragment",
+}));
+mock.module("react/jsx-dev-runtime", () => ({
+  jsxDEV: jsx,
+  Fragment: "Fragment",
+}));
 
 /** Everything the screens did that a person would see or that leaves the screen. */
 export const seen = {
@@ -117,31 +131,95 @@ mock.module("expo-router", () => ({
   Redirect: "Redirect",
 }));
 mock.module("react-native", () => ({
-  ...hosts(["View", "Pressable", "ScrollView", "TextInput", "Modal", "ActivityIndicator", "KeyboardAvoidingView"]),
+  ...hosts([
+    "View",
+    "Pressable",
+    "ScrollView",
+    "TextInput",
+    "Modal",
+    "ActivityIndicator",
+    "KeyboardAvoidingView",
+  ]),
   FlatList: (p: Any) =>
     jsx("View", {
       children: p.data?.length
-        ? p.data.map((item: Any, index: number) => jsx("View", { children: p.renderItem({ item, index }) }, p.keyExtractor?.(item) ?? index))
+        ? p.data.map((item: Any, index: number) =>
+            jsx(
+              "View",
+              { children: p.renderItem({ item, index }) },
+              p.keyExtractor?.(item) ?? index,
+            ),
+          )
         : p.ListEmptyComponent,
     }),
   useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1 }),
   Keyboard: { dismiss() {} },
   Platform: { OS: "ios", select: (o: Any) => o.ios },
-  Alert: { alert: (title: string, message?: string, buttons: Any[] = []) => seen.alerts.push({ title, message, buttons }) },
+  Alert: {
+    alert: (title: string, message?: string, buttons: Any[] = []) =>
+      seen.alerts.push({ title, message, buttons }),
+  },
 }));
 
 mock.module("../../ui", () => ({
-  ...hosts(["Button", "IconButton", "Text", "TextField", "MenuRow", "NavItem", "NavGroup", "Card", "Chip", "Segmented", "Pill", "Switch2", "Stepper", "SearchField", "Skeleton", "Header", "ListName", "TitleName", "SectionHeader"]),
-  EmptyState: (p: Any) => jsx("EmptyState", { ...p, children: p.action ? jsx("Button", { label: p.action, onPress: p.onAction }) : null }),
-  Sheet: (p: Any) => (p.visible ? jsx("Sheet", { ...p, footer: undefined, children: [p.children, p.footer] }) : null),
+  ...hosts([
+    "Button",
+    "IconButton",
+    "Text",
+    "TextField",
+    "MenuRow",
+    "NavItem",
+    "NavGroup",
+    "Card",
+    "Chip",
+    "Segmented",
+    "Pill",
+    "Switch2",
+    "Stepper",
+    "SearchField",
+    "Skeleton",
+    "Header",
+    "ListName",
+    "TitleName",
+    "SectionHeader",
+  ]),
+  EmptyState: (p: Any) =>
+    jsx("EmptyState", {
+      ...p,
+      children: p.action
+        ? jsx("Button", { label: p.action, onPress: p.onAction })
+        : null,
+    }),
+  Sheet: (p: Any) =>
+    p.visible
+      ? jsx("Sheet", {
+          ...p,
+          footer: undefined,
+          children: [p.children, p.footer],
+        })
+      : null,
   Dialog: (p: Any) => (p.visible ? jsx("Dialog", p) : null),
-  Page: (p: Any) => jsx("Page", { testID: p.testID, title: p.title, onBack: p.onBack, fallback: p.fallback, children: [p.right, p.children, p.footer] }),
-  useToast: () => (msg: string, undo?: () => void) => seen.toasts.push({ msg, undo }),
+  Page: (p: Any) =>
+    jsx("Page", {
+      testID: p.testID,
+      title: p.title,
+      onBack: p.onBack,
+      fallback: p.fallback,
+      children: [p.right, p.children, p.footer],
+    }),
+  useToast: () => (msg: string, undo?: () => void) =>
+    seen.toasts.push({ msg, undo }),
   useModalGate: (v: boolean) => v,
   confirmDestructive: (c: Any) => seen.confirms.push(c),
   useUnsavedGuard: (d: boolean) => {
     seen.guards.push(d);
-    return { allow() {}, ask: (leave: () => void) => (d ? seen.confirms.push({ title: "Discard changes?", onConfirm: leave }) : leave()) };
+    return {
+      allow() {},
+      ask: (leave: () => void) =>
+        d
+          ? seen.confirms.push({ title: "Discard changes?", onConfirm: leave })
+          : leave(),
+    };
   },
 }));
 mock.module("../../theme", () => ({
@@ -158,28 +236,51 @@ mock.module("../../theme", () => ({
 
 const src = join(import.meta.dir, "../..");
 const icons = new Set<string>();
-for (const f of readdirSync(join(src, "features"), { recursive: true }) as string[]) {
+for (const f of readdirSync(join(src, "features"), {
+  recursive: true,
+}) as string[]) {
   if (!f.endsWith(".tsx")) continue;
-  for (const m of readFileSync(join(src, "features", f), "utf8").matchAll(/import \{([^}]*)\} from "phosphor-react-native"/g))
+  for (const m of readFileSync(join(src, "features", f), "utf8").matchAll(
+    /import \{([^}]*)\} from "phosphor-react-native"/g,
+  ))
     for (const n of m[1]!.split(",")) {
-      const name = n.replace(/\btype\b/, "").trim().split(" ")[0]!;
+      const name = n
+        .replace(/\btype\b/, "")
+        .trim()
+        .split(" ")[0]!;
       if (name && name !== "Icon") icons.add(name);
     }
 }
 mock.module("phosphor-react-native", () => hosts([...icons]));
-mock.module("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+mock.module("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 mock.module("expo-image", () => ({ Image: "Image" }));
-mock.module("expo-image-picker", () => ({ launchImageLibraryAsync: async () => ({ canceled: true }) }));
-mock.module("expo-haptics", () => ({ notificationAsync() {}, impactAsync() {}, selectionAsync() {}, NotificationFeedbackType: {}, ImpactFeedbackStyle: {} }));
+mock.module("expo-image-picker", () => ({
+  launchImageLibraryAsync: async () => ({ canceled: true }),
+}));
+mock.module("expo-haptics", () => ({
+  notificationAsync() {},
+  impactAsync() {},
+  selectionAsync() {},
+  NotificationFeedbackType: {},
+  ImpactFeedbackStyle: {},
+}));
 mock.module("../logger/ruler", () => ({ Ruler: "Ruler", RULER_HEIGHT: 100 }));
 mock.module("./DragList", () => ({ DragList: "DragList" }));
 mock.module("../lessons/InfoTip", () => ({ InfoTip: "InfoTip" }));
-mock.module("../history/LogPastSheet", () => ({ LogPastSheet: "LogPastSheet" }));
+mock.module("../history/LogPastSheet", () => ({
+  LogPastSheet: "LogPastSheet",
+}));
 mock.module("../history/ImportLink", () => ({ ImportLink: "ImportLink" }));
 mock.module("../media/useMediaUrl", () => ({ useMediaUrl: () => null }));
 mock.module("../charts/LineChart", () => ({ LineChart: "LineChart" }));
 const prefs = new Map<string, string>();
-mock.module("../settings/device-prefs", () => ({ getPref: (k: string) => prefs.get(k) ?? null, setPref: (k: string, v: string) => prefs.set(k, v), savedMode: () => "system" }));
+mock.module("../settings/device-prefs", () => ({
+  getPref: (k: string) => prefs.get(k) ?? null,
+  setPref: (k: string, v: string) => prefs.set(k, v),
+  savedMode: () => "system",
+}));
 
 export function reset() {
   engine = createFakeEngine();
@@ -190,8 +291,10 @@ export function reset() {
 
 function expand(el: Any, path: string): Node[] {
   if (el == null || typeof el === "boolean") return [];
-  if (Array.isArray(el)) return el.flatMap((x, i) => expand(x, `${path}.${x?.key ?? i}`));
-  if (typeof el !== "object") return [{ type: "#text", props: { text: String(el) }, children: [] }];
+  if (Array.isArray(el))
+    return el.flatMap((x, i) => expand(x, `${path}.${x?.key ?? i}`));
+  if (typeof el !== "object")
+    return [{ type: "#text", props: { text: String(el) }, children: [] }];
   if (typeof el.type === "function") {
     const me = `${path}/${el.type.name}:${el.key ?? ""}`;
     const parent = [cells, at] as const;
@@ -202,8 +305,13 @@ function expand(el: Any, path: string): Node[] {
     [cells, at] = parent;
     return expand(out, me);
   }
-  const children = expand(el.props.children, `${path}/${el.type}:${el.key ?? ""}`);
-  return el.type === "Fragment" || el.type === "Provider" ? children : [{ type: el.type, props: el.props, children }];
+  const children = expand(
+    el.props.children,
+    `${path}/${el.type}:${el.key ?? ""}`,
+  );
+  return el.type === "Fragment" || el.type === "Provider"
+    ? children
+    : [{ type: el.type, props: el.props, children }];
 }
 
 /** Render an element; the returned screen re-reads itself after every action. */
@@ -221,21 +329,48 @@ export function render(element: () => Any) {
     throw new Error("screen never settled");
   };
   draw();
-  const all = (nodes: Node[] = tree): Node[] => nodes.flatMap((n) => [n, ...all(n.children)]);
-  const textOf = (n: Node): string => (n.type === "#text" ? n.props.text : n.children.map(textOf).join(""));
+  const all = (nodes: Node[] = tree): Node[] =>
+    nodes.flatMap((n) => [n, ...all(n.children)]);
+  const textOf = (n: Node): string =>
+    n.type === "#text" ? n.props.text : n.children.map(textOf).join("");
   const words = (n: Node) =>
-    [textOf(n), n.props.label, n.props.title, n.props.sub, n.props.body, n.props.message, n.props.value].filter((x) => typeof x === "string").join(" ");
+    [
+      textOf(n),
+      n.props.label,
+      n.props.title,
+      n.props.sub,
+      n.props.body,
+      n.props.message,
+      n.props.value,
+    ]
+      .filter((x) => typeof x === "string")
+      .join(" ");
   const screen = {
     all,
     /** every string on screen, labels and titles included */
-    text: () => all().map((n) => (n.type === "#text" ? n.props.text : words(n))).join("\n"),
+    text: () =>
+      all()
+        .map((n) => (n.type === "#text" ? n.props.text : words(n)))
+        .join("\n"),
     find: (id: string) => all().find((n) => n.props.testID === id),
     byType: (type: string) => all().filter((n) => n.type === type),
-    byLabel: (label: string) => all().find((n) => n.props.label === label || n.props.accessibilityLabel === label || n.props.title === label),
+    byLabel: (label: string) =>
+      all().find(
+        (n) =>
+          n.props.label === label ||
+          n.props.accessibilityLabel === label ||
+          n.props.title === label,
+      ),
     press(idOrNode: string | Node | undefined) {
-      const n = typeof idOrNode === "string" ? (screen.find(idOrNode) ?? screen.byLabel(idOrNode)) : idOrNode;
+      const n =
+        typeof idOrNode === "string"
+          ? (screen.find(idOrNode) ?? screen.byLabel(idOrNode))
+          : idOrNode;
       const f = n?.props.onPress ?? n?.props.onConfirm;
-      if (!f) throw new Error(`nothing to press: ${typeof idOrNode === "string" ? idOrNode : n?.type}`);
+      if (!f)
+        throw new Error(
+          `nothing to press: ${typeof idOrNode === "string" ? idOrNode : n?.type}`,
+        );
       f();
       draw();
     },

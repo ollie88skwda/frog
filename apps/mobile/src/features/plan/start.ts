@@ -1,5 +1,5 @@
 // Start buttons on Today, Plan, a routine and My program: the shared guard, plus the check-in and a plain error.
-import { useCall, type Id } from "../../engine";
+import { type Id, useCall } from "../../engine";
 import { useStartWorkout } from "../session/start";
 import { checkin, setCheckin } from "../today/checkin";
 import { useAttempt } from "./parts";
@@ -14,8 +14,12 @@ export function useStartFromPlan() {
       () =>
         startWorkout(() => {
           const values = checkin();
-          const conditionValues = Object.keys(values).length ? values : undefined;
-          const s = routineId ? call("session.startFromRoutine", { routineId, conditionValues }) : call("session.start", { conditionValues });
+          const conditionValues = Object.keys(values).length
+            ? values
+            : undefined;
+          const s = routineId
+            ? call("session.startFromRoutine", { routineId, conditionValues })
+            : call("session.start", { conditionValues });
           setCheckin({});
           return s;
         }),

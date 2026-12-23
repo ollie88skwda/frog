@@ -45,7 +45,9 @@ export function NavGroup({
           {rows.map((row, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows have no id of their own; the divider goes by position
             <Fragment key={i}>
-              {i ? <View style={{ height: edge, backgroundColor: c.border }} /> : null}
+              {i ? (
+                <View style={{ height: edge, backgroundColor: c.border }} />
+              ) : null}
               {row}
             </Fragment>
           ))}
@@ -86,7 +88,11 @@ export function NavItem({
       variant="label"
       tone="secondary"
       numberOfLines={big ? undefined : 1}
-      style={{ flexShrink: 0, maxWidth: big ? undefined : "50%", fontVariant: ["tabular-nums"] }}
+      style={{
+        flexShrink: 0,
+        maxWidth: big ? undefined : "50%",
+        fontVariant: ["tabular-nums"],
+      }}
     >
       {value}
     </Text>

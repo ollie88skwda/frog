@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test";
-import { coastEase, coastMs, releaseVelocity, rulerText, settleTarget, slotIndex, snapToStep, stepBy } from "./drum";
 import { kgToUnit, unitToKg } from "../session/units";
+import {
+  coastEase,
+  coastMs,
+  releaseVelocity,
+  rulerText,
+  settleTarget,
+  slotIndex,
+  snapToStep,
+  stepBy,
+} from "./drum";
 import { fieldValueText, stepOf } from "./format";
 
 const lb = stepOf("weight", "lb");
@@ -25,7 +34,12 @@ test("an in-between weight goes to the next step that way, and stops at the ends
 });
 
 test("a typed weight reads back exactly from storage", () => {
-  for (const [v, u] of [[102.25, "kg"], [187.25, "lb"], [185, "lb"]] as const) expect(kgToUnit(unitToKg(v, u), u)).toBe(v);
+  for (const [v, u] of [
+    [102.25, "kg"],
+    [187.25, "lb"],
+    [185, "lb"],
+  ] as const)
+    expect(kgToUnit(unitToKg(v, u), u)).toBe(v);
   expect(kgToUnit(80.5, "lb")).toBe(177.5);
   expect(kgToUnit(100, "lb")).toBe(220.5);
   expect(kgToUnit(80, "lb")).toBe(176.4);
@@ -48,9 +62,33 @@ test("shown values are never snapped", () => {
 });
 
 test("a paused or slow finger does not flick", () => {
-  expect(releaseVelocity([{ t: 0, x: 0 }, { t: 20, x: 40 }], 200)).toBe(0);
-  expect(releaseVelocity([{ t: 0, x: 0 }, { t: 80, x: 4 }], 90)).toBe(0);
-  expect(releaseVelocity([{ t: 0, x: 0 }, { t: 20, x: 400 }], 20)).toBe(3.2);
+  expect(
+    releaseVelocity(
+      [
+        { t: 0, x: 0 },
+        { t: 20, x: 40 },
+      ],
+      200,
+    ),
+  ).toBe(0);
+  expect(
+    releaseVelocity(
+      [
+        { t: 0, x: 0 },
+        { t: 80, x: 4 },
+      ],
+      90,
+    ),
+  ).toBe(0);
+  expect(
+    releaseVelocity(
+      [
+        { t: 0, x: 0 },
+        { t: 20, x: 400 },
+      ],
+      20,
+    ),
+  ).toBe(3.2);
 });
 
 test("a flick coasts further than the release point and settles on a step", () => {
@@ -77,7 +115,11 @@ test("the coast only ever approaches its target", () => {
 
 test("recycled marks cover every mark around the middle exactly once", () => {
   for (const centre of [0, 3.4, 187, 1999.6]) {
-    const got = Array.from({ length: 9 }, (_, i) => slotIndex(centre, i, 9)).sort((a, b) => a - b);
-    expect(got).toEqual(Array.from({ length: 9 }, (_, i) => Math.round(centre) - 4 + i));
+    const got = Array.from({ length: 9 }, (_, i) =>
+      slotIndex(centre, i, 9),
+    ).sort((a, b) => a - b);
+    expect(got).toEqual(
+      Array.from({ length: 9 }, (_, i) => Math.round(centre) - 4 + i),
+    );
   }
 });

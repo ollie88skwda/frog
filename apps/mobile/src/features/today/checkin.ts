@@ -16,10 +16,7 @@ export function setCheckin(values: ReadinessValues) {
   for (const f of listeners) f();
 }
 export const useCheckin = () =>
-  useSyncExternalStore(
-    (f: () => void) => {
-      listeners.add(f);
-      return () => void listeners.delete(f);
-    },
-    checkin,
-  );
+  useSyncExternalStore((f: () => void) => {
+    listeners.add(f);
+    return () => void listeners.delete(f);
+  }, checkin);

@@ -171,20 +171,44 @@ test("B3: what he changed himself on set 2 stays", () => {
 });
 
 /** What Save sends after `change` on a set logged as 50 kg x 8. */
-const saved = (unit: string, change: (l: ReturnType<typeof render>) => void, over: object = {}) => {
+const saved = (
+  unit: string,
+  change: (l: ReturnType<typeof render>) => void,
+  over: object = {},
+) => {
   cells = [];
   calls.length = 0;
   const b = block(50, 8);
-  const set = { ...b.sets[0]!, rir: 2, rirMin: null, rirMax: null, durationSec: null, distanceM: null, plannedRirMin: null, plannedRirMax: null, ...over };
+  const set = {
+    ...b.sets[0]!,
+    rir: 2,
+    rirMin: null,
+    rirMax: null,
+    durationSec: null,
+    distanceM: null,
+    plannedRirMin: null,
+    plannedRirMax: null,
+    ...over,
+  };
   const on = { ...b, sets: [set] };
   change(render(on, set, unit));
   render(on, set, unit).onLog();
-  return calls.filter(([m]) => m === "set.update").map(([, a]) => (a as { patch: object }).patch);
+  return calls
+    .filter(([m]) => m === "set.update")
+    .map(([, a]) => (a as { patch: object }).patch);
 };
 test("fixing a set sends only what changed", () => {
   expect(saved("lb", (l) => l.onAdjust("reps", 9))).toEqual([{ reps: 9 }]);
-  expect(saved("kg", (l) => l.onAdjust("weight", 52.5))).toEqual([{ weightKg: 52.5 }]);
-  expect(saved("lb", (l) => l.onAdjust("reps", 9), { rir: null, rirMin: 1, rirMax: 3 })).toEqual([{ reps: 9 }]);
+  expect(saved("kg", (l) => l.onAdjust("weight", 52.5))).toEqual([
+    { weightKg: 52.5 },
+  ]);
+  expect(
+    saved("lb", (l) => l.onAdjust("reps", 9), {
+      rir: null,
+      rirMin: 1,
+      rirMax: 3,
+    }),
+  ).toEqual([{ reps: 9 }]);
   expect(saved("lb", (l) => l.onAdjust("rir", 3))).toEqual([{ rir: 3 }]);
   expect(saved("lb", () => {})).toEqual([]);
 });

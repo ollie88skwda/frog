@@ -18,11 +18,17 @@ test("a message shows on what is on top, and moves down when that closes", () =>
 test("everything drawn over the root view can show a message", () => {
   const root = join(import.meta.dir, "..");
   const read = (f: string) => readFileSync(join(root, f), "utf8");
-  const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx"));
+  const files = (readdirSync(root, { recursive: true }) as string[]).filter(
+    (f) => f.endsWith(".tsx"),
+  );
   const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
   const modals = files.filter((f) => read(f).includes("<Modal"));
   expect(modals.length).toBeGreaterThan(3);
-  expect(modals.filter((f) => count(read(f), /<ToastHost/g) < count(read(f), /<Modal/g))).toEqual([]);
+  expect(
+    modals.filter(
+      (f) => count(read(f), /<ToastHost/g) < count(read(f), /<Modal/g),
+    ),
+  ).toEqual([]);
   expect(read("app/_layout.tsx")).toContain("<ToastHost");
   expect(read("features/session/SessionScreen.tsx")).toContain("<ToastHost");
 });
