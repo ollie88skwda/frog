@@ -33,7 +33,7 @@ import { cancelRestReminder, endWidgetPlan, scheduleRestReminder, useKeepAwakePr
 import { blockUnit, fmtNum, fmtW, kgToUnit } from "./units";
 import { useSetupNote } from "./useSetupNote";
 import { useVoiceLog } from "./useVoiceLog";
-import { beatText, compareToLast, structureInput, templateChanges } from "./routineDiff";
+import { beatText, compareToLast, } from "./routineDiff";
 
 const errMsg = (e: unknown) => (e as EngineError | undefined)?.message ?? "Something went wrong. Try again.";
 
@@ -143,13 +143,20 @@ function Session({ view }: { view: SessionView }) {
     toast(`Heard ${w != null ? `${w} × ` : ""}${r ?? "?"}. Check it, then Log.`);
   }
 
+  const discard = () => {
+    setSheet(null); // first, so an error toast is not hidden behind the sheet
+    try { call("session.delete", { sessionId: sid }); } catch (e) { toast(errMsg(e)); return; }
+    cancelRestReminder(); clearDrafts(sid); savePausedAt(sid, null); endWidgetPlan("Workout discarded");
+    router.back();
+  };
+
   if (!block) {
     return (
       <Shell>
         <TopBar clock={<Clock startedAt={view.session.startedAt} pausedMs={view.session.pausedMs} pausedAt={pausedAt} onPress={() => setSheet("details")} />} position="0 of 0" onClose={() => router.back()} onOverview={() => setSheet("overview")} onFinish={() => setSheet("finish")} />
         <EmptyState title="No exercises yet" body="Add your first exercise to start logging." />
         <View style={{ alignItems: "center" }}><Button testID="session-add-exercise" label="Add exercise" kind="fern" icon={<Plus size={20} color={c.onAction} />} onPress={() => setPicker("add")} /></View>
-        <Chrome {...{ view, picker, setPicker, sheet, setSheet, router, call, toast, blocks, setIdx }} />
+        <Chrome {...{ view, picker, setPicker, sheet, setSheet, router, call, toast, blocks, setIdx }} onDiscard={discard} />
       </Shell>
     );
   }
@@ -385,10 +392,9 @@ function Session({ view }: { view: SessionView }) {
       <MachineAttachSheet visible={sheet === "machine"} title="Machine" currentId={menuBlock.exercise.machineId} onClose={() => setSheet(null)} onAttach={attachMachine} />
       <SetMenuSheet visible={!!setMenu} set={setMenu} block={block} view={view} unit={unit} onClose={() => setSetMenu(null)} onDelete={(x) => { setSetMenu(null); deleteSet(x); }} />
       <DetailsSheet visible={sheet === "details"} view={view} paused={!!pausedAt} onTogglePause={togglePause} onClose={() => setSheet(null)} />
-      <OverviewSheet visible={sheet === "overview"} view={view} currentIndex={i} onClose={() => setSheet(null)} onJump={(n) => go(n)} onAdd={() => { setSheet(null); setPicker("add"); }} onBlockMenu={(bid) => { setMenuBlockId(bid); swapSheet("menu"); }} onDetails={() => swapSheet("details")} />
+      <OverviewSheet visible={sheet === "overview"} view={view} currentIndex={i} onClose={() => setSheet(null)} onJump={(n) => go(n)} onAdd={() => { setSheet(null); setPicker("add"); }} onBlockMenu={(bid) => { setMenuBlockId(bid); swapSheet("menu"); }} onDetails={() => swapSheet("details")} onDiscard={discard} />
       <FinishSheet visible={sheet === "finish"} view={view} onClose={() => setSheet(null)}
-        onSaved={(sessionId) => { cancelRestReminder(); clearDrafts(sid); savePausedAt(sid, null); endWidgetPlan(); setSheet(null); openSummary(router, sessionId); }}
-        onDiscarded={() => { cancelRestReminder(); clearDrafts(sid); savePausedAt(sid, null); endWidgetPlan("Workout discarded"); setSheet(null); router.back(); }} />
+        onSaved={(sessionId) => { cancelRestReminder(); clearDrafts(sid); savePausedAt(sid, null); endWidgetPlan(); setSheet(null); openSummary(router, sessionId); }} />
       <SessionPicker visible={picker != null} title={picker === "swap" ? `Swap ${menuBlock.exercise.name}` : "Add exercise"} onClose={() => setPicker(null)} onPick={addBlock}
         onCreate={(name) => { try { const ex = call("exercise.create", { input: { name } }); addBlock({ id: ex.id } as ExerciseListItem); } catch (e) { toast(errMsg(e)); } }} />
       <Dialog visible={confirmRemove} onClose={() => setConfirmRemove(false)} title="Remove exercise?" body={`${menuBlock.exercise.name} has ${menuBlock.sets.length} logged set${menuBlock.sets.length === 1 ? "" : "s"}. They will be deleted.`} confirm="Remove" danger onConfirm={() => removeBlock(menuBlock.id)} />
@@ -404,14 +410,14 @@ void getWarmupMethod; void fmtW;
 
 
 /** Sheets shared by the empty state. */
-function Chrome({ view, picker, setPicker, sheet, setSheet, router, call, toast, blocks, setIdx }: { view: SessionView; picker: null | "add" | "swap"; setPicker: (p: null | "add" | "swap") => void; sheet: string | null; setSheet: (s: null | "details" | "overview" | "finish") => void; router: ReturnType<typeof useRouter>; call: ReturnType<typeof useCall>; toast: (m: string) => void; blocks: SessionBlockView[]; setIdx: (n: number) => void }) {
+function Chrome({ view, picker, setPicker, sheet, setSheet, router, call, toast, blocks, setIdx, onDiscard }: { onDiscard: () => void; view: SessionView; picker: null | "add" | "swap"; setPicker: (p: null | "add" | "swap") => void; sheet: string | null; setSheet: (s: null | "details" | "overview" | "finish") => void; router: ReturnType<typeof useRouter>; call: ReturnType<typeof useCall>; toast: (m: string) => void; blocks: SessionBlockView[]; setIdx: (n: number) => void }) {
   return (
     <>
       <SessionPicker visible={picker != null} title="Add exercise" onClose={() => setPicker(null)} onPick={(e) => { try { call("session.addExercise", { sessionId: view.session.id, exerciseId: e.id }); setIdx(blocks.length); setPicker(null); } catch (er) { toast(errMsg(er)); } }}
         onCreate={(name) => { try { const ex = call("exercise.create", { input: { name } }); call("session.addExercise", { sessionId: view.session.id, exerciseId: ex.id }); setPicker(null); } catch (er) { toast(errMsg(er)); } }} />
-      <OverviewSheet visible={sheet === "overview"} view={view} currentIndex={0} onClose={() => setSheet(null)} onJump={() => {}} onAdd={() => { setSheet(null); setPicker("add"); }} onBlockMenu={() => {}} onDetails={() => setSheet("details")} />
+      <OverviewSheet visible={sheet === "overview"} view={view} currentIndex={0} onClose={() => setSheet(null)} onJump={() => {}} onAdd={() => { setSheet(null); setPicker("add"); }} onBlockMenu={() => {}} onDetails={() => setSheet("details")} onDiscard={onDiscard} />
       <DetailsSheet visible={sheet === "details"} view={view} paused={false} onTogglePause={() => {}} onClose={() => setSheet(null)} />
-      <FinishSheet visible={sheet === "finish"} view={view} onClose={() => setSheet(null)} onSaved={(sid) => { setSheet(null); openSummary(router, sid); }} onDiscarded={() => { setSheet(null); router.back(); }} />
+      <FinishSheet visible={sheet === "finish"} view={view} onClose={() => setSheet(null)} onSaved={(sid) => { setSheet(null); openSummary(router, sid); }} />
     </>
   );
 }

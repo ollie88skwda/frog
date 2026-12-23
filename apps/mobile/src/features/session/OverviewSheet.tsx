@@ -11,13 +11,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall } from "../../engine";
 import type { Id, SessionBlockView, SessionView } from "../../engine/types";
 import { edge, hit, radius, useTheme } from "../../theme";
-import { Button, IconButton, ListName, Sheet, Text } from "../../ui";
+import { Button, confirmDestructive, IconButton, ListName, Sheet, Text } from "../../ui";
 import { displayWeight, unitLabel } from "../history/format";
 
 const EDGE = 64; // autoscroll zone (pt) at the top/bottom of the list viewport
 const SPEED = 420; // autoscroll pt/s
 const DETAILS_H = 56;
-
+const DISCARD_H = 24 + 48;
 
 function totals(b: SessionBlockView) {
   const planned = b.snapshot.plannedSets ?? (b.planned.length || 0);
@@ -133,9 +133,9 @@ function Row({ si, ctx, block, index, now, sub, onJump, onMenu, onDragStart, onD
   );
 }
 
-export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, onAdd, onBlockMenu, onDetails }: {
+export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, onAdd, onBlockMenu, onDetails, onDiscard }: {
   visible: boolean; view: SessionView; currentIndex: number;
-  onClose(): void; onJump(i: number): void; onAdd(): void; onBlockMenu(blockId: Id): void; onDetails(): void;
+  onClose(): void; onJump(i: number): void; onAdd(): void; onBlockMenu(blockId: Id): void; onDetails(): void; onDiscard(): void;
 }) {
   const { c } = useTheme();
   const call = useCall();
@@ -179,7 +179,7 @@ export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, on
     setOrder(ids);
     slotOf.value = stable.map((id) => ids.indexOf(id));
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { viewH.value = listH; maxScroll.value = Math.max(0, n * ROW + DETAILS_H + 8 - listH); }, [n, listH]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { viewH.value = listH; maxScroll.value = Math.max(0, n * ROW + DETAILS_H + 8 + DISCARD_H - listH); }, [n, listH]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollY = useScrollOffset(scrollRef);
@@ -262,10 +262,10 @@ export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, on
   const planned = blocks.reduce((s, b) => s + totals(b).total, 0);
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="All lifts">
+    <Sheet visible={visible} onClose={onClose} title="All exercises">
       <GestureHandlerRootView style={{ gap: 12 }}>
         <Text variant="label" weight="regular" tone="secondary" maxFontSizeMultiplier={1.35} numberOfLines={dragName ? 2 : undefined}>
-          {dragName ? `Moving ${dragName}` : `${done} of ${planned} sets done. Tap a lift to go to it, hold the dots to move it.`}
+          {dragName ? `Moving ${dragName}` : `${done} of ${planned} sets done. Tap one to go to it, hold the dots to move it.`}
         </Text>
         <Animated.ScrollView ref={scrollRef} style={{ maxHeight: listH, flexGrow: 0 }} scrollEventThrottle={16} onLayout={(e) => { viewH.value = e.nativeEvent.layout.height; }}>
           <View style={{ height: n * ROW }}>
@@ -295,6 +295,7 @@ export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, on
             <Text variant="bodyStrong">Workout details</Text>
             <CaretRight size={20} color={c.text2} />
           </Pressable>
+          <Button testID="session-discard" label="Discard workout" kind="danger" full onPress={() => confirmDestructive({ title: "Discard this workout?", message: done ? `${done} logged ${done === 1 ? "set" : "sets"} will be deleted.` : undefined, action: "Discard workout", onConfirm: onDiscard })} style={{ marginTop: 24 }} />
         </Animated.ScrollView>
         <Button testID="session-add-exercise" label="Add exercise" kind="ghost" full onPress={onAdd} />
       </GestureHandlerRootView>

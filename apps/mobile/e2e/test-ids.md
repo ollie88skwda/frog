@@ -42,6 +42,7 @@ Rules for every screen
 | `session-add-exercise-inline` | add exercise, after the last lift |
 | `session-add-exercise` | add exercise; picker: `picker-search`, `picker-row-<id>` |
 | `finish-confirm`, `finish-title`, `finish-notes`, `finish-update-routine` (switch), `finish-summary` | finish flow |
+| `session-discard` | last item of the All exercises sheet (`session-progress`), then the system confirm "Discard workout" |
 | `session-draft-indicator` | present while unlogged draft exists |
 
 ## History / calendar (WP7)
