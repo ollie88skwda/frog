@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,6 +31,22 @@ export function Sheet({ visible, onClose, title, children, footer, scroll }: { v
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useRef(visible);
   useEffect(() => { shown.current = visible; }, [visible]);
+  // The keyboard makes the body shorter; bring the field being typed in back above the footer.
+  const frame = useRef<ComponentRef<typeof View>>(null);
+  const body = useRef<ComponentRef<typeof ScrollView>>(null);
+  const offset = useRef(0);
+  useEffect(() => {
+    if (!mounted || !scroll) return;
+    const sub = Keyboard.addListener("keyboardDidShow", () => {
+      const field = TextInput.State.currentlyFocusedInput();
+      if (!field) return;
+      frame.current?.measureInWindow((_x, top0, _w, h0) => field.measureInWindow((_fx, fy, _fw, fh) => {
+        const hidden = fy + Math.min(fh, h0) + 8 - (top0 + h0);
+        if (hidden > 0) body.current?.scrollTo({ y: offset.current + hidden, animated: true });
+      }));
+    });
+    return () => sub.remove();
+  }, [mounted, scroll]);
   const swiped = () => {
     onClose();
     // The owner may keep it open (unsaved changes): slide back up.
@@ -61,7 +77,7 @@ export function Sheet({ visible, onClose, title, children, footer, scroll }: { v
                 </View>
               </View>
             </GestureDetector>
-            {scroll ? <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={false} contentContainerStyle={{ gap: 16 }}>{children}</ScrollView> : children}
+            {scroll ? <View ref={frame} collapsable={false} style={{ flexShrink: 1 }}><ScrollView ref={body} onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={false} contentContainerStyle={{ gap: 16 }}>{children}</ScrollView></View> : children}
             {footer}
           </Glass>
         </Animated.View>
