@@ -152,9 +152,9 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
         <MenuRow testID="move-new-folder" label="New folder…" onPress={() => { const mid = moving?.routine?.id ?? null; setMoving(null); newFolderSheet(mid); }} />
       </Sheet>
       <Sheet scroll visible={!!folderMenu} onClose={() => setFolderMenu(null)} title={folderMenu?.name}>
-        <MenuRow testID="folder-menu-new-routine" label="New routine here" onPress={() => { const fid = folderMenu!.id; setFolderMenu(null); router.push({ pathname: "/routines/[id]", params: { id: "new", folder: fid } }); }} />
-        <MenuRow testID="folder-menu-rename" label="Rename folder" onPress={() => startRename(folderMenu!)} />
-        <MenuRow testID="folder-menu-delete" label="Delete folder" danger onPress={() => { const f = folderMenu!; setFolderMenu(null); deleteFolder(f); }} />
+        <MenuRow testID="folder-menu-new-routine" label="New routine here" onPress={() => { if (!folderMenu) return; const fid = folderMenu.id; setFolderMenu(null); router.push({ pathname: "/routines/[id]", params: { id: "new", folder: fid } }); }} />
+        <MenuRow testID="folder-menu-rename" label="Rename folder" onPress={() => { if (folderMenu) startRename(folderMenu); }} />
+        <MenuRow testID="folder-menu-delete" label="Delete folder" danger onPress={() => { if (!folderMenu) return; const f = folderMenu; setFolderMenu(null); deleteFolder(f); }} />
       </Sheet>
       <NameSheet visible={newFolder} title="New folder" value={name} onChange={setName} confirm="Create folder" testID="folder-name-input" confirmID="folder-create-btn" onClose={() => setNewFolder(false)}
         onSubmit={() => {
