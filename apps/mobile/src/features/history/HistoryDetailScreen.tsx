@@ -8,9 +8,10 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useCall, useEngine, useEngineInstance, type EngineError, type HistoryDetailView, type Id, type NewRoutineInput } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, Card, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast, ListName, Page, MenuRow } from "../../ui";
+import { Button, Card, Dialog, EmptyState, IconButton, Sheet, Text, TextField, TextScaleCap, useToast, ListName, Page, MenuRow } from "../../ui";
+import { SetValues, type FieldKey, type LoggerValues } from "../logger";
 import { ExercisePicker } from "../library/Picker";
-import { displayWeight, fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, unitLabel, liftDone } from "./format";
+import { displayWeight, fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, liftDone } from "./format";
 import { useMediaUrl } from "../media/useMediaUrl";
 import { openSession } from "./nav";
 import { rirValue } from "../session/model";
@@ -290,31 +291,37 @@ function PhotoImg({ path, i }: { path: string; i: number }) {
 
 type SetRow = HistoryDetailView["blocks"][number]["sets"][number];
 const KG_PER_LB = 0.45359237;
-const parseNum = (s: string): number | null => { const v = Number(s.replace(",", ".")); return s.trim() === "" || !Number.isFinite(v) ? null : v; };
 
 /** One sheet to correct a logged set: weight, reps, RIR; delete behind the same sheet. */
 function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { set: SetRow; n: number } | null; units: "kg" | "lb"; onClose: () => void; onSave: (p: { weightKg: number | null; reps: number | null; rir: number | null }) => void; onDelete: () => void }) {
-  const [w, setW] = useState("");
-  const [r, setR] = useState("");
-  const [rir, setRir] = useState("");
+  const [v, setV] = useState<LoggerValues>({});
+  const [sel, setSel] = useState<FieldKey>("weight");
+  const [typing, setTyping] = useState(false);
+  const { height } = useWindowDimensions();
   const [confirm, setConfirm] = useState(false);
   const key = entry?.set.id;
   useEffect(() => { if (!confirm) return; const t = setTimeout(() => setConfirm(false), 3000); return () => clearTimeout(t); }, [confirm]);
   useEffect(() => {
     if (!entry) return;
     setConfirm(false);
-    setW(entry.set.weightKg == null ? "" : String(displayWeight(entry.set.weightKg, units)));
-    setR(entry.set.reps == null ? "" : String(entry.set.reps));
-    setRir(entry.set.rir == null ? "" : String(entry.set.rir));
+    setV({ weight: entry.set.weightKg == null ? null : displayWeight(entry.set.weightKg, units), reps: entry.set.reps, rir: entry.set.rir });
+    setSel("weight");
+    setTyping(false);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Sheet visible={entry != null} onClose={onClose} title={!entry ? "" : entry.n > 0 ? `Set ${entry.n}` : "Warm-up"}>
-      <View style={{ flexDirection: "row", gap: 12 }}>
-        <View style={{ flex: 1 }}><TextField testID="set-edit-weight" label={`Weight (${unitLabel(units)})`} value={w} onChangeText={setW} keyboardType="decimal-pad" selectTextOnFocus /></View>
-        <View style={{ flex: 1 }}><TextField testID="set-edit-reps" label="Reps" value={r} onChangeText={setR} keyboardType="number-pad" selectTextOnFocus /></View>
-        <View style={{ flex: 1 }}><View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}><InfoTip id="rir" /></View><TextField testID="set-edit-rir" label="RIR" value={rir} onChangeText={setRir} keyboardType="decimal-pad" selectTextOnFocus /></View>
-      </View>
-      <Button testID="set-edit-save" full label="Save" kind="fern" onPress={() => { const wv = parseNum(w); onSave({ weightKg: wv == null ? null : units === "lb" ? wv * KG_PER_LB : wv, reps: parseNum(r), rir: parseNum(rir) }); }} />
+      <TextScaleCap value={1.2}>
+        <SetValues resetKey={key ?? ""} fields={["weight", "reps", "rir"]} values={v} unit={units} distanceUnit="km" selected={sel} typing={typing} compact={height < 700}
+          onSelect={setSel} onTyping={setTyping} onAdjust={(f, n) => setV((old) => ({ ...old, [f]: n }))}>
+          {typing ? null : <View style={{ flexDirection: "row", justifyContent: "flex-end" }}><InfoTip id="rir" /></View>}
+        </SetValues>
+      </TextScaleCap>
+      <Button testID="set-edit-save" full label="Save" kind="fern" onPress={() => {
+        const w = v.weight ?? null, was = entry?.set.weightKg ?? null;
+        // an untouched weight keeps its exact stored kilos
+        const weightKg = w == null ? null : was != null && w === displayWeight(was, units) ? was : units === "lb" ? w * KG_PER_LB : w;
+        onSave({ weightKg, reps: v.reps ?? null, rir: v.rir ?? null });
+      }} />
       <Button testID="set-edit-delete" full label={confirm ? "Delete? tap again" : "Delete set"} kind="ghost" onPress={() => (confirm ? onDelete() : setConfirm(true))} />
     </Sheet>
   );

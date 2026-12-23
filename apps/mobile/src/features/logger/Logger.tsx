@@ -7,14 +7,14 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { FadeIn, runOnJS } from "react-native-reanimated";
 import { edge, gutter, radius, useTheme } from "../../theme";
 import { Glass, Text } from "../../ui";
+import { stepBy } from "./drum";
 import { clock, fieldValueText, num, stepOf, summary } from "./format";
 import { Ruler } from "./ruler";
-import type { FieldKey, LoggerProps } from "./types";
+import type { FieldKey, LoggerProps, LoggerUnits, LoggerValues } from "./types";
 
 const LABEL: Record<FieldKey, string> = { weight: "Weight", reps: "Reps", time: "Time", distance: "Distance", rir: "RIR" };
 /** Literal ids so the e2e runner (greps src for testIDs) finds the templated ones. */
 export const TAB_IDS = { weight: "session-tab-weight", reps: "session-tab-reps", rir: "session-tab-rir", time: "session-tab-time", distance: "session-tab-distance" } as const;
-const RIR_CHIPS = [0, 1, 2, 3, 4, 5];
 
 /** Logging-only bottom sheet (peek / open / typing). No sets, notes, rest or menus: those live on the page. */
 export function Logger(p: LoggerProps) {
@@ -23,7 +23,6 @@ export function Logger(p: LoggerProps) {
   const edit = mode === "edit";
   const dkm = p.distanceUnit ?? "km";
   const sel: FieldKey = fields.includes(selected) ? selected : fields[0]!;
-  const cfg = stepOf(sel, p.unit, dkm);
   const sum = summary(values, fields, p.unit, dkm);
   const rirTxt = fields.includes("rir") && values.rir != null ? ` · ${values.rir}${values.rir >= 5 ? "+" : ""} RIR` : "";
   const warm = p.kind === "warmup";
@@ -97,23 +96,10 @@ export function Logger(p: LoggerProps) {
         </View>
       </GestureDetector>
 
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {fields.map((f) => (
-          <Card key={f} f={f} p={p} sm={sm} on={f === sel} typing={typing && f === sel} warm={warm && f === "weight"}
-            flex={f === "weight" ? 1.35 : 1} />
-        ))}
-      </View>
-      {p.error ? <Text variant="caption" tone="danger" accessibilityLiveRegion="polite" testID="session-log-error">{p.error}</Text> : null}
-
-      {typing && sel !== "rir" ? (
-        <Pad key={sel} field={sel} value={values[sel] ?? null} sm={sm} onChange={(v) => p.onAdjust(sel, v)} onDone={() => p.onState("open")} />
-      ) : sel === "rir" ? (
-        <RirChips value={values.rir ?? null} sm={sm} onRir={p.onRir} />
-      ) : sel === "time" ? (
-        <TimeAdjuster value={values.time ?? 0} onChange={(v) => p.onAdjust("time", v)} />
-      ) : (
-        <Adjuster f={sel} value={values[sel] ?? 0} cfg={cfg} onChange={(v) => p.onAdjust(sel, v)} />
-      )}
+      <SetValues resetKey={`${p.exercise}:${p.setLabel}:${p.side}`} fields={fields} values={values} ghost={p.ghost} unit={p.unit} distanceUnit={dkm} selected={sel} typing={typing} warm={warm} compact={sm}
+        onSelect={p.onSelect} onTyping={(on) => p.onState(on ? "typing" : "open")} onAdjust={p.onAdjust}>
+        {p.error ? <Text variant="caption" tone="danger" accessibilityLiveRegion="polite" testID="session-log-error">{p.error}</Text> : null}
+      </SetValues>
 
       <View style={{ flexDirection: "row", gap: 8 }}>
         {edit && p.onDelete ? <DeleteButton onConfirm={p.onDelete} h={sm ? 48 : 52} /> : null}
@@ -153,11 +139,48 @@ function DeleteButton({ onConfirm, h }: { onConfirm: () => void; h: number }) {
   );
 }
 
-function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProps; sm: boolean; on: boolean; typing: boolean; warm: boolean; flex: number }) {
+type ValuesProps = {
+  fields: FieldKey[]; values: LoggerValues; unit: LoggerUnits["weight"]; distanceUnit: LoggerUnits["distance"];
+  /** a tap or a long press on the number already in hand. */
+  selected: FieldKey; typing: boolean; warm?: boolean; compact: boolean;
+  onSelect: (f: FieldKey) => void; onTyping: (on: boolean) => void; onAdjust: (f: FieldKey, v: number | null) => void;
+};
+
+/** The set's values: big numbers, then the ruler or the number pad for the chosen one. The workout logger and the history set editor share it. */
+export function SetValues({ resetKey, ghost, children, ...p }: ValuesProps & { resetKey: string; ghost?: LoggerValues; children?: React.ReactNode }) {
+  const { fields, values, typing, compact: sm } = p;
+  const sel = fields.includes(p.selected) ? p.selected : fields[0]!;
+  const cfg = stepOf(sel, p.unit, p.distanceUnit);
+  // a tap on the tape keeps the value and moves to the next one
+  const next = fields[fields.indexOf(sel) + 1];
+  const advance = () => { Haptics.selectionAsync(); if (next) p.onSelect(next); };
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {fields.map((f) => (
+          <Card key={f} f={f} p={p} on={f === sel} flex={f === "weight" ? 1.35 : 1} />
+        ))}
+      </View>
+      {children}
+      {typing ? (
+        <Pad key={sel} field={sel} value={values[sel] ?? null} sm={sm} onChange={(v) => p.onAdjust(sel, v)} onDone={() => p.onTyping(false)} />
+      ) : sel === "time" ? (
+        <TimeAdjuster value={values.time ?? 0} onChange={(v) => p.onAdjust("time", v)} />
+      ) : (
+        <Adjuster key={`${resetKey}:${sel}`} f={sel} value={values[sel] ?? null} ghost={ghost?.[sel] ?? null} cfg={cfg} onTap={advance} onType={() => p.onTyping(true)} onChange={(v) => p.onAdjust(sel, v)} />
+      )}
+    </View>
+  );
+}
+
+function Card({ f, p, on, flex }: { f: FieldKey; p: ValuesProps; on: boolean; flex: number }) {
   const { c } = useTheme();
+  const sm = p.compact;
+  const typing = on && p.typing;
+  const warm = p.warm && f === "weight";
   const v = p.values[f] ?? null;
   const fg = warm ? c.attn : v == null ? c.text2 : c.text;
-  const hint = f === "rir" ? (p.rirSource === "last" ? "last time" : p.rirSource === "plan" ? (p.rirPlan ? `goal ${p.rirPlan}` : "goal") : p.rirSource === "history" ? "your usual" : v == null ? "optional" : null) : f === "weight" && v == null && p.kind !== "warmup" ? "Bodyweight" : null;
+  const hint = f === "weight" && v == null && !p.warm ? "Bodyweight" : null;
   const line = hint ?? " ";
   const txt = f === "weight" && v == null && !p.fields.includes("reps") ? "–" : fieldValueText(f, v);
   const sub = f === "weight" ? p.unit : f === "distance" ? p.distanceUnit ?? "km" : null;
@@ -165,7 +188,7 @@ function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProp
   return (
     <Pressable
       testID={TAB_IDS[f]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${a11yName}${sub ? `, ${sub}` : ""}`} accessibilityValue={{ text: txt }} accessibilityHint={line.trim() || undefined}
-      onPress={() => { if (!on) { Haptics.selectionAsync(); p.onSelect(f); if (p.state === "typing" && f === "rir") p.onState("open"); } else if (f !== "rir" && p.state === "open") p.onState("typing"); }}
+      onPress={() => { if (!on) { Haptics.selectionAsync(); p.onSelect(f); } else if (!p.typing) p.onTyping(true); }}
       onLongPress={() => { Haptics.selectionAsync(); p.onAdjust(f, null); }}
       style={{ flex, alignItems: "center", paddingHorizontal: 2 }}>
       <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 4, maxWidth: "100%" }}>
@@ -179,47 +202,36 @@ function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProp
   );
 }
 
-function RirChips({ value, sm, onRir }: { value: number | null; sm: boolean; onRir: (n: number) => void }) {
+/** -/+ around the ruler, one step a tap; holding repeats. */
+function Adjuster({ f, value, ghost, cfg, onTap, onType, onChange }: { f: FieldKey; value: number | null; ghost: number | null; cfg: ReturnType<typeof stepOf>; onTap: () => void; onType: () => void; onChange: (v: number) => void }) {
   const { c } = useTheme();
-  return (
-    <View style={{ gap: 8 }}>
-    <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup">
-      {RIR_CHIPS.map((n) => {
-        const on = value === n;
-        return (
-          <Pressable key={n} testID={`session-rir-${n}`} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={n === 5 ? "5 or more RIR" : `${n} RIR`} onPress={() => { Haptics.selectionAsync(); onRir(n); }}
-            style={{ flex: 1, height: sm ? 44 : 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.accent : c.hover }}>
-            <Text variant="title" style={{ color: on ? c.onAccent : c.text }}>{n === 5 ? "5+" : n}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-    </View>
-  );
-}
-
-/** -/+ buttons with hold-to-repeat around the drag ruler. */
-function Adjuster({ f, value, cfg, onChange }: { f: FieldKey; value: number; cfg: ReturnType<typeof stepOf>; onChange: (v: number) => void }) {
-  const { c } = useTheme();
+  const rest = ghost ?? (f === "rir" ? 2 : 0);
   const vref = useRef(value); vref.current = value;
   const timers = useRef<{ t?: ReturnType<typeof setTimeout>; i?: ReturnType<typeof setInterval> }>({});
   const stop = () => { clearTimeout(timers.current.t); clearInterval(timers.current.i); };
   useEffect(() => stop, []);
-  const bump = (dir: 1 | -1, mult = 1) => { const v = Math.round(Math.min(cfg.max, Math.max(0, vref.current + dir * cfg.button * mult)) * 1000) / 1000; vref.current = v; onChange(v); };
-  const hold = (dir: 1 | -1) => { bump(dir); Haptics.selectionAsync(); let n = 0; timers.current.t = setTimeout(() => { timers.current.i = setInterval(() => { n++; bump(dir, n > 12 ? 4 : 1); }, 110); }, 380); };
+  const bump = (dir: 1 | -1) => {
+    const v = stepBy(vref.current ?? rest, dir, cfg.button, 0, cfg.max);
+    if (v === vref.current) return;
+    vref.current = v; onChange(v); Haptics.selectionAsync();
+  };
+  const hold = (dir: 1 | -1) => { bump(dir); timers.current.t = setTimeout(() => { timers.current.i = setInterval(() => bump(dir), 110); }, 500); };
+  const name = f === "rir" ? "RIR" : f;
   // Called, not rendered as <B/>: a component made during render remounts on every change, and losing the button
   // mid-press loses onPressOut, which left hold-to-repeat running up to the maximum.
   const stepButton = ({ dir, label }: { dir: 1 | -1; label: string }) => (
-    <Pressable testID={`session-${dir > 0 ? "plus" : "minus"}`} accessibilityRole="button" accessibilityLabel={`${dir > 0 ? "Increase" : "Decrease"} ${f} by ${num(cfg.button)}`} onPressIn={() => hold(dir)} onPressOut={stop}
-      style={({ pressed }) => ({ width: 60, height: 48, borderRadius: radius.md, backgroundColor: pressed ? c.active : c.hover, alignItems: "center", justifyContent: "center" })}>
-      <Text variant="heading" weight="semibold">{label}</Text>
+    <Pressable testID={`session-${dir > 0 ? "plus" : "minus"}`} accessibilityRole="button" accessibilityLabel={`${dir > 0 ? "Increase" : "Decrease"} ${name} by ${num(cfg.button)}`} onPressIn={() => hold(dir)} onPressOut={stop}
+      // VoiceOver activates without a press in or out
+      onAccessibilityTap={() => bump(dir)}
+      style={({ pressed }) => ({ width: 56, height: 56, borderRadius: radius.md, backgroundColor: pressed ? c.active : c.secondary, alignItems: "center", justifyContent: "center" })}>
+      <Text variant="body" weight="bold" style={{ fontVariant: ["tabular-nums"] }}>{label}</Text>
     </Pressable>
   );
-  const fmt = f === "weight" || f === "distance" ? (v: number) => num(v) : undefined;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       {stepButton({ dir: -1, label: `−${num(cfg.button)}` })}
-      <Ruler value={value} step={cfg.step} min={0} max={cfg.max} labelEvery={cfg.labelEvery} onChange={onChange} format={fmt} />
+      <Ruler testID="session-ruler" label={`${LABEL[f]} ruler`} value={value} rest={rest} ghost={ghost} min={0} max={cfg.max} step={cfg.step} tick={cfg.tick} pps={cfg.pps} labelEvery={cfg.labelEvery}
+        plusAt={f === "rir" ? cfg.max : undefined} onTap={onTap} onPillPress={onType} onChange={onChange} />
       {stepButton({ dir: 1, label: `+${num(cfg.button)}` })}
     </View>
   );
@@ -256,7 +268,7 @@ function Pad({ field, value, sm, onChange, onDone }: { field: FieldKey; value: n
   const { c } = useTheme();
   const buf = useRef<string | null>(null); // null = untouched (first key replaces)
   const h = sm ? 44 : 52;
-  const decimal = field === "weight" || field === "distance";
+  const decimal = field === "weight" || field === "distance" || field === "rir";
   const key = (k: string) => {
     Haptics.selectionAsync();
     let s = buf.current;
@@ -266,7 +278,7 @@ function Pad({ field, value, sm, onChange, onDone }: { field: FieldKey; value: n
     if (s.length > 7) return;
     buf.current = s;
     if (field === "time") { const d = s.replace(/\D/g, "").padStart(1, "0"); const n = Number(d); onChange(Math.floor(n / 100) * 60 + (n % 100)); }
-    else onChange(s === "" || s === "." ? null : Number(s));
+    else onChange(s === "" || s === "." ? null : field === "rir" ? Math.min(stepOf("rir", "lb").max, Number(s)) : Number(s));
   };
   const padKey = (k: string, label?: React.ReactNode) => (
     <Pressable key={k} testID={`pad-key-${k === "back" ? "back" : k === "." ? "dot" : k}`} accessibilityRole="button" accessibilityLabel={k === "back" ? "Delete" : k === "." ? "Decimal point" : k} onPress={() => key(k)}
