@@ -66,9 +66,14 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
     router.replace(`/exercises/${copy.id}`);
     router.push({ pathname: "/exercises/edit", params: { id: copy.id } });
   };
+  /** Built-in exercises are read-only: like More settings in a workout, the change goes on a private copy that stands in for it. */
+  const setSides = (laterality: string) => {
+    if (laterality === e.laterality) return;
+    attempt(() => (own ? call("exercise.update", { id: e.id, patch: { laterality } }) : call("exercise.fork", { id: e.id, patch: { laterality } })), "Couldn't save the sides.");
+  };
   const archive = () => confirmDestructive({
     title: "Archive this exercise?", message: "It leaves your library and pickers. Past workouts keep it.", action: "Archive exercise",
-    onConfirm: () => { setMenu(false); if (attempt(() => (call("exercise.delete", { id: e.id }), true), "Couldn't archive it.")) { toast("Archived"); router.back(); } },
+    onConfirm: () => { setMenu(false); if (attempt(() => { call("exercise.delete", { id: e.id }); return true; }, "Couldn't archive it.")) { toast("Archived"); router.back(); } },
   });
   return (
     <Page fallback="/plan" testID="screen-exercise-detail" title={e.name} right={<>
@@ -99,9 +104,9 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
               const sessionId = workoutAt(r.at);
               const value = bigNumbers(plainWords(r.value));
               return sessionId
-                ? <NavItem key={i} testID={`record-${i}`} title={plainWords(r.label)} value={value} onPress={() => router.push({ pathname: "/history/[id]", params: { id: sessionId } })} />
+                ? <NavItem key={`${r.label} ${r.at}`} testID={`record-${i}`} title={plainWords(r.label)} value={value} onPress={() => router.push({ pathname: "/history/[id]", params: { id: sessionId } })} />
                 : (
-                  <View key={i} testID={`record-${i}`} style={{ flexDirection: "row", gap: 12, minHeight: 56, alignItems: "center", paddingHorizontal: 16 }}>
+                  <View key={`${r.label} ${r.at}`} testID={`record-${i}`} style={{ flexDirection: "row", gap: 12, minHeight: 56, alignItems: "center", paddingHorizontal: 16 }}>
                     <Text style={{ flex: 1 }}>{plainWords(r.label)}</Text><Text variant="bodyStrong" style={{ flexShrink: 1, textAlign: "right" }}>{value}</Text>
                   </View>
                 );
@@ -146,6 +151,8 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
         {own ? <MenuRow testID="exercise-edit" label="Edit" onPress={() => { setMenu(false); router.push({ pathname: "/exercises/edit", params: { id: e.id } }); }} /> : null}
         {own ? <MenuRow testID="exercise-machine" label={d.machine ? "Change machine" : "Attach machine"} onPress={() => { setMenu(false); setMachine(true); }} /> : null}
         <MenuRow testID="exercise-duplicate" label="Make my own copy" onPress={copyIt} />
+        <Text variant="label" tone="secondary" weight="semibold">Sides</Text>
+        <Segmented prefix="exercise-sides" value={e.laterality === "unilateral" ? "unilateral" : "bilateral"} onChange={setSides} options={[{ value: "bilateral", label: "Both together" }, { value: "unilateral", label: "One side at a time" }]} />
         <Text variant="label" tone="secondary" weight="semibold">Weight unit</Text>
         <Segmented prefix="exercise-unit" value={d.prefs.weightUnit ?? "default"} onChange={(v) => attempt(() => call("exercise.setUnit", { exerciseId: e.id, unit: v === "default" ? null : v }))} options={[{ value: "default", label: "Default" }, { value: "kg", label: "kg" }, { value: "lb", label: "lb" }]} />
         <Switch2 testID="exercise-excluded" label="Keep out of programs" value={d.prefs.generatorExcluded} onChange={(v) => attempt(() => call("exercise.setExcluded", { exerciseId: e.id, excluded: v }))} />

@@ -57,7 +57,7 @@ export function TrainerScreen() {
       const sets = d.exercises.find((x) => x.id === e.routineExerciseId)?.sets ?? [];
       sets.forEach((s, i) => {
         const to = e.nextWeightKg[i];
-        if (to != null && to !== s.targetWeightKg) rows.push(`${e.name}, set ${i + 1}: ${s.targetWeightKg == null ? "none" : fmtWeight(s.targetWeightKg, u)} → ${fmtWeight(to, u)}`);
+        if (to != null && to !== s.targetWeightKg) rows.push(`${e.name}, ${s.setType === "warmup" ? "warm-up" : `set ${sets.slice(0, i + 1).filter((x) => x.setType !== "warmup").length}`}: ${s.targetWeightKg == null ? "none" : fmtWeight(s.targetWeightKg, u)} → ${fmtWeight(to, u)}`);
       });
     }
     if (rows.length) setRaise({ routineId: r.routineId, name: r.name, rows });
@@ -91,13 +91,13 @@ export function TrainerScreen() {
     if (undo) toast(`Replaced with ${o.name}`, undo);
   };
   const exclude = (routineId: string, ex: TrainerExercise) => {
-    if (!attempt(() => (call("exercise.setExcluded", { exerciseId: ex.exerciseId, excluded: true }), true), "Couldn't save that.")) return;
-    toast("Frog won't suggest it again", () => void attempt(() => call("exercise.setExcluded", { exerciseId: ex.exerciseId, excluded: false })));
+    if (!attempt(() => { call("exercise.setExcluded", { exerciseId: ex.exerciseId, excluded: true }); return true; }, "Couldn't save that.")) return;
+    toast("Frog won't suggest it again", () => { setReplace(null); attempt(() => call("exercise.setExcluded", { exerciseId: ex.exerciseId, excluded: false })); });
     openReplace(routineId, ex, true);
   };
   const remove = () => confirmDestructive({
     title: "Remove this program?", message: "Your routines stay. Only the program is removed.", action: "Remove program",
-    onConfirm: () => { setMenu(false); if (p && attempt(() => (call("program.delete", { programId: p.id }), true), "Couldn't remove it.")) { toast("Program removed"); router.back(); } },
+    onConfirm: () => { setMenu(false); if (p && attempt(() => { call("program.delete", { programId: p.id }); return true; }, "Couldn't remove it.")) { toast("Program removed"); router.back(); } },
   });
 
   const card = (r: TrainerRoutine, primary: boolean) => (

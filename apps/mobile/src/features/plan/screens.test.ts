@@ -10,6 +10,9 @@ const { MetricsScreen } = await import("../metrics/MetricsScreen");
 const { ProgramSettingsSheet } = await import("./ProgramSettings");
 const { ProgramBuilderScreen } = await import("./ProgramBuilder");
 const { ExerciseDetailScreen } = await import("../library/ExerciseDetail");
+const { HistoryScreen } = await import("../history/HistoryScreen");
+const { Readiness } = await import("../today/Readiness");
+const { checkin, setCheckin } = await import("../today/checkin");
 const { ReportPromo } = await import("../today/Extras");
 
 beforeEach(reset);
@@ -91,6 +94,34 @@ test("#10 Don't recommend again leaves the routine alone", () => {
   expect(s.text()).toContain("Keep it here");
 });
 
+test("undoing Don't recommend again also drops the question that followed it", () => {
+  withProgram();
+  const s = render(h(TrainerScreen));
+  s.press(s.all().find((n) => n.props.testID?.startsWith("trainer-ex-menu-")));
+  s.press("trainer-ex-exclude");
+  s.act(seen.toasts.at(-1)!.undo!);
+  expect(s.text()).not.toContain("Keep it here");
+  expect(seen.calls.filter((c) => c.method === "exercise.setExcluded").map((c) => c.args.excluded)).toEqual([true, false]);
+});
+
+test("the raise preview numbers working sets only", () => {
+  withProgram();
+  const real = engine.call.bind(engine);
+  const r = real("trainer.get", {})!.routines[0]!;
+  const ex = r.exercises[0]!;
+  engine.call = ((m: string, a: never) => {
+    const v = real(m as never, a) as never as Record<string, unknown>;
+    if (m === "trainer.get") return { ...v, routines: [{ ...r, canProgress: true, exercises: [{ ...ex, advance: true, nextWeightKg: [null, 102.5, 102.5] }] }], next: null };
+    if (m === "routine.detail") return { ...v, exercises: [{ id: ex.routineExerciseId, sets: ["warmup", "normal", "normal"].map((setType) => ({ setType, targetWeightKg: 100 })) }] };
+    return v;
+  }) as never;
+  const s = render(h(TrainerScreen));
+  s.press(`trainer-more-${r.routineId}`);
+  s.press(`apply-progression-${r.routineId}`);
+  expect(s.text()).toMatch(/set 1: 100.*set 2: 100/s);
+  expect(s.text()).not.toContain("set 3");
+});
+
 test("#11 rebuilding keeps the saved swaps and set edits, and settings never rebuild", () => {
   const overrides = [{ slot: "1a", sets: 5 }];
   withProgram({ templateId: "frog-default", answers: { schedule: { kind: "interval", everyDays: 2 }, goal: "muscle", status: "new", equipment: ["barbell"], minutes: 60 }, overrides });
@@ -140,9 +171,11 @@ const benchWithHistory = () => {
   return { id, view: engine.call("exercise.detail", { id })! };
 };
 /** The fixture has no records or verdicts, so add them on top of what it returns. */
-const patch = (method: string, change: (out: any) => any) => {
+// biome-ignore lint/suspicious/noExplicitAny: a test double over every engine method
+type Any = any;
+const patch = (method: string, change: (out: Any) => Any) => {
   const real = engine.call.bind(engine);
-  engine.call = ((m: any, a: any) => (m === method ? change(real(m, a)) : real(m, a))) as typeof engine.call;
+  engine.call = ((m: Any, a: Any) => (m === method ? change(real(m, a)) : real(m, a))) as typeof engine.call;
 };
 
 test("a record row opens the workout that set it", () => {
@@ -168,4 +201,42 @@ test("the monthly banner opens the month it names", () => {
   const s = render(h(ReportPromo, { now: d.getTime() }));
   s.press(s.all().find((n) => String(n.props.accessibilityLabel).includes("report is ready")));
   expect(seen.pushed.at(-1)).toEqual({ pathname: "/reports/monthly", params: { month: "2026-11" } });
+});
+
+test("sides on the exercise page: your own is changed, a built-in gets a private copy", () => {
+  const seed = engine.call("exercise.list", { filter: {} }).find((e) => !e.isCustom)!;
+  const mine = engine.call("exercise.create", { input: { name: "My press" } });
+  for (const id of [seed.id, mine.id]) {
+    const s = render(h(ExerciseDetailScreen, { id }));
+    s.press("exercise-more");
+    const pick = s.find("exercise-sides") ?? s.all().find((n) => n.props.prefix === "exercise-sides")!;
+    s.act(() => pick.props.onChange("unilateral"));
+  }
+  expect(seen.calls.filter((c) => /^exercise\.(update|fork)$/.test(c.method))).toEqual([
+    { method: "exercise.fork", args: { id: seed.id, patch: { laterality: "unilateral" } } },
+    { method: "exercise.update", args: { id: mine.id, patch: { laterality: "unilateral" } } },
+  ]);
+});
+
+test("clearing the check-in can be undone, and keeps what was typed since", () => {
+  const defs = engine.call("today.get", {}).readiness;
+  const [a, b] = defs.filter((d) => d.tracked);
+  setCheckin({ [a!.metricId]: 7 });
+  const s = render(() => ({ type: Readiness, props: { defs, values: checkin(), onChange: setCheckin } }) as never);
+  s.press("today-readiness");
+  s.press("readiness-clear");
+  expect(checkin()).toEqual({});
+  setCheckin({ [b!.metricId]: 3 });
+  s.act(seen.toasts.at(-1)!.undo!);
+  expect(checkin()).toEqual({ [a!.metricId]: 7, [b!.metricId]: 3 });
+  setCheckin({});
+});
+
+test("History keeps Import at the top when there are workouts", () => {
+  const s = render(h(HistoryScreen));
+  const ids = s.all().map((n) => n.props.testID as string | undefined);
+  const row = ids.findIndex((x) => x?.startsWith("history-row-"));
+  expect(row).toBeGreaterThan(0);
+  expect(ids.indexOf("import-workouts-link")).toBeGreaterThanOrEqual(0);
+  expect(ids.indexOf("import-workouts-link")).toBeLessThan(row);
 });

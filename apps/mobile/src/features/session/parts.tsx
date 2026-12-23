@@ -5,7 +5,7 @@ import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "rea
 import { edge, fontFamily, gutter, radius, useTheme } from "../../theme";
 import { Glass, ListName, Text, TextScaleCap } from "../../ui";
 import { dayLabel } from "./Started";
-import { fmtClock } from "./units";
+import { fmtClock, workoutClock } from "./units";
 import type { SetGroup } from "./model";
 
 /** Ticks locally; never re-renders the page. A workout logged for an earlier day shows its date instead. Never cut short. */
@@ -15,11 +15,11 @@ export function Clock({ startedAt, past, pausedMs, pausedAt, onPress }: { starte
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   const now = Date.now();
   const sec = Math.max(0, (now - startedAt - pausedMs - (pausedAt ? now - pausedAt : 0)) / 1000);
-  const text = past ? dayLabel(startedAt) : `${fmtClock(sec)}${pausedAt ? " ⏸" : ""}`;
+  const text = past ? dayLabel(startedAt) : `${workoutClock(sec)}${pausedAt ? " ⏸" : ""}`;
   return (
     <Pressable testID="session-timer" accessibilityRole="button" accessibilityLabel={`${past ? `Workout on ${text}` : `Workout time ${fmtClock(sec)}${pausedAt ? ", paused" : ""}`}. Workout details`} onPress={onPress}
-      style={{ minHeight: 44, flexDirection: "row", alignItems: "center", paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: c.secondary, flexShrink: 0 }}>
-      <Text variant="bodyStrong" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{text}</Text>
+      style={{ minHeight: 44, flexDirection: "row", alignItems: "center", paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: c.secondary, flexShrink: 1 }}>
+      <Text variant="bodyStrong" tone="secondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontVariant: ["tabular-nums"] }}>{text}</Text>
     </Pressable>
   );
 }
@@ -27,6 +27,8 @@ export function Clock({ startedAt, past, pausedMs, pausedAt, onPress }: { starte
 /** Workout bar: minimise, clock, position (opens the exercise list), Finish. */
 export function TopBar({ clock, position, onClose, onOverview, onFinish }: { clock: React.ReactNode; /** "2 of 5"; null with no exercises yet */ position: string | null; onClose: () => void; onOverview: () => void; onFinish: () => void }) {
   const { c } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const tight = width < 400 && fontScale > 1.1; // small phone, large text: "2/5", and the clock gives way first
   return (
     <TextScaleCap value={1.15}>
     <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: gutter, gap: 8 }}>
@@ -35,8 +37,8 @@ export function TopBar({ clock, position, onClose, onOverview, onFinish }: { clo
       </View>
       {clock}
       <View style={{ flex: 1 }} />
-      <Pressable testID="session-progress" accessibilityRole="button" accessibilityLabel={position ? `Exercise ${position}. All exercises` : "All exercises"} onPress={onOverview} style={{ minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 8, flexShrink: 1, borderRadius: radius.sm, backgroundColor: c.secondary }}>
-        {position ? <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"], flexShrink: 1, textAlign: "center" }}>{position}</Text> : null}
+      <Pressable testID="session-progress" accessibilityRole="button" accessibilityLabel={position ? `Exercise ${position}. All exercises` : "All exercises"} onPress={onOverview} style={{ minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 8, flexShrink: 0, borderRadius: radius.sm, backgroundColor: c.secondary }}>
+        {position ? <Text variant="bodyStrong" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>{tight ? position.replace(" of ", "/") : position}</Text> : null}
         <List size={22} color={c.text} />
       </Pressable>
       <Pressable testID="session-finish" accessibilityRole="button" accessibilityLabel="Finish workout" onPress={onFinish} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: pressed ? c.accentSelected : c.accentSoft })}>
@@ -170,11 +172,12 @@ export function RestBar({ startedAt, onSkip, onUndo }: { startedAt: number; onSk
 }
 
 /** Record ribbon: one short line, gone after 5 s or at the next touch, so the current set stays on screen. */
+/** Closes itself after 5 s. Give it a `key`, so a new record gets its own 5 s. */
 export function PrBar({ detail, onClose }: { detail: string; onClose: () => void }) {
   const { c } = useTheme();
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; }, [onClose]);
-  useEffect(() => { const t = setTimeout(() => close.current(), 5000); return () => clearTimeout(t); }, [detail]);
+  useEffect(() => { const t = setTimeout(() => close.current(), 5000); return () => clearTimeout(t); }, []);
   const text = detail ? `New record: ${detail.split("\n").map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join(", ")}` : "New record";
   return (
     <Pressable testID="session-pr-banner" accessibilityRole="alert" accessibilityLabel={text} accessibilityHint="Dismiss" onPress={onClose}

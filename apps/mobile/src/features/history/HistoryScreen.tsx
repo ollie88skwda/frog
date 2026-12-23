@@ -1,10 +1,10 @@
 import { useRouter } from "expo-router";
-import { CalendarBlank, CaretRight, Camera, Plus, Trophy } from "phosphor-react-native";
+import { CalendarBlank, CaretRight, Camera, Plus, Trophy, UploadSimple } from "phosphor-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useEngine } from "../../engine";
 import { radius, useTheme, edge } from "../../theme";
-import { Button, EmptyState, IconButton, Text, ListName, Page } from "../../ui";
+import { Button, EmptyState, IconButton, Text, ListName, NavGroup, NavItem, Page } from "../../ui";
 import { fmtDate, fmtDuration, fmtVolume } from "./format";
 import { ImportLink } from "./ImportLink";
 import { LogPastSheet } from "./LogPastSheet";
@@ -34,6 +34,7 @@ export function HistoryScreen() {
         </View>
       ) : (
         <View style={{ gap: 8 }}>
+          {rows.length ? <NavGroup><NavItem testID="import-workouts-link" icon={UploadSimple} title="Import workouts" onPress={() => router.push("/settings/import")} /></NavGroup> : null}
           {rows.map((s) => {
             const title = s.title ?? fmtDate(s.startedAt);
             const open = rowTarget(s) === "session";

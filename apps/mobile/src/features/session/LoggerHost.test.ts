@@ -49,7 +49,13 @@ mock.module("expo-haptics", () => ({
   ImpactFeedbackStyle: {},
 }));
 mock.module("expo-crypto", () => ({ randomUUID: () => "id" }));
-mock.module("../../engine", () => ({ useCall: () => () => ({}) }));
+const calls: [string, unknown][] = [];
+mock.module("../../engine", () => ({
+  useCall: () => (m: string, a: unknown) => {
+    calls.push([m, a]);
+    return {};
+  },
+}));
 mock.module("../logger", () => ({ Logger: "Logger" }));
 mock.module("../../ui", () => ({
   Button: "Button",
@@ -121,15 +127,15 @@ const block = (kg: number, reps: number) => ({
 });
 const noop = () => {};
 /** Renders until settled, like React re-running after a state change. */
-const render = (b: object) => {
+const render = (b: object, edit: object | null = null, weight = "kg") => {
   let out: Node | null = null;
   for (let i = 0; i < 3; i++) {
     at = 0;
     out = find(
       LoggerHost({
-        view: { session: { id: "s" }, units: { weight: "kg", distance: "km" } },
+        view: { session: { id: "s" }, units: { weight, distance: "km" } },
         block: b,
-        edit: null,
+        edit,
         warmHead: null,
         bottomInset: 0,
         compact: false,
@@ -148,7 +154,8 @@ const render = (b: object) => {
   }
   return out!.props as {
     values: { weight: number; reps: number };
-    onAdjust: (f: string, v: number) => void;
+    onAdjust: (f: string, v: number | null) => void;
+    onLog: () => void;
   };
 };
 
@@ -161,4 +168,23 @@ test("B3: what he changed himself on set 2 stays", () => {
   cells = [];
   render(block(100, 5)).onAdjust("weight", 105);
   expect(render(block(110, 6)).values).toMatchObject({ weight: 105, reps: 6 });
+});
+
+/** What Save sends after `change` on a set logged as 50 kg x 8. */
+const saved = (unit: string, change: (l: ReturnType<typeof render>) => void, over: object = {}) => {
+  cells = [];
+  calls.length = 0;
+  const b = block(50, 8);
+  const set = { ...b.sets[0]!, rir: 2, rirMin: null, rirMax: null, durationSec: null, distanceM: null, plannedRirMin: null, plannedRirMax: null, ...over };
+  const on = { ...b, sets: [set] };
+  change(render(on, set, unit));
+  render(on, set, unit).onLog();
+  return calls.filter(([m]) => m === "set.update").map(([, a]) => (a as { patch: object }).patch);
+};
+test("fixing a set sends only what changed", () => {
+  expect(saved("lb", (l) => l.onAdjust("reps", 9))).toEqual([{ reps: 9 }]);
+  expect(saved("kg", (l) => l.onAdjust("weight", 52.5))).toEqual([{ weightKg: 52.5 }]);
+  expect(saved("lb", (l) => l.onAdjust("reps", 9), { rir: null, rirMin: 1, rirMax: 3 })).toEqual([{ reps: 9 }]);
+  expect(saved("lb", (l) => l.onAdjust("rir", 3))).toEqual([{ rir: 3 }]);
+  expect(saved("lb", () => {})).toEqual([]);
 });

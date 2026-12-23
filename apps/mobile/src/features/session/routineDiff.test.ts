@@ -71,7 +71,9 @@ test("F3: a swap after logged sets replaces the lift in the routine and keeps ev
   expect(x.map((e) => [e.exerciseId, e.supersetGroup, e.orderIndex])).toEqual([["db", 1, 0], ["row", 1, 1]]);
   expect(x[0]!.sets.map((k) => [k.setNo, k.targetReps, k.targetWeightKg])).toEqual([[0, 6, 30], [1, 6, null], [2, 7, null], [3, 8, null]]);
   expect(structureInput(now([]), detail).exercises[0]!.sets.map((k) => k.targetWeightKg)).toEqual([null, null, null, null]);
-  expect(templateChanges(now([s(0, 30), s(1, 30)]), detail)).toContain("Dumbbell Press: 5 sets instead of 4");
+  // the old lift's sets do not count: 3 done with it and 2 with the new one is still the 4 planned
+  expect(templateChanges(now([s(0, 30), s(1, 30)]), detail)).toEqual(["Swapped Bench Press for Dumbbell Press"]);
+  expect(structureInput(now([s(0, 30), s(1, 30)]), detail).exercises[0]!.sets).toHaveLength(4);
 });
 
 test("H1/L2: warm-ups never land in the routine, swaps back keep their places, numbering from 0 or 1", () => {
@@ -86,4 +88,26 @@ test("H1/L2: warm-ups never land in the routine, swaps back keep their places, n
     expect(kg([b("bench", [...warm, s(2, "normal", 100)]), b("dips", [s(0, "warmup", 10), s(1, "normal", 30)]), b("bench", [s(0, "normal", 105)])])).toEqual([[0, 40], [1, 100], [2, 95], [3, 105], [4, 95]]);
     expect(kg([b("bench", [...warm, s(2, "normal", 100)]), b("dips", [s(0, "normal", 30)])])).toEqual([[0, null], [1, 30], [2, null], [3, null], [4, null]]);
   }
+});
+
+/** One planned lift; `blocks` = [lift, sets logged] in order. */
+const slot = (planned: number, ...blocks: [string, number][]) => {
+  const t = (setNo: number) => ({ setNo, setType: "normal", targetWeightKg: 80, targetReps: 5, targetRepsMax: null, targetDurationSec: null, targetDistanceM: null, targetRirMin: null, targetRirMax: null, laterality: null });
+  const detail = { routine: { name: "R", folderId: null, description: null }, exercises: [{ id: "a", exerciseId: "bench", exerciseName: "bench", orderIndex: 0, supersetGroup: null, restSec: 90, note: null, repClass: null, sets: Array.from({ length: planned }, (_, i) => t(i)) }] } as never;
+  const set = (setNo: number) => ({ id: `s${setNo}`, setNo, setType: "normal", side: null, weightKg: 30, reps: 6, durationSec: null, distanceM: null });
+  const bs = blocks.map(([name, n]) => ({ routineExerciseId: "a", exercise: { id: name, name }, sets: Array.from({ length: n }, (_, i) => set(i)) })) as never;
+  return { says: templateChanges(bs, detail), saves: structureInput(bs, detail).exercises.map((e) => [e.exerciseId, e.sets.length, e.sets.map((x) => x.setNo).join("")]) };
+};
+
+test("a swap never adds the old lift's sets to the routine", () => {
+  expect(slot(4, ["bench", 4], ["plank", 2])).toEqual({ says: ["Swapped bench for plank"], saves: [["plank", 4, "0123"]] });
+  expect(slot(4, ["bench", 1], ["plank", 5])).toEqual({ says: ["Swapped bench for plank", "plank: 5 sets instead of 4"], saves: [["plank", 5, "01234"]] });
+  // back to the first lift: only its own five sets count
+  expect(slot(4, ["bench", 4], ["plank", 2], ["bench", 1])).toEqual({ says: ["bench: 5 sets instead of 4"], saves: [["bench", 5, "01234"]] });
+  expect(slot(4, ["bench", 6])).toEqual({ says: ["bench: 6 sets instead of 4"], saves: [["bench", 6, "012345"]] });
+});
+
+test("a routine exercise with no sets can be swapped and saved", () => {
+  expect(slot(0, ["bench", 2], ["plank", 1])).toEqual({ says: ["Swapped bench for plank", "plank: 1 set instead of 0"], saves: [["plank", 1, "0"]] });
+  expect(slot(0, ["bench", 2], ["plank", 0])).toEqual({ says: ["Swapped bench for plank"], saves: [["plank", 0, ""]] });
 });

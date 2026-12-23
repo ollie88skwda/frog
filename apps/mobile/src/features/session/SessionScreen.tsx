@@ -9,7 +9,7 @@ import { runOnJS } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall, useEngine, type EngineError, type ExerciseListItem, type Id, type LoggedSet, type SessionBlockView, type SessionView } from "../../engine";
 import { gutter, motion, radius, useTheme } from "../../theme";
-import { Button, confirmDestructive, EmptyState, Sheet, NoteText, Skeleton, Text, TitleName, useToast } from "../../ui";
+import { Button, confirmDestructive, EmptyState, Sheet, NoteText, Skeleton, Text, TitleName, ToastHost, useToast } from "../../ui";
 import { MachineAttachSheet } from "../machines/MachineAttach";
 import { openSummary } from "../history/nav";
 import { PREF, getPref, usePref } from "../settings/device-prefs";
@@ -54,7 +54,7 @@ export function SessionScreen({ id }: { id: Id }) {
 function Shell({ children }: { children: React.ReactNode }) {
   const { c } = useTheme();
   const { top } = useSafeAreaInsets();
-  return <View testID="screen-session" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 8 }}>{children}</View>;
+  return <View testID="screen-session" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 8 }}>{children}<ToastHost inline style={{ marginHorizontal: gutter, marginTop: 12 }} /></View>;
 }
 
 function Session({ view }: { view: SessionView }) {
@@ -138,10 +138,10 @@ function Session({ view }: { view: SessionView }) {
     onMatch: (m) => {
       const said = { w: m.weightDisplay, unit: m.unit, unitExplicit: m.unitExplicit, r: m.reps };
       if (m.ambiguous) { setVoiceVals(said); setVoicePick(m.ambiguous); return; }
-      useVoice(m.blockId, said);
+      applyVoice(m.blockId, said);
     },
   });
-  function useVoice(blockId: Id, said: NonNullable<typeof voiceVals>) {
+  function applyVoice(blockId: Id, said: NonNullable<typeof voiceVals>) {
     const n = blocks.findIndex((b) => b.id === blockId);
     const unit = n >= 0 ? blockUnit(blocks[n]!, view.units.weight) : view.units.weight;
     const w = spokenWeight({ weightDisplay: said.w, unit: said.unit, unitExplicit: said.unitExplicit }, unit);
@@ -399,7 +399,7 @@ function Session({ view }: { view: SessionView }) {
             {setupNote ? <SetupLine text={setupNote} onPress={() => { setMenuBlockId(block.id); setSheet("setup"); }} /> : null}
           </View>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 16, gap: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            {pr ? <PrBar detail={pr} onClose={() => setPr(null)} /> : null}
+            {pr ? <PrBar key={pr} detail={pr} onClose={() => setPr(null)} /> : null}
             {saveErr ? <ErrorBar text={saveErr.message} onRetry={saveErr.retry} /> : null}
             <SetRow chips={chips} onAdd={() => setExtra((x) => ({ ...x, [block.id]: Math.max(x[block.id] ?? 0, logged - (block.prefill.of ?? 0)) + 1 }))} />
             {removable ? <Button testID="session-remove-queued" label={removable === "warm-up" ? "Remove this warm-up" : "Remove added set"} kind="ghost" onPress={removeQueued} /> : null}
@@ -415,6 +415,7 @@ function Session({ view }: { view: SessionView }) {
             {allDone && !blocks[i + 1] ? <Button testID="session-finish-inline" label="Finish workout" kind="fern" onPress={finish} /> : null}
             {!blocks[i + 1] ? <Button testID="session-add-exercise-inline" label="Add exercise" kind="ghost" icon={<Plus size={20} color={c.text} />} onPress={() => setPicker("add")} /> : null}
           </ScrollView>
+          <ToastHost inline style={{ marginHorizontal: gutter, marginBottom: 8 }} />
           {restAt != null ? <View style={{ paddingHorizontal: gutter, paddingVertical: 8 }}><RestBar startedAt={restAt} onSkip={stopRest} onUndo={undo?.logged ? undo.run : null} /></View> : null}
           {undo && !(undo.logged && restAt != null) ? <View style={{ paddingHorizontal: gutter, paddingBottom: 8 }}><UndoBar message={undo.message} onUndo={undo.run} /></View> : null}
         </View>
@@ -444,7 +445,7 @@ function Session({ view }: { view: SessionView }) {
         <Text>{block.prescription ? plainWords(block.prescription) : "Your plan for this exercise."}</Text>
         {block.nudge ? <Text tone="secondary">{plainWords(block.nudge)}</Text> : null}
       </Sheet>
-      {voicePick ? <VoicePicker options={voicePick} onClose={() => setVoicePick(null)} onPick={(bid) => { setVoicePick(null); if (voiceVals) useVoice(bid, voiceVals); }} /> : null}
+      {voicePick ? <VoicePicker options={voicePick} onClose={() => setVoicePick(null)} onPick={(bid) => { setVoicePick(null); if (voiceVals) applyVoice(bid, voiceVals); }} /> : null}
     </View>
   );
 }

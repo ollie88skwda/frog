@@ -34,6 +34,16 @@ function slots(blocks: SessionBlockView[]): { b: SessionBlockView; did: (SetGrou
   });
 }
 
+/** What one slot saves: `done[i]` is what goes in place i (null: still as planned), `total` is how many sets it gets. The Finish summary and the save both use this.
+ * Another lift's sets never count. Swapped back, a lift keeps its own places while they fit in the plan. */
+function placed(t: RoutineDetail["exercises"][number] | undefined, b: SessionBlockView, did: (SetGroup | null)[]) {
+  const swapped = t != null && isSwapped(t, b);
+  const targets = (t?.sets ?? []).filter((s) => s.setType !== "warmup");
+  const all = [...did, ...working(b)];
+  const done = swapped || all.length > targets.length ? all.filter((g) => g != null) : all;
+  return { swapped, targets, done, total: Math.max(targets.length, done.length) };
+}
+
 export function templateChanges(all: SessionBlockView[], detail: RoutineDetail | null): string[] {
   if (!detail) return [];
   const merged = slots(all);
@@ -47,16 +57,13 @@ export function templateChanges(all: SessionBlockView[], detail: RoutineDetail |
   const planned = [...detail.exercises].sort((x, y) => x.orderIndex - y.orderIndex).map((e) => e.id).filter((id) => kept.includes(id));
   if (kept.some((id, i) => id !== planned[i])) out.push("Changed the exercise order");
   for (const { b, did } of merged) {
-    const before = did.length;
     const t = b.routineExerciseId ? byId.get(b.routineExerciseId) : undefined;
     if (!t) continue;
-    if (isSwapped(t, b)) out.push(`Swapped ${t.exerciseName} for ${b.exercise.name}`);
-    const groups = working(b);
-    const targets = t.sets.filter((s) => s.setType !== "warmup");
-    const n = before + groups.length;
-    if (n > targets.length) out.push(`${b.exercise.name}: ${n} sets instead of ${targets.length}`);
-    const switched = groups.some((g, i) => targets[before + i] != null && (targets[before + i]!.laterality === "unilateral") !== perSide(g));
-    if (switched) out.push(`${b.exercise.name}: ${groups.some(perSide) ? "per side" : "both sides"}`);
+    const { swapped, targets, done, total } = placed(t, b, did);
+    if (swapped) out.push(`Swapped ${t.exerciseName} for ${b.exercise.name}`);
+    if (total > targets.length) out.push(`${b.exercise.name}: ${total} ${total === 1 ? "set" : "sets"} instead of ${targets.length}`);
+    const switched = done.some((g, i) => g != null && targets[i] != null && (targets[i]!.laterality === "unilateral") !== perSide(g));
+    if (switched) out.push(`${b.exercise.name}: ${done.some((g) => g != null && perSide(g)) ? "per side" : "both sides"}`);
   }
   return out;
 }
@@ -75,18 +82,14 @@ export function structureInput(blocks: SessionBlockView[], detail: RoutineDetail
     exercises: slots(blocks).map(({ b, did }, i) => {
       const t = b.routineExerciseId ? byId.get(b.routineExerciseId) : undefined;
       const warm = (t?.sets ?? []).filter((s) => s.setType === "warmup");
-      const targets = (t?.sets ?? []).filter((s) => s.setType !== "warmup");
+      const { swapped, targets, done, total } = placed(t, b, did);
       const first = Math.min(...(t?.sets ?? []).map((x) => x.setNo), 1) > 0 && t?.sets.length ? 1 : 0; // generated programs count from 1
-      const swapped = t != null && isSwapped(t, b);
-      const all = [...did, ...working(b)];
-      const done = swapped ? all.filter((g) => g != null) : all; // a new lift starts at its own set 1; the same lift keeps its places
       const keep = (x: typeof targets[number], n: number) => ({ ...plannedSet(x, first + n), ...(swapped ? { targetWeightKg: null } : {}) }); // another lift's weight says nothing about this one
-      const total = Math.max(targets.length, all.length);
       return {
         exerciseId: b.exercise.id, orderIndex: i, supersetGroup: t?.supersetGroup ?? null, restSec: t?.restSec ?? null, note: t?.note ?? null, repClass: t?.repClass ?? null,
         sets: [...warm.map(keep), ...Array.from({ length: total }, (_, si) => {
           const ts = targets[si], s = done[si]?.sets[0];
-          if (!s) return keep(ts ?? targets.at(-1)!, warm.length + si); // not done, or done with the other lift: still planned
+          if (!s) return keep(ts!, warm.length + si); // not done, or done with the other lift: still planned
           const range = ts?.targetRepsMax != null; // a rep range is a plan, one day's reps don't replace it
           return {
             setNo: first + warm.length + si, setType: s.setType, targetWeightKg: s.weightKg, targetReps: range ? ts.targetReps : s.reps, targetRepsMax: range ? ts.targetRepsMax : null,

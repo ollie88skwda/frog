@@ -182,7 +182,7 @@ export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, on
     setOrder(ids);
     slotOf.value = stable.map((id) => ids.indexOf(id));
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { viewH.value = listH; maxScroll.value = Math.max(0, n * ROW + ADD_H + DISCARD_H - listH); }, [n, listH]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { viewH.value = listH; maxScroll.value = Math.max(0, n * ROW + ADD_H + DISCARD_H - listH); }, [n, listH, ROW]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollY = useScrollOffset(scrollRef);

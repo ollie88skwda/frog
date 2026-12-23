@@ -11,6 +11,8 @@ test("shared engine text reads in plain words", () => {
 });
 test("every shared note says RIR", () => {
   expect(plainWords("last two sets ~5 left, plan is 1-3")).toBe("last two sets about 5 RIR, plan is 1-3");
+  expect(plainWords("last two sets ~4.5 left, plan is 1-3")).toBe("last two sets about 4.5 RIR, plan is 1-3");
+  expect(plainWords("5 reps · @1.5-3 · last time")).toBe("5 reps · 1.5-3 RIR · last time");
   expect(plainWords("last bench press sets ended with about 4 reps left, not the 3 planned. next week aim for about 2 left. it's a gut feel, so just a suggestion."))
     .toBe("last bench press sets ended with about 4 RIR, not the 3 planned. next week aim for about 2 RIR. it's a gut feel, so just a suggestion.");
   expect(plainWords("Reps in reserve is an estimate.")).toBe("RIR is an estimate.");

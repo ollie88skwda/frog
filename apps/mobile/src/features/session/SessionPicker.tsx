@@ -5,7 +5,7 @@ import { FlatList, Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type ExerciseListItem } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, EmptyState, IconButton, Text, useModalGate } from "../../ui";
+import { Button, EmptyState, IconButton, Text, ToastHost, useModalGate } from "../../ui";
 import { buildItems, FilterBar, useExerciseFilter } from "../library/LibraryList";
 import { equipLabel, muscleLabel } from "../library/taxonomy";
 
@@ -35,6 +35,7 @@ function Inner({ title, exclude, onPick, onCreate, onClose }: { title: string; e
         <Text variant="heading" accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
         <IconButton testID="picker-close" icon={X} label="Close" onPress={onClose} />
       </View>
+      <ToastHost inline style={{ marginHorizontal: 20, marginBottom: 8 }} />
       <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}><FilterBar f={f} searchID="picker-search" /></View>
       <FlatList
         data={items} keyExtractor={(i) => i.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets initialNumToRender={14} windowSize={9}

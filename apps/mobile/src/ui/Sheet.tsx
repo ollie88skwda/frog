@@ -10,6 +10,7 @@ import { IconButton } from "./IconButton";
 import { useModalGate } from "./modalGate";
 import { Glass } from "./Glass";
 import { Text } from "./Text";
+import { ToastHost } from "./Toast";
 
 const ease = Easing.bezier(0.2, 0, 0, 1);
 
@@ -77,6 +78,7 @@ export function Sheet({ visible, onClose, title, children, footer, scroll }: { v
                 </View>
               </View>
             </GestureDetector>
+            <ToastHost inline on={visible} />
             {scroll ? <View ref={frame} collapsable={false} style={{ flexShrink: 1 }}><ScrollView ref={body} onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={false} contentContainerStyle={{ gap: 16 }}>{children}</ScrollView></View> : children}
             {footer}
           </Glass>
@@ -95,6 +97,7 @@ export function Dialog({ visible, onClose, title, body, confirm, onConfirm, dang
       <View style={{ flex: 1, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center", padding: 24 }} accessibilityViewIsModal>
         <Glass tone="bg" style={{ width: "100%", maxWidth: 400, borderRadius: radius.xl, padding: 24, gap: 12 }}>
           <Text variant="heading" accessibilityRole="header">{title}</Text>
+          <ToastHost inline on={visible} />
           {body ? <Text tone="secondary">{body}</Text> : null}
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
             <Button label="Cancel" kind="ghost" onPress={onClose} />

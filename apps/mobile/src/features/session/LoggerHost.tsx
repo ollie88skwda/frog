@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCall, type EngineError, type LoggedSet, type SessionBlockView, type SessionView, type SetLogResult } from "../../engine";
 import { Logger, type FieldKey, type LoggerState, type LoggerValues } from "../logger";
+import { setPatch } from "../history/logic";
 import { loadDrafts, saveDrafts, type Draft, type Drafts } from "./draft";
 import { Sheet, TextField, TextScaleCap } from "../../ui";
 import { baseValues, fieldsOf, groupSets, nextSide, planRir, rirOf, setInput, setTitle, valuesOfSet, validate, workDone, type WarmSet } from "./model";
@@ -124,8 +125,8 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   const save = () => {
     if (!edit) return;
     try {
-      const input = setInput(values, fields, unit, du, { warm, side: edit.side, plannedRir: [edit.plannedRirMin, edit.plannedRirMax] });
-      call("set.update", { setId: edit.id, patch: { weightKg: input.weightKg, reps: input.reps, durationSec: input.durationSec, distanceM: input.distanceM, rir: input.rir, rirMin: input.rir, rirMax: input.rir } });
+      const patch = setPatch(edit, values, unit, du);
+      if (Object.keys(patch).length) call("set.update", { setId: edit.id, patch });
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       onSaved();
     } catch (e) { setError((e as EngineError)?.message ?? "Couldn't save the change."); }

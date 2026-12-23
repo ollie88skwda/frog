@@ -35,7 +35,7 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
   const startRename = (f: RoutineFolder) => { setName(f.name); setRenaming(f); setFolderMenu(null); };
   const deleteRoutine = (r: RoutineListItem) => confirmDestructive({
     title: "Delete routine?", message: `"${r.routine.name}" will be removed. Past workouts keep their data.`, action: "Delete routine",
-    onConfirm: () => { setMenu(null); if (attempt(() => (call("routine.delete", { routineId: r.routine.id }), true), "Couldn't delete the routine.")) toast("Routine deleted"); },
+    onConfirm: () => { setMenu(null); if (attempt(() => { call("routine.delete", { routineId: r.routine.id }); return true; }, "Couldn't delete the routine.")) toast("Routine deleted"); },
   });
   const deleteFolder = (f: RoutineFolder) => confirmDestructive({
     title: "Delete folder?", message: "Its routines move to No folder.", action: "Delete folder",

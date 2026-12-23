@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { SessionBlockView } from "../../engine/types";
-import { fmtClock } from "./units";
+import { fmtClock, workoutClock } from "./units";
 import { conditionStep, finishEnd, openWorkoutId, restReminderSeconds, rirBump, setsDone, setsTotal, spokenWeight, unqueueUndo, warmupTarget } from "./logic";
 import { createFakeEngine } from "../../engine/fake";
 
@@ -65,4 +65,10 @@ test("RIR has an empty stop below 0 and keeps halves until moved", () => {
 });
 test("the workout clock reads h:mm:ss past an hour, however long", () => {
   expect([fmtClock(59), fmtClock(3599), fmtClock(3600), fmtClock(243 * 3600 + 52 * 60 + 7)]).toEqual(["0:59", "59:59", "1:00:00", "243:52:07"]);
+});
+
+test("the workout clock drops the seconds after a day", () => {
+  expect(workoutClock(59 * 60 + 5)).toBe("59:05");
+  expect(workoutClock(86_399)).toBe("23:59:59");
+  expect(workoutClock(245 * 3600 + 34 * 60)).toBe("10d 5h");
 });

@@ -144,9 +144,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
         <Button testID="builder-save" label={building ? "Saving…" : saved ? "Save changes" : "Save program"} kind="fern" full disabled={building || !preview || (preview.kind === "template" && preview.sessions.every((s) => s.slots.every((x) => !x.exerciseId)))}
           onPress={() => (saved ? rebuild() : active ? setConfirm(true) : save())} /></View>}>
       {!preview ? <Text tone="secondary">Couldn't build a preview. Go back and change an answer.</Text> : preview.kind === "legacy" ? (
-        <>
-          <Text tone="secondary">We’ll make a simple split for this schedule.</Text>
-        </>
+        <Text tone="secondary">We’ll make a simple split for this schedule.</Text>
       ) : (
         <>
           <Text tone="secondary">{plainWords(preview.template.summary)}</Text>
@@ -216,8 +214,8 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
         {STEPS.map((_, i) => <Wizard key={i} step={i} a={answers} set={setAnswers} />)}
       </Sheet>
       <Sheet scroll visible={headsUp} onClose={() => setHeadsUp(false)} title="Heads-ups">
-        {preview?.kind === "template" ? preview.findings.filter((f) => f.severity === "heads-up").map((f, i) => (
-          <View key={i} style={{ gap: 4 }}>
+        {preview?.kind === "template" ? preview.findings.filter((f) => f.severity === "heads-up").map((f) => (
+          <View key={[f.code, f.session, f.slot, f.muscle, f.message].join("|")} style={{ gap: 4 }}>
             <Text>{plainWords(f.message)}</Text>
             {f.fix ? <Button label={f.fix.label} kind="ghost" onPress={() => { apply(f.fix!.patch.reduce((acc, o) => upsert(acc, o), overrides)); setHeadsUp(false); }} /> : null}
           </View>

@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { CalendarDots, Sparkle, X } from "phosphor-react-native";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useEngine } from "../../engine";
 import { radius, useTheme } from "../../theme";
@@ -25,10 +25,10 @@ export function ReportPromo({ now }: { now: number }) {
   const year = useEngine("report.year", { year: d.getFullYear() });
   const showMonthly = inWindow && getPref(monthlyDismiss) !== "1" && (monthly.data?.sessions ?? 0) > 0;
   const showYear = d.getMonth() === 11 && getPref(yearDismiss) !== "1" && (year.data?.sessions ?? 0) > 0;
-  const items = useMemo(() => [
+  const items = [
     showMonthly ? { id: "promo-monthly", icon: <Sparkle size={22} color={c.accentText} />, label: `Your ${MONTHS[prev.getMonth()]} report is ready`, to: { pathname: "/reports/monthly", params: { month: prevKey } }, key: monthlyDismiss } : null,
     showYear ? { id: "promo-year", icon: <CalendarDots size={22} color={c.accentText} />, label: `Your ${d.getFullYear()} in review`, to: "/reports/year", key: yearDismiss } : null,
-  ].filter((x): x is NonNullable<typeof x> => x != null), [showMonthly, showYear]); // eslint-disable-line react-hooks/exhaustive-deps
+  ].filter((x): x is NonNullable<typeof x> => x != null);
   if (items.length === 0) return null;
   return (
     <View style={{ gap: 8 }}>

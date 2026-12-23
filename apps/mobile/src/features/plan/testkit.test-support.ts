@@ -174,6 +174,7 @@ mock.module("expo-haptics", () => ({ notificationAsync() {}, impactAsync() {}, s
 mock.module("../logger/ruler", () => ({ Ruler: "Ruler", RULER_HEIGHT: 100 }));
 mock.module("./DragList", () => ({ DragList: "DragList" }));
 mock.module("../lessons/InfoTip", () => ({ InfoTip: "InfoTip" }));
+mock.module("../history/LogPastSheet", () => ({ LogPastSheet: "LogPastSheet" }));
 mock.module("../history/ImportLink", () => ({ ImportLink: "ImportLink" }));
 mock.module("../media/useMediaUrl", () => ({ useMediaUrl: () => null }));
 mock.module("../charts/LineChart", () => ({ LineChart: "LineChart" }));

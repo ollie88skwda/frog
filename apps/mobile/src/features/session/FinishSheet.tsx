@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActionSheetIOS, Image, Platform, Pressable, View } from "react-native";
 import { X } from "phosphor-react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -65,15 +65,19 @@ export function FinishSheet({ visible, view, onClose, onSaved }: { visible: bool
   };
   const removePhoto = (id: Id) => confirmDestructive({ title: "Delete this photo?", action: "Delete photo", onConfirm: () => { try { call("media.deleteSession", { id }); } catch (e) { setError(errText(e)); } } });
 
+  const finished = useRef(false);
   const save = () => {
     setBusy(true); setError(null);
     try {
-      call("session.finish", { sessionId: s.id, input: { title: title.trim() || null, notes: notes.trim() || null, updateRoutineValues: s.routineId ? update : false, ...finishEnd(past, s.startedAt, minutes, Date.now()) } });
-      if (s.routineId && updateStructure && detail && changes.length) call("routine.update", { routineId: s.routineId, input: structureInput(view.blocks, detail) });
+      // worked out before anything is saved; trying again after the routine failed does not finish the workout twice
+      const input = s.routineId && updateStructure && detail && changes.length ? structureInput(view.blocks, detail) : null;
+      if (!finished.current) call("session.finish", { sessionId: s.id, input: { title: title.trim() || null, notes: notes.trim() || null, updateRoutineValues: s.routineId ? update : false, ...finishEnd(past, s.startedAt, minutes, Date.now()) } });
+      finished.current = true;
+      if (s.routineId && input) call("routine.update", { routineId: s.routineId, input });
       onSaved(s.id);
     } catch (e) {
       if (!past && (e as Partial<EngineError> | null)?.code === "END_REQUIRED") { setAsked(true); setError("Set how long this workout took, then save."); }
-      else setError(errText(e));
+      else setError(finished.current ? `The workout is saved, but the routine was not changed. ${errText(e)}` : errText(e));
     } finally { setBusy(false); }
   };
 

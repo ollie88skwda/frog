@@ -43,6 +43,7 @@ export function NavGroup({
       >
         <InGroup.Provider value={true}>
           {rows.map((row, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: rows have no id of their own; the divider goes by position
             <Fragment key={i}>
               {i ? <View style={{ height: edge, backgroundColor: c.border }} /> : null}
               {row}

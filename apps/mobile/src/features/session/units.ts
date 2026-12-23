@@ -19,6 +19,8 @@ export const unitToKg = (v: number | null | undefined, u: WeightUnit): number | 
 export const fmtNum = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "–" : String(r(n, 2)));
 export const fmtW = (kg: number | null | undefined, u: WeightUnit) => (kg == null ? "–" : `${fmtNum(kgToUnit(kg, u))} ${u}`);
 export const fmtClock = (sec: number) => { const s = Math.max(0, Math.round(sec)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = s % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`; };
+/** The workout clock. Past a day the seconds mean nothing and push the header apart. */
+export const workoutClock = (sec: number) => (sec < 86_400 ? fmtClock(sec) : `${Math.floor(sec / 86_400)}d ${Math.floor((sec % 86_400) / 3600)}h`);
 /** Weight unit for a block: per-exercise override else the account unit. */
 export const blockUnit = (b: SessionBlockView, account: WeightUnit): WeightUnit => b.exercise.weightUnit ?? account;
 

@@ -5,8 +5,7 @@ export type LiftGroup = "up" | "holding" | "stuck" | "unsure";
 /** Which way a lift is going, from the engine's own verdict. A thin history goes by its best guess; none at all is "unsure". */
 export function liftGroup(v: LiftVerdict | undefined): LiftGroup {
   if (
-    !v ||
-    v.kind !== "status" ||
+    v?.kind !== "status" ||
     v.state === "restart" ||
     (v.rough && v.scorePct == null)
   )

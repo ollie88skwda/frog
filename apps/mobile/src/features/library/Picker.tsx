@@ -5,7 +5,7 @@ import { FlatList, KeyboardAvoidingView, Modal, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type ExerciseListItem } from "../../engine";
 import { useTheme } from "../../theme";
-import { Button, EmptyState, IconButton, Text, useModalGate } from "../../ui";
+import { Button, EmptyState, IconButton, Text, ToastHost, useModalGate } from "../../ui";
 import { buildItems, ExerciseRow, FilterBar, useExerciseFilter } from "./LibraryList";
 
 /** Full-screen exercise picker (routine editor add / swap / match). Virtualized; shares filter + rows with the Library. */
@@ -36,6 +36,7 @@ function Inner({ title, initialQuery, exclude, onPick, onPickMany, onClose, onCr
         {onCreate ? <Button testID="routine-picker-new" label="New" kind="ghost" icon={<Plus size={18} color={c.text} />} onPress={() => onCreate(f.query.trim(), picked)} /> : null}
         <IconButton testID="routine-picker-close" icon={X} label="Close" onPress={onClose} />
       </View>
+      <ToastHost inline style={{ marginHorizontal: 20, marginBottom: 8 }} />
       <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}><FilterBar f={f} searchID="routine-picker-search" autoFocus /></View>
       <FlatList
         data={items} keyExtractor={(i) => i.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" initialNumToRender={14} windowSize={9} removeClippedSubviews

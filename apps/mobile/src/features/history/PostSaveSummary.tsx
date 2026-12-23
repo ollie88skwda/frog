@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type Id } from "../../engine";
 import { radius, useTheme } from "../../theme";
 import { plainWords } from "../words";
-import { Button, Card, ListName, Text, useModalGate } from "../../ui";
+import { Button, Card, ListName, Text, ToastHost, useModalGate } from "../../ui";
 import { fmtDate, fmtDuration, fmtVolume, fmtWeight, liftDone, nth } from "./format";
 import { SharePanel } from "./SharePanel";
 
@@ -35,6 +35,7 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
         <View style={{ justifyContent: "center", paddingHorizontal: 20, minHeight: 56 }}>
           <Text variant="heading">Nice work</Text>
         </View>
+        <ToastHost inline style={{ marginHorizontal: 20, marginBottom: 8 }} />
         <ScrollView ref={scroller} horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ flex: 1 }}
           onMomentumScrollEnd={(e) => setActive(Math.round(e.nativeEvent.contentOffset.x / width))}>
           {slides.map((k) => (

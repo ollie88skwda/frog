@@ -133,6 +133,7 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
         <Card style={{ gap: 4 }}>
           <Text testID="review-unparsed" variant="bodyStrong">{`Couldn't read ${count(draft.unparsed.length, "line")}`}</Text>
           <Text variant="label" tone="attn">{draft.unparsed.length === 1 ? "It will not be imported." : "They will not be imported."}</Text>
+          {/* biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, and the same line can be in it twice */}
           {draft.unparsed.map((l, i) => <Text key={i} tone="secondary">{l}</Text>)}
         </Card>
       ) : null}

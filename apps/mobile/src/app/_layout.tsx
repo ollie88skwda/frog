@@ -9,7 +9,7 @@ import { BootWait } from "../features/auth/BootWait";
 import { AccountMismatch, SignedOutPlaceholder } from "../features/auth/SignedOutPlaceholder";
 import { savedMode } from "../features/settings/device-prefs";
 import { ThemeProvider, useAppFonts, useTheme } from "../theme";
-import { ErrorBoundary, ToastProvider } from "../ui";
+import { ErrorBoundary, ToastHost, ToastProvider } from "../ui";
 
 /** A link that opens the app on a workout still has the tabs under it, so Close has somewhere to go. */
 export const unstable_settings = { initialRouteName: "(tabs)" };
@@ -20,9 +20,10 @@ function Shell() {
   return (
     <>
       <StatusBar style={mode === "night" ? "light" : "dark"} />
-      {/* iOS shows a page opened over the workout as a card below the clock; its own provider gives it that card's insets. */}
+      {/* iOS shows a page opened over the workout as a card below the clock; its own provider gives it that card's insets.
+          Each page shows its own messages: one drawn in the root view is behind the workout. The workout places its own. */}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}
-        screenLayout={({ children }) => <SafeAreaProvider initialMetrics={initialWindowMetrics}>{children}</SafeAreaProvider>}>
+        screenLayout={({ children, route }) => <SafeAreaProvider initialMetrics={initialWindowMetrics}>{children}{route.name === "session" ? null : <ToastHost />}</SafeAreaProvider>}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="session" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom", gestureEnabled: false }} />
         <Stack.Screen name="settings" />
