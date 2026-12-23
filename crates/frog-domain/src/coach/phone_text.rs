@@ -24,7 +24,32 @@ fn swap(s: String, before: &str, after: &str, with: &str) -> String {
     s
 }
 
+/// The rules write in the web's lower case; the phone starts every sentence with a capital.
+pub fn sentence_case(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut start = true;
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if start && c.is_alphabetic() && !(c == 'e' && chars.peek() == Some(&'1')) {
+            out.extend(c.to_uppercase());
+            start = false;
+            continue;
+        }
+        out.push(c);
+        if matches!(c, '.' | '!' | '?') && chars.peek() == Some(&' ') && !out.ends_with("e.g.") && !out.ends_with("i.e.") && !out.ends_with("vs.") {
+            start = true;
+        } else if !c.is_whitespace() {
+            start = false;
+        }
+    }
+    out
+}
+
 pub fn text_without_weight(s: &CoachSuggestion) -> String {
+    sentence_case(&reworded(s))
+}
+
+fn reworded(s: &CoachSuggestion) -> String {
     let m = s.message.clone();
     if !names_a_weight(&m) {
         return m;
@@ -60,5 +85,5 @@ pub fn why_without_weight(s: &CoachSuggestion) -> String {
     if s.rule_id == CoachRuleId::C15 {
         return "Earlier sessions are not compared across the break.".into();
     }
-    s.why.iter().map(|w| &w.text).find(|t| !names_a_weight(t) && !names_a_share_of_weight(t)).cloned().unwrap_or_default()
+    s.why.iter().map(|w| &w.text).find(|t| !names_a_weight(t) && !names_a_share_of_weight(t)).map(|t| sentence_case(t)).unwrap_or_default()
 }

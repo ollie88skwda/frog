@@ -27,6 +27,8 @@ export type EngineErrorCode =
   | "UNIQUE_CONFLICT"
   | "READONLY_ROW" // seed/published exercise edit etc. (use exercise.fork)
   | "TYPE_LOCKED" // exerciseType change after sets exist
+  | "SESSION_OPEN" // another workout is open; detail.openSessionId is the one to continue
+  | "END_REQUIRED" // finishing a workout logged for an earlier day: pass endedAt
   | "OFFLINE_ONLY" // online-only op attempted while offline
   | "NETWORK" // transport failure
   | "SERVER_REJECTED" // server returned a final rejection
@@ -506,6 +508,8 @@ export type SessionView = {
   workMs: number;
   /** warm-up default etc. */
   liveRecords: boolean;
+  /** Open workout entered for an earlier day: `session.finish` / `session.end` need `endedAt`. Absent = false. */
+  finishNeedsEndedAt?: boolean;
 };
 
 export type SetLogResult = {
@@ -768,8 +772,9 @@ export interface EngineMethods {
   "share.card": M<{ kind: ShareCard["kind"]; id?: Id }, ShareCard>;
 
   // sessions / sets
-  "session.start": M<{ title?: string | null; startedAt?: Ms; conditionValues?: Record<string, Json> }, Session>;
-  "session.startFromRoutine": M<{ routineId: Id; conditionValues?: Record<string, Json> }, Session>;
+  /** Refused with SESSION_OPEN while another workout is open (same `id` replays succeed); a future `startedAt` is INVALID_ARGS. */
+  "session.start": M<{ id?: Id; title?: string | null; startedAt?: Ms; conditionValues?: Record<string, Json> }, Session>;
+  "session.startFromRoutine": M<{ id?: Id; routineId: Id; conditionValues?: Record<string, Json> }, Session>;
   "session.update": M<{ sessionId: Id; patch: SessionPatch }, void>;
   "session.end": M<{ sessionId: Id; endedAt?: Ms }, void>;
   "session.finish": M<{ sessionId: Id; input?: SessionFinishInput }, PostSaveSummary>;

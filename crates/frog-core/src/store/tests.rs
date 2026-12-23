@@ -145,8 +145,10 @@ fn change_event_per_commit_and_widget_source() {
     let log = Arc::new(std::sync::Mutex::new(vec![]));
     let l2 = log.clone();
     s.on_change(Arc::new(move |e| l2.lock().unwrap().push((e.tables.clone(), e.source))));
-    s.call("session.start", &json!({})).unwrap();
-    s.call_widget("session.start", &json!({})).unwrap();
+    let first = s.call("session.start", &json!({})).unwrap();
+    s.call_widget("session.start", &json!({"id": first["id"]})).unwrap(); // a replay writes nothing
+    let _ = s.call_widget("session.start", &json!({})); // refused: one open workout
+    s.call_widget("session.update", &json!({"sessionId": first["id"], "patch": {"title": "w"}})).unwrap();
     let _ = s.call("session.addExercise", &json!({"sessionId": "nope", "exerciseId": "x"}));
     let v = log.lock().unwrap().clone();
     assert_eq!(v, vec![(vec!["sessions".to_string()], "local"), (vec!["sessions".to_string()], "widget")], "failed write emits nothing");
@@ -228,6 +230,7 @@ fn full_write_surface_runs_against_store() {
     assert_eq!(s.count(&RowQuery::table("set_logs")).unwrap(), 2, "unilateral conversion adds right twin");
     // routine create -> startFromRoutine builds snapshot blocks -> finish updates routine values
     let r = s.call("routine.create", &json!({"input": {"name": "Pull", "exercises": [{"exerciseId": cid, "orderIndex": 0, "sets": [{"setNo": 0, "targetReps": 8, "targetWeightKg": 20}]}]}})).unwrap();
+    s.call("session.finish", &json!({"sessionId": sid})).unwrap();
     let rs = s.call("session.startFromRoutine", &json!({"routineId": r["id"]})).unwrap();
     let b = s.find(&RowQuery::table("session_exercises").eq("sessionId", rs["id"].as_str().unwrap())).unwrap();
     assert_eq!(b.len(), 1);
@@ -366,6 +369,7 @@ fn reorder_blocks_patches_only_changed_rows_and_rejects_foreign_ids() {
     let s = signed("reorder", U);
     let e = ex(&s);
     let sid = s.call("session.start", &json!({})).unwrap()["id"].as_str().unwrap().to_string();
+    s.call("session.finish", &json!({"sessionId": sid})).unwrap();
     let other = s.call("session.start", &json!({})).unwrap()["id"].as_str().unwrap().to_string();
     let b: Vec<String> = (0..3).map(|_| s.call("session.addExercise", &json!({"sessionId": sid, "exerciseId": e})).unwrap().as_str().unwrap().to_string()).collect();
     let foreign = s.call("session.addExercise", &json!({"sessionId": other, "exerciseId": e})).unwrap();

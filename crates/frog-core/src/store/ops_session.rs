@@ -38,21 +38,96 @@ pub(crate) fn delete_session(tx: &Tx, id: &str) -> R<()> {
 const SESSION_PATCH: &[&str] = &["title", "notes", "startedAt", "endedAt", "pausedMs", "conditionValues"];
 const SET_FIELDS: &[&str] = &["weightKg", "reps", "durationSec", "distanceM", "rir", "rirMin", "rirMax", "rpe", "note", "restSec", "metricValues", "setType", "side", "plannedRirMin", "plannedRirMax"];
 
+/// Device and server clocks differ a little; anything further ahead than this is the future.
+const CLOCK_SLACK_MS: f64 = 60_000.0;
+
+/// The open workout a screen should offer to continue (same pick as `session.active`), ignoring `except`.
+/// Sync can leave more than one open; none is ever closed or deleted here.
+fn open_session(tx: &Tx, except: &str) -> R<Option<String>> {
+    let open = tx.find(&RowQuery::table("sessions").eq("ownerId", tx.user()?).eq("endedAt", Value::Null))?;
+    let key = |r: &Row| (r["startedAt"].as_f64().unwrap_or(0.0) as i64, r["createdAt"].as_f64().unwrap_or(0.0) as i64, r["id"].as_str().unwrap_or_default().to_string());
+    Ok(open.iter().filter(|r| r["id"].as_str() != Some(except)).map(key).max().map(|k| k.2))
+}
+
+fn refuse_if_open(tx: &Tx, except: &str) -> R<()> {
+    match open_session(tx, except)? {
+        None => Ok(()),
+        Some(id) => Err(EngineError::new("SESSION_OPEN", "Another workout is still open.").with_detail(json!({"openSessionId": id}))),
+    }
+}
+
+fn check_start(now: i64, start: f64) -> R<()> {
+    if start > now as f64 + CLOCK_SLACK_MS {
+        return Err(EngineError::invalid("The start can't be in the future.").with_detail(json!({"arg": "startedAt"})));
+    }
+    Ok(())
+}
+
+fn check_end(now: i64, start: f64, end: f64) -> R<()> {
+    let why = if end < start { "The end can't be before the start." } else if end > now as f64 + CLOCK_SLACK_MS { "The end can't be in the future." } else { return Ok(()) };
+    Err(EngineError::invalid(why).with_detail(json!({"arg": "endedAt"})))
+}
+
+/// The end a finish writes: the given one, else the one already saved (a retry), else now. A workout entered for
+/// an earlier day has no honest "now", so it must be given one.
+fn end_of(tx: &Tx, session: &Row, given: Option<f64>) -> R<f64> {
+    let start = session["startedAt"].as_f64().unwrap_or(0.0);
+    if let Some(end) = given {
+        check_end(tx.now, start, end)?;
+        return Ok(end);
+    }
+    if let Some(end) = session["endedAt"].as_f64() {
+        return Ok(end);
+    }
+    let zone = super::db::meta_get(tx.conn(), "timeZone")?.and_then(|z| frog_domain::tz::Tz::iana(&z).ok()).unwrap_or_else(frog_domain::tz::Tz::utc);
+    let created = session["createdAt"].as_f64().unwrap_or(start);
+    if crate::views::session::finish_needs_ended_at(start as i64, created as i64, &zone) {
+        return Err(EngineError::new("END_REQUIRED", "This workout was logged for an earlier day, so it needs an end time.").with_detail(json!({"arg": "endedAt", "startedAt": start})));
+    }
+    Ok((tx.now as f64).max(start))
+}
+
+/// `session.update`: a finished workout whose start moves keeps its duration, unless an end is given too.
+fn update_session(tx: &Tx, id: &str, mut patch: Row) -> R<()> {
+    let cur = if patch.contains_key("startedAt") || patch.contains_key("endedAt") { tx.get_live("sessions", id)? } else { None };
+    if let Some(cur) = cur {
+        let old_start = cur["startedAt"].as_f64().unwrap_or(0.0);
+        let new_start = patch.get("startedAt").and_then(Value::as_f64);
+        if let Some(t) = new_start {
+            check_start(tx.now, t)?;
+        }
+        if let (Some(t), Some(end), false) = (new_start, cur["endedAt"].as_f64(), patch.contains_key("endedAt")) {
+            // a stored end before its start (an old bug) moves as zero length rather than blocking the edit
+            patch.insert("endedAt".into(), json!(t + (end - old_start).max(0.0)));
+        }
+        match patch.get("endedAt") {
+            Some(Value::Null) if !cur["endedAt"].is_null() => refuse_if_open(tx, id)?, // reopening it
+            Some(end) => {
+                if let Some(end) = end.as_f64() {
+                    check_end(tx.now, new_start.unwrap_or(old_start), end)?;
+                }
+            }
+            None => {}
+        }
+    }
+    tx.patch("sessions", id, patch)?;
+    Ok(())
+}
+
 pub(crate) fn start_session(tx: &Tx, a: &Value, from: Option<&str>) -> R<Row> {
     let id = so(a, "id").map(String::from).map(Ok).unwrap_or_else(|| tx.new_id())?;
     if let Some(ex) = tx.get("sessions", &id)? {
         return Ok(ex); // idempotent replay
     }
+    refuse_if_open(tx, &id)?;
     let now = tx.now;
+    check_start(now, num_o(a, "startedAt").unwrap_or(now as f64))?;
     let mut r = row(&[("id", json!(id)), ("startedAt", json!(num_o(a, "startedAt").unwrap_or(now as f64))), ("title", a.get("title").cloned().unwrap_or(Value::Null))]);
     if let Some(cv) = a.get("conditionValues") {
         r.insert("conditionValues".into(), cv.clone());
     }
     if let Some(rid) = from {
         r.insert("routineId".into(), json!(rid));
-    }
-    if r["startedAt"].as_f64().is_some_and(|t| t > now as f64 + 60_000.0) && from.is_some() {
-        return Err(EngineError::invalid("startedAt is in the future"));
     }
     tx.put("sessions", r)
 }
@@ -103,14 +178,16 @@ pub fn register(st: &Store) {
         st.write("local", |tx| {
             let id = s(a, "sessionId")?;
             let patch = pick(obj(a, "patch").map(|p| Value::Object(p.clone())).as_ref().map_err(|e| e.clone())?, SESSION_PATCH);
-            tx.patch("sessions", id, patch)?;
+            update_session(tx, id, patch)?;
             Ok(Value::Null)
         })
     });
     w!("session.end", |st, a| {
         st.write("local", |tx| {
-            let ended = num_o(a, "endedAt").unwrap_or(tx.now as f64);
-            tx.patch("sessions", s(a, "sessionId")?, row(&[("endedAt", json!(ended))]))?;
+            let id = s(a, "sessionId")?;
+            let sess = tx.get_live("sessions", id)?.ok_or_else(|| EngineError::not_found("sessions", id))?;
+            let ended = end_of(tx, &sess, num_o(a, "endedAt"))?;
+            tx.patch("sessions", id, row(&[("endedAt", json!(ended))]))?;
             Ok(Value::Null)
         })
     });
@@ -119,7 +196,7 @@ pub fn register(st: &Store) {
         let input = a.get("input").cloned().unwrap_or(json!({}));
         let routine_updated = st.write("local", |tx| {
             let sess = tx.get_live("sessions", &sid)?.ok_or_else(|| EngineError::not_found("sessions", &sid))?;
-            let mut p = row(&[("endedAt", json!(num_o(&input, "endedAt").unwrap_or(tx.now as f64)))]);
+            let mut p = row(&[("endedAt", json!(end_of(tx, &sess, num_o(&input, "endedAt"))?))]);
             for k in ["title", "notes"] {
                 if let Some(v) = input.get(k) {
                     p.insert(k.into(), if v.as_str().is_some_and(|x| x.trim().is_empty()) { Value::Null } else { v.clone() });

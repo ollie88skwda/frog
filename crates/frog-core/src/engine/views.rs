@@ -247,18 +247,13 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
             "session" => {
                 let sid = s(a, "id")?;
                 let sm = session::summary(&v.src, env, sid).map_err(ve)?.ok_or_else(|| EngineError::not_found("sessions", sid))?;
-                let title = v.src.session(sid).and_then(|x| x.title.clone()).unwrap_or_else(|| "Workout".into());
-                Ok(json!({"kind": "session", "title": title, "lines": sm.prs.iter().map(|p| format!("{}: {}", p.exercise_name, p.hit.label)).collect::<Vec<_>>(),
-                    "stats": [{"label": "Sets", "value": sm.set_count.to_string()}, {"label": "Volume kg", "value": frog_domain::jsmath::num_to_string(sm.volume_kg.round())}, {"label": "Minutes", "value": (sm.duration_ms / 60_000).to_string()}]}))
+                j(super::share::session(&v.src, sid, &sm))
             }
             "records" => {
-                let r = progress::records_with(&v.prog, &v.src, env, Some(5)).map_err(ve)?;
-                Ok(json!({"kind": "records", "title": "Records", "lines": r.recent.iter().map(|x| x.exercise_name.clone()).collect::<Vec<_>>(), "stats": [{"label": "Records", "value": r.total.to_string()}]}))
+                let r = progress::records_with(&v.prog, &v.src, env, Some(usize::MAX)).map_err(ve)?;
+                j(super::share::records(&v.src, &r))
             }
-            _ => {
-                let bw = crate::views::common::latest_bodyweight(&v.src);
-                Ok(json!({"kind": "measures", "title": "Measures", "lines": [], "stats": bw.map(|b| vec![json!({"label": "Bodyweight kg", "value": frog_domain::jsmath::num_to_string(b)})]).unwrap_or_default()}))
-            }
+            _ => j(super::share::measures(&v.src)),
         }
     });
 

@@ -3,6 +3,7 @@
 //! can drive it with a `memory`/ureq transport without the Swift side.
 pub mod views;
 pub mod plan;
+mod share;
 mod online;
 use crate::store::db::OpenOpts;
 use crate::store::{EngineError, Store};
