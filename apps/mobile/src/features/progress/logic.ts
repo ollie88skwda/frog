@@ -2,7 +2,7 @@ import type { Finding, FindingsView } from "../../engine/types";
 
 /** The month a report link asked for. With none, the last finished month (Today announces that one), else the newest. */
 export const pickMonth = (asked: string | undefined, months: string[], current: string) =>
-  asked && /^\d{4}-\d{2}$/.test(asked) ? asked : (months.find((m) => m < current) ?? months[0]);
+  asked === "latest" ? months[0] : asked && /^\d{4}-\d{2}$/.test(asked) ? asked : (months.find((m) => m < current) ?? months[0]);
 
 /** `list` is newest first. Where the arrows go from `sel`; undefined hides that arrow. */
 export function neighbours<T extends string | number>(list: T[], sel: T): { older?: T; newer?: T } {

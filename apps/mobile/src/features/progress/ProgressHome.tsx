@@ -134,7 +134,7 @@ export function ProgressHome() {
                   <NavItem testID="progress-records" icon={Trophy} title="Records" onPress={() => router.push("/records")} />
                   <NavItem testID="progress-segment-coach" icon={Lightbulb} title="Coach suggestions" value={coach ? String(coach) : undefined} onPress={() => open("coach")} />
                   <NavItem testID="progress-segment-lab" icon={Flask} title="Findings" sub="Sleep, food and stress" onPress={() => open("lab")} />
-                  <NavItem testID="progress-monthly" icon={CalendarBlank} title="Reports" sub="Month and year" onPress={() => router.push("/reports/monthly")} />
+                  <NavItem testID="progress-monthly" icon={CalendarBlank} title="Reports" sub="Month and year" onPress={() => router.push({ pathname: "/reports/monthly", params: { month: "latest" } })} />
                 </NavGroup>
               </>
             )}

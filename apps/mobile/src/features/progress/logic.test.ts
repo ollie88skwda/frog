@@ -7,6 +7,7 @@ test("a report opens the month asked for, else the last finished one", () => {
   expect(pickMonth("2026-10", months, "2026-12")).toBe("2026-10");
   expect(pickMonth(undefined, months, "2026-12")).toBe("2026-11");
   expect(pickMonth(undefined, ["2026-12"], "2026-12")).toBe("2026-12");
+  expect(pickMonth("latest", months, "2026-12")).toBe("2026-12");
   expect(pickMonth("junk", [], "2026-12")).toBeUndefined();
 });
 
