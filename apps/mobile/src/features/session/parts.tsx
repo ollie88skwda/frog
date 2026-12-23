@@ -175,7 +175,7 @@ export function RestBar({ startedAt, onSkip, onUndo }: { startedAt: number; onSk
 export function PrBar({ detail, onClose }: { detail: string; onClose: () => void }) {
   const { c } = useTheme();
   const close = useRef(onClose);
-  close.current = onClose;
+  useEffect(() => { close.current = onClose; }, [onClose]);
   useEffect(() => { const t = setTimeout(() => close.current(), 5000); return () => clearTimeout(t); }, [detail]);
   const text = detail ? `New record: ${detail.split("\n").map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join(", ")}` : "New record";
   return (

@@ -82,6 +82,7 @@ function Session({ view }: { view: SessionView }) {
   const [extra, setExtra] = useState<Record<Id, number>>(() => loadQueue(sid).extra);
   useEffect(() => saveQueue(sid, { warm: warmQ, extra }), [sid, warmQ, extra]);
   const rulerWeight = useRef<Record<Id, number | null>>({});
+  const [sheetKg, setSheetKg] = useState<number | null>(null);
   const [apply, setApply] = useState<{ n: number; values: Record<string, number | null> }>({ n: 0, values: {} });
   const [restAt, setRestAt] = useState<number | null>(null);
   const restMeasured = useRef<number | null>(null);
@@ -264,8 +265,12 @@ function Session({ view }: { view: SessionView }) {
       switch (k) {
         case "setup": swapSheet("setup"); return;
         case "machine": swapSheet("machine"); return;
-        case "warmup": swapSheet("warmup"); return;
-        case "plates": swapSheet("plates"); return;
+        case "warmup": case "plates": {
+          // what is on the ruler for that exercise; last time's weight if it has not been on screen
+          const onRuler = rulerWeight.current[b.id];
+          setSheetKg(onRuler !== undefined ? unitToKg(onRuler, blockUnit(b, view.units.weight)) : b.prefill.weightKg ?? b.ghost[0]?.weightKg ?? null);
+          swapSheet(k); return;
+        }
         case "rest": swapSheet("rest"); return;
         case "more": swapSheet("more"); return;
         case "swap": setPicker("swap"); close(); return;
@@ -348,8 +353,6 @@ function Session({ view }: { view: SessionView }) {
     const n = blocks.findIndex((b) => b.id === to);
     if (n >= 0) setIdx(n);
   };
-  // What is on the ruler for the exercise on screen; the engine's last-time prefill otherwise.
-  const weightNow = (b: SessionBlockView) => (rulerWeight.current[b.id] !== undefined ? unitToKg(rulerWeight.current[b.id], blockUnit(b, view.units.weight)) : b.prefill.weightKg ?? b.ghost[0]?.weightKg ?? null);
 
   const stats = (() => {
     if (!logged) return null;
@@ -425,8 +428,8 @@ function Session({ view }: { view: SessionView }) {
       <ExerciseMenuSheet visible={sheet === "menu"} block={menuBlock} onClose={() => setSheet(null)} onAction={action} />
       <MoreSettingsSheet visible={sheet === "more"} block={menuBlock} view={view} onClose={() => setSheet(null)} onSides={setSides} onUnit={setUnit} onSuperset={setSuperset} />
       <SetupSheet visible={sheet === "setup"} block={menuBlock} onClose={() => setSheet(null)} />
-      <WarmupSheet visible={sheet === "warmup"} startKg={weightNow(menuBlock)} queued={(warmQ[menuBlock.id] ?? []).length} unit={blockUnit(menuBlock, view.units.weight)} onClose={() => setSheet(null)} onApply={warmApply} />
-      <PlateSheet visible={sheet === "plates"} view={view} weightKg={weightNow(menuBlock)} unit={blockUnit(menuBlock, view.units.weight)} onClose={() => setSheet(null)} />
+      <WarmupSheet visible={sheet === "warmup"} startKg={sheetKg} queued={(warmQ[menuBlock.id] ?? []).length} unit={blockUnit(menuBlock, view.units.weight)} onClose={() => setSheet(null)} onApply={warmApply} />
+      <PlateSheet visible={sheet === "plates"} view={view} weightKg={sheetKg} unit={blockUnit(menuBlock, view.units.weight)} onClose={() => setSheet(null)} />
       <RestSheet visible={sheet === "rest"} block={menuBlock} onClose={() => setSheet(null)} />
       <MachineAttachSheet visible={sheet === "machine"} title="Machine" currentId={menuBlock.exercise.machineId} onClose={() => setSheet(null)} onAttach={attachMachine} />
       <SetMenuSheet visible={!!setMenu} set={setMenu} block={block} view={view} onClose={() => setSetMenu(null)} />
