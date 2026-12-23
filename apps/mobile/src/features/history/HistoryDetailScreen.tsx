@@ -199,8 +199,8 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
       </Sheet>
 
       <SetEditSheet entry={setSheet} units={d.units} onClose={() => setSetSheet(null)}
-        onSave={(patch) => { if (Object.keys(patch).length) attempt(() => call("set.update", { setId: setSheet!.set.id, patch })); setSetSheet(null); }}
-        onDelete={() => deleteSet(setSheet!.set.id, setSheet!.n)} />
+        onSave={(setId, patch) => { if (Object.keys(patch).length) attempt(() => call("set.update", { setId, patch })); setSetSheet(null); }}
+        onDelete={deleteSet} />
       <ExercisePicker visible={picker} onClose={() => setPicker(false)} onPick={(e) => { setPicker(false); attempt(() => call("session.addExercise", { sessionId: id, exerciseId: e.id })); }} />
 
       <Sheet visible={saveRoutine} onClose={() => setSaveRoutine(false)} title="Save as routine"
@@ -356,7 +356,7 @@ function PhotoImg({ path, i }: { path: string; i: number }) {
 }
 
 /** Correct a logged set with the workout's own controls. The trash is up top, away from Save. */
-function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { set: SetRow; n: number; type: string } | null; units: HistoryDetailView["units"]; onClose: () => void; onSave: (p: ReturnType<typeof setPatch>) => void; onDelete: () => void }) {
+function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { set: SetRow; n: number; type: string } | null; units: HistoryDetailView["units"]; onClose: () => void; onSave: (setId: Id, p: ReturnType<typeof setPatch>) => void; onDelete: (setId: Id, n: number) => void }) {
   const [v, setV] = useState<LoggerValues>({});
   const [sel, setSel] = useState<FieldKey>("weight");
   const [typing, setTyping] = useState(false);
@@ -374,8 +374,8 @@ function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { se
   const name = !entry ? "" : `${entry.n > 0 ? `Set ${entry.n}` : "Warm-up"}${entry.set.side ? `, ${entry.set.side}` : ""}`;
   return (
     <Sheet visible={entry != null} onClose={onClose} title={name} scroll
-      footer={<Button testID="set-edit-save" full label="Save" kind="fern" onPress={() => entry && onSave(setPatch(entry.set, v, units.weight, units.distance))} />}>
-      <IconButton testID="set-edit-delete" icon={Trash} label="Delete set" onPress={onDelete} />
+      footer={<Button testID="set-edit-save" full label="Save" kind="fern" onPress={() => entry && onSave(entry.set.id, setPatch(entry.set, v, units.weight, units.distance))} />}>
+      <IconButton testID="set-edit-delete" icon={Trash} label="Delete set" onPress={() => entry && onDelete(entry.set.id, entry.n)} />
       <TextScaleCap value={1.2}>
         <SetValues resetKey={key ?? ""} fields={fields} values={v} unit={units.weight} distanceUnit={units.distance} selected={sel} typing={typing} compact={height < 700}
           onSelect={setSel} onTyping={setTyping} onAdjust={(f, n) => setV((old) => ({ ...old, [f]: n }))} />

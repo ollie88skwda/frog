@@ -2,13 +2,13 @@
 import { NavGroup, Stepper } from "../../ui";
 
 export const dayLabel = (ms: number) => new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
-const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const minutes = (ms: number) => String(new Date(ms).getMinutes()).padStart(2, "0");
 
 export function Started({ startedAt, past, onShift }: { startedAt: number; past: boolean; onShift: (min: number) => void }) {
   return (
     <NavGroup title={past ? `Started ${dayLabel(startedAt)}` : "Started"}>
-      <Stepper testID="details-start" label="Time" value={time(startedAt)} onMinus={() => onShift(-5)} onPlus={() => onShift(5)} />
       <Stepper testID="details-start-hour" label="Hour" value={new Date(startedAt).toLocaleTimeString([], { hour: "numeric" })} onMinus={() => onShift(-60)} onPlus={() => onShift(60)} />
+      <Stepper testID="details-start" label="Minutes" value={minutes(startedAt)} onMinus={() => onShift(-5)} onPlus={() => onShift(5)} />
     </NavGroup>
   );
 }

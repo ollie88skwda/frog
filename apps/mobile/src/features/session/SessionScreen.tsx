@@ -178,7 +178,7 @@ function Session({ view }: { view: SessionView }) {
       <Shell>
         <TopBar clock={clock} position={null} onClose={() => router.back()} onOverview={() => setSheet("overview")} onFinish={finish} />
         <EmptyState title="No exercises yet" body="Add your first exercise to start logging." />
-        <View style={{ alignItems: "center" }}><Button testID="session-add-exercise" label="Add exercise" kind="fern" icon={<Plus size={20} color={c.onAction} />} onPress={() => setPicker("add")} /></View>
+        <View style={{ alignItems: "center" }}><Button testID="session-add-exercise" label="Add exercise" kind="fern" style={{ alignSelf: "center" }} icon={<Plus size={20} color={c.onAction} />} onPress={() => setPicker("add")} /></View>
         <Chrome {...{ view, picker, setPicker, sheet, setSheet, call, toast, blocks, setIdx }} paused={!!pausedAt} onTogglePause={togglePause} onDiscard={discard} />
       </Shell>
     );
