@@ -7,6 +7,7 @@ appId: com.olivernguyen.frog
 - tapOn: {id: you-settings}
 - tapOn: {id: settings-open-account}
 - tapOn: {id: settings-sign-out}
+- tapOn: {text: "Sign out", index: 1} # the "Sign out?" confirm
 - assertVisible: {id: signout-warning, text: '.*3.*'}
 - tapOn: {id: signout-force}
 - assertVisible: {id: screen-auth}

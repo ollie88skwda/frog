@@ -3,8 +3,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
 import { useCall } from "../../engine";
-import { Text, MenuRow } from "../../ui";
-import { Section } from "../settings/ui";
+import { Text, MenuRow, NavGroup } from "../../ui";
 import { errMsg } from "../plan/parts";
 import { measurementsCsv, setsCsv } from "./csv";
 
@@ -38,11 +37,13 @@ export function ExportSection() {
     } finally { setBusy(null); }
   }
   return (
-    <Section title="Export" hint="Everything stays yours. Weights are exported in kg, distances in meters, measurements in cm." testID="settings-export">
-      <MenuRow testID="export-json" label={busy === "json" ? "Preparing…" : "Export everything (JSON)"} onPress={() => void run("json")} />
-      <MenuRow testID="export-sets-csv" label={busy === "sets" ? "Preparing…" : "Export sets (CSV)"} onPress={() => void run("sets")} />
-      <MenuRow testID="export-measurements-csv" label={busy === "measurements" ? "Preparing…" : "Export measurements (CSV)"} onPress={() => void run("measurements")} />
-      {error ? <Text tone="danger" testID="export-error" accessibilityRole="alert">{error}</Text> : null}
-    </Section>
+    <>
+    <NavGroup testID="settings-export">
+      <MenuRow testID="export-json" label={busy === "json" ? "Preparing…" : "Everything (JSON)"} onPress={() => void run("json")} />
+      <MenuRow testID="export-sets-csv" label={busy === "sets" ? "Preparing…" : "Sets (CSV)"} onPress={() => void run("sets")} />
+      <MenuRow testID="export-measurements-csv" label={busy === "measurements" ? "Preparing…" : "Measurements (CSV)"} onPress={() => void run("measurements")} />
+    </NavGroup>
+    {error ? <Text tone="danger" testID="export-error" accessibilityRole="alert">{error}</Text> : null}
+    </>
   );
 }

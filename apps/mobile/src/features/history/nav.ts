@@ -7,3 +7,6 @@ export const openSession = (r: Router, id: Id) => r.push({ pathname: "/session",
 export const openHistory = (r: Router, id: Id, summary = false) => r.push({ pathname: "/history/[id]", params: summary ? { id, summary: "1" } : { id } });
 /** After finishing a session WP6 calls this: replaces the session modal with the saved workout + post-save summary. */
 export const openSummary = (r: Router, id: Id) => r.replace({ pathname: "/history/[id]", params: { id, summary: "1" } });
+
+/** iOS cannot present a screen or alert while a sheet is still closing. */
+export const AFTER_SHEET_MS = 450;

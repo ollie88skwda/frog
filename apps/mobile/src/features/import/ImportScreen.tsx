@@ -34,11 +34,12 @@ export function ImportScreen() {
   const [mapping, setMapping] = useState<CsvMapping>({});
   const [csvUnit, setCsvUnit] = useState<WeightUnit>(unit);
   const [error, setError] = useState<string | null>(null);
+  const [textError, setTextError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<ReviewSummary | null>(null);
   const [sleep, setSleep] = useState<{ map: Map<string, number>; applied: number | null } | null>(null);
 
-  function showDraft(d: ImportDraft) { setDraft(d); setError(null); }
+  function showDraft(d: ImportDraft) { setDraft(d); setError(null); setTextError(null); }
 
   // The paste box and its button are the end of the page: show both above the keyboard.
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -51,14 +52,14 @@ export function ImportScreen() {
   function readText() {
     if (!text.trim()) return;
     Keyboard.dismiss();
-    setFile(null); setSleep(null);
+    setFile(null); setSleep(null); setError(null); setTextError(null);
     const d = parseWorkoutText(text, { defaultUnit: unit });
-    if (d.sessions.length + d.routines.length === 0) { setError(NO_WORKOUT); return; }
+    if (d.sessions.length + d.routines.length === 0) { setTextError(NO_WORKOUT); return; }
     showDraft(d);
   }
 
   async function pickFile() {
-    setError(null); setSleep(null);
+    setError(null); setTextError(null); setSleep(null);
     setBusy(true);
     try {
       const r = await DocumentPicker.getDocumentAsync({
@@ -133,12 +134,13 @@ export function ImportScreen() {
     } catch (e) { setError(`Could not save sleep: ${e instanceof Error ? e.message : "unknown error"}`); }
   }
 
-  const goHistory = () => router.replace("/history");
+  // back to the History already open, if there is one, so Back does not show it twice
+  const goHistory = () => router.dismissTo("/history");
 
   if (done) {
     const r: ImportResult = done.sessions;
     return (
-      <Page fallback="/plan" title="Import" testID="screen-import">
+      <Page fallback="/you" title="Import workouts" testID="screen-import">
         <Card><View testID="import-done" style={{ gap: 8 }}>
           <Text variant="heading">Imported</Text>
           <Text tone="secondary">
@@ -161,35 +163,30 @@ export function ImportScreen() {
   ) : null;
   const errorEl = error ? <Text testID="import-error" tone="danger" variant="label">{error}</Text> : null;
 
+  // one Back returns to the file step and keeps the screen
   if (draft) {
     return (
-      <Page fallback="/plan" title="Import" testID="screen-import">
-        {mappingEl}
-        {errorEl}
-        <Review draft={draft} onDraftChange={setDraft} onCancel={() => { setDraft(null); setFile(null); }} onDone={setDone} />
-      </Page>
+      <Review draft={draft} top={<>{mappingEl}{errorEl}</>} onDraftChange={setDraft} onBack={() => { setDraft(null); setFile(null); }} onDone={setDone} />
     );
   }
 
   return (
-    <Page fallback="/plan" scrollRef={scroller} title="Import" testID="screen-import">
+    <Page fallback="/you" scrollRef={scroller} title="Import workouts" testID="screen-import">
       <Card style={{ gap: 12 }}>
-        <Text variant="heading">From another app</Text>
-        <Text variant="label" tone="secondary">Export your data in Hevy, Strong, Fitbod, JEFIT or Frog, then choose that file here. Screenshots, PDFs, spreadsheets and Fitbit sleep files work too.</Text>
+        <Text variant="label" tone="secondary">Hevy, Strong, Fitbod, JEFIT, Frog, screenshots, PDF, spreadsheets, Fitbit sleep</Text>
         <Button label="Choose a file" kind="fern" full loading={busy} onPress={() => void pickFile()} testID="import-file-btn" />
       </Card>
       {errorEl}
       {mappingEl}
       <Card style={{ gap: 12 }}>
         <Text variant="heading">Paste text</Text>
-        <Text variant="label" tone="secondary">Paste a workout from any app or your notes. On iPhone, press and hold text in a screenshot and tap Copy (Live Text), then paste it here.</Text>
-        <Text variant="label" tone="secondary">One lift per line, its sets below it: &ldquo;Bench Press&rdquo;, then &ldquo;100 kg x 8&rdquo;.</Text>
         <TextInput
           testID="import-text" onFocus={() => { typing.current = true; }} onBlur={() => { typing.current = false; }} accessibilityLabel="Workout text" multiline value={text} onChangeText={setText}
-          placeholder="Paste here" placeholderTextColor={c.text2} autoCapitalize="none" autoCorrect={false}
+          placeholder={"Bench Press\n100 kg x 8"} placeholderTextColor={c.text2} autoCapitalize="none" autoCorrect={false}
           style={{ minHeight: 112, textAlignVertical: "top", backgroundColor: c.bg, color: c.text, borderRadius: radius.md, padding: 12, fontSize: 14, fontFamily: fontFamily.regular }}
         />
         <Button label="Read text" kind="ghost" full disabled={!text.trim()} onPress={readText} testID="import-read-text" />
+        {textError ? <Text testID="import-error" tone="danger" variant="label" accessibilityRole="alert">{textError}</Text> : null}
       </Card>
       {sleep ? (
         <Card style={{ gap: 8 }}>
@@ -200,7 +197,7 @@ export function ImportScreen() {
           </View>
         </Card>
       ) : null}
-      <Text variant="caption" tone="secondary">Files and text are read on this device. Nothing is sent or saved until you review and tap Import.</Text>
+      <Text variant="caption" tone="secondary">Read on this phone. Nothing is saved until you tap Import.</Text>
     </Page>
   );
 }

@@ -1,11 +1,11 @@
-import { Flame, Medal, ShareNetwork, Trophy, X } from "phosphor-react-native";
+import { Flame, Medal, ShareNetwork, Trophy } from "phosphor-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type Id } from "../../engine";
 import { radius, useTheme } from "../../theme";
 import { plainWords } from "../words";
-import { Button, Card, IconButton, ListName, Text, useModalGate } from "../../ui";
+import { Button, Card, ListName, Text, useModalGate } from "../../ui";
 import { fmtDate, fmtDuration, fmtVolume, fmtWeight, liftDone, nth } from "./format";
 import { SharePanel } from "./SharePanel";
 
@@ -32,9 +32,8 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
   return (
     <Modal visible={gated} animationType="slide" onRequestClose={onDismiss}>
       <View testID="post-save-summary" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top, paddingBottom: bottom }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, minHeight: 56 }}>
+        <View style={{ justifyContent: "center", paddingHorizontal: 20, minHeight: 56 }}>
           <Text variant="heading">Nice work</Text>
-          <IconButton testID="summary-dismiss" icon={X} label="Dismiss" onPress={onDismiss} />
         </View>
         <ScrollView ref={scroller} horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ flex: 1 }}
           onMomentumScrollEnd={(e) => setActive(Math.round(e.nativeEvent.contentOffset.x / width))}>
@@ -64,7 +63,7 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
                     </View>
                   ) : null}
                   {sum?.routineUpdated ? <Text tone="secondary" testID="summary-routine-updated">Routine targets updated from this workout.</Text> : null}
-                  {share ? <SharePanel sessionId={sessionId} filename={`workout-${ordinal}`} testID="share-slide-hero" />
+                  {share ? <SharePanel sessionId={sessionId} filename={`workout-${ordinal}`} testID="share-slide-hero" auto />
                     : <Button testID="summary-share" full kind="ghost" label="Share" icon={<ShareNetwork size={20} color={c.text} />} onPress={() => setShare(true)} />}
                 </>
               ) : k === "plan" ? (
