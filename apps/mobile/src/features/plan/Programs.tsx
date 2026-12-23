@@ -77,7 +77,7 @@ export function ProgramDetailScreen({ programKey }: { programKey: string }) {
             <Pill label={p.level} /><Pill label={p.goal} /><Pill label={p.equipment} /><Pill label={`${p.days}×/week`} /><Pill label={`${p.minutes} min`} />
           </View>
           <Text>{p.description}</Text>
-          <Text tone="secondary">Frog builds this from your own library, so the routines use exercises you have. Prefer a guided plan? Build from a template instead.</Text>
+          <Text tone="secondary">Saving this program isn't on the phone yet. You can build your own from a template.</Text>
           <Button testID="program-use-template" label="Build from a template" kind="fern" onPress={() => router.replace("/programs/build")} />
         </>
       ) : <EmptyState title="Program not found" />}

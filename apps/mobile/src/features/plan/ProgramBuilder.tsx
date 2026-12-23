@@ -224,7 +224,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
         )) : null}
         {preview?.kind === "template" && preview.fitPatch.length ? <Button testID="fit-minutes" label={`Trim to ${answers.minutes} min`} kind="fern" onPress={() => { apply(preview.fitPatch.reduce((acc, o) => upsert(acc, o), overrides)); setHeadsUp(false); }} /> : null}
       </Sheet>
-      <Sheet visible={!!slotMenu} onClose={() => setSlotMenu(null)} title={slotMenu?.slot.exerciseName ?? "Exercise"}>
+      <Sheet scroll visible={!!slotMenu} onClose={() => setSlotMenu(null)} title={slotMenu?.slot.exerciseName ?? "Exercise"}>
         {slotMenu ? <>
           <Text variant="label" tone="secondary" weight="regular">{slotMenu.slot.why ? plainWords(slotMenu.slot.why) : rx(slotMenu.slot)}</Text>
           <MenuRow testID="slot-swap" label="Swap" onPress={() => { const m = slotMenu; setSlotMenu(null); setSwapList(attempt(() => call("program.swapOptions", { ...args, session: m.session, slot: m.slot.slot })) ?? []); setSwap(m); }} />

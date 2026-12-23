@@ -1,13 +1,13 @@
 "use no memo";
 import { useRouter } from "expo-router";
-import { Plus, X } from "phosphor-react-native";
+import { DotsThree, Plus, X } from "phosphor-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useCall, useEngine, useEngineInstance, type MachineSetting } from "../../engine";
 import { useTheme, edge, radius } from "../../theme";
-import { Button, confirmDestructive, EmptyState, IconButton, ListName, Page, Sheet, Text, TextField, useUnsavedGuard } from "../../ui";
+import { Button, confirmDestructive, EmptyState, IconButton, ListName, MenuRow, Page, Sheet, Text, TextField, useUnsavedGuard } from "../../ui";
 import { num } from "../plan/format";
 import { useAttempt } from "../plan/parts";
 import { useMediaUrl } from "../media/useMediaUrl";
@@ -73,6 +73,7 @@ export function MachineEditScreen({ id }: { id: string }) {
     setSeeded(true); setName(m.name); setBrand(m.brand ?? ""); setNotes(m.notes ?? "");
     setSettings((m.settings ?? []).map((s) => ({ label: s.label, value: s.value != null ? String(s.value) : "" })));
   }, [m, seeded]);
+  const [menu, setMenu] = useState(false);
   const stored = m && seeded ? JSON.stringify([m.name, m.brand ?? "", m.notes ?? "", (m.settings ?? []).map((x) => ({ label: x.label, value: x.value != null ? String(x.value) : "" }))]) : null;
   const guard = useUnsavedGuard(stored != null && JSON.stringify([name, brand, notes, settings]) !== stored);
   if (!m) return <Page fallback="/plan" testID="machine-edit-screen" title="Machine"><EmptyState title="Machine not found" /></Page>;
@@ -89,7 +90,8 @@ export function MachineEditScreen({ id }: { id: string }) {
     onConfirm: () => { if (attempt(() => (call("machine.delete", { id }), true), "Couldn't delete it.")) { guard.allow(); router.back(); } },
   });
   return (
-    <Page fallback="/plan" testID="machine-edit-screen" title={m.name} footer={<Button testID="machine-save" label="Save machine" kind="fern" full onPress={save} />}>
+    <Page fallback="/plan" testID="machine-edit-screen" title={m.name} footer={<Button testID="machine-save" label="Save machine" kind="fern" full onPress={save} />}
+      right={<IconButton testID="machine-more" icon={DotsThree} label={`More options for ${m.name}`} onPress={() => setMenu(true)} />}>
       <View style={{ gap: 8 }}>
         {m.photoPath && photo ? <Image testID="machine-photo" source={{ uri: photo }} accessibilityLabel={`${m.name} photo`} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 12 }} contentFit="cover" /> : m.photoPath ? <Text tone="secondary">Loading photo…</Text> : null}
         {photoErr ? <Text testID="machine-photo-error" tone="danger">{photoErr}</Text> : null}
@@ -110,7 +112,9 @@ export function MachineEditScreen({ id }: { id: string }) {
       ))}
       <Button testID="machine-add-setting" label="Add setting" kind="ghost" onPress={() => setSettings((l) => [...l, { label: "", value: "" }])} />
       <TextField testID="machine-notes" label="Notes" value={notes} onChangeText={setNotes} multiline style={{ minHeight: 72, textAlignVertical: "top" }} />
-      <Button testID="machine-delete" label="Delete machine" kind="danger" full onPress={remove} />
+      <Sheet visible={menu} onClose={() => setMenu(false)} title={m.name}>
+        <MenuRow testID="machine-delete" label="Delete machine" danger onPress={() => { setMenu(false); remove(); }} />
+      </Sheet>
     </Page>
   );
 }

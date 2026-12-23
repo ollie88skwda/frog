@@ -134,11 +134,11 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
         ) : null}
       </ScrollView>
 
-      <Sheet visible={more} onClose={onCloseMore} title="Routines">
+      <Sheet scroll visible={more} onClose={onCloseMore} title="Routines">
         <MenuRow testID="routines-menu-folder" label="New folder" onPress={() => { onCloseMore(); newFolderSheet(null); }} />
         <MenuRow testID="routines-menu-reorder" label="Reorder" sub="Drag routines and folders" onPress={() => { onCloseMore(); onReorder(); }} />
       </Sheet>
-      <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menuName}>
+      <Sheet scroll visible={!!menu} onClose={() => setMenu(null)} title={menuName}>
         <MenuRow testID="routine-menu-edit" label="Edit" onPress={() => { setMenu(null); if (menuId) router.push(`/routines/${menuId}`); }} />
         <MenuRow testID="routine-menu-duplicate" label="Duplicate" onPress={() => { setMenu(null); if (menuId) attempt(() => call("routine.duplicate", { routineId: menuId }), "Couldn't duplicate."); }} />
         <MenuRow testID="routine-menu-move" label="Move to folder" onPress={() => { setMoving(menu); setMenu(null); }} />
@@ -151,7 +151,7 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
         ))}
         <MenuRow testID="move-new-folder" label="New folder…" onPress={() => { const mid = moving?.routine?.id ?? null; setMoving(null); newFolderSheet(mid); }} />
       </Sheet>
-      <Sheet visible={!!folderMenu} onClose={() => setFolderMenu(null)} title={folderMenu?.name}>
+      <Sheet scroll visible={!!folderMenu} onClose={() => setFolderMenu(null)} title={folderMenu?.name}>
         <MenuRow testID="folder-menu-new-routine" label="New routine here" onPress={() => { const fid = folderMenu!.id; setFolderMenu(null); router.push({ pathname: "/routines/new", params: { folder: fid } }); }} />
         <MenuRow testID="folder-menu-rename" label="Rename folder" onPress={() => startRename(folderMenu!)} />
         <MenuRow testID="folder-menu-delete" label="Delete folder" danger onPress={() => { const f = folderMenu!; setFolderMenu(null); deleteFolder(f); }} />
