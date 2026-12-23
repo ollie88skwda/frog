@@ -110,12 +110,13 @@ fn setup_notes_and_a_machine_keep_the_lift_whole() {
     log(&st, &b1, 0, Value::Null, 80.0);
     c(&st, "exercise.fork", json!({"id": ex, "patch": {"notes": "Seat 4"}, "sessionExerciseId": b1["id"]}));
     finish(&st, &s1);
-    let (_, b2) = start(&st, &rb);
+    let (s2, b2) = start(&st, &rb);
     assert_eq!(b2["ghost"][0]["weightKg"], 80.0);
     let cur = b2["exercise"]["id"].as_str().unwrap();
     assert_eq!(c(&st, "exercise.get", json!({"id": cur}))["notes"], "Seat 4");
     let m = sid(&c(&st, "machine.create", json!({"input": {"name": "Rack"}})));
     c(&st, "exercise.update", json!({"id": cur, "patch": {"machineId": m}})); // his copy now, so no second one
+    c(&st, "session.delete", json!({"sessionId": s2}));
     let (_, b3) = start(&st, &ra);
     assert_eq!((&b3["machine"]["name"], &b3["ghost"][0]["weightKg"]), (&json!("Rack"), &json!(80.0)));
 }

@@ -525,7 +525,6 @@ pub fn get_with(cache: &Cache, src: &dyn ViewSource, env: &ViewEnv, segment: &st
             let min_at = sc.first().map_or(0, |x| x.started_at);
             let lifts = main_lifts(&sc)
                 .into_iter()
-                .take(12)
                 .map(|id| {
                     let ls = lift_series(&h.history, &id);
                     let v = lift_verdict(&ls);
@@ -579,7 +578,7 @@ pub fn get_with(cache: &Cache, src: &dyn ViewSource, env: &ViewEnv, segment: &st
         "effort" => {
             let sc = scope_sessions(&h, range, now);
             let (cov, n) = rir_coverage(&sc);
-            let lifts: Vec<Value> = main_lifts(&sc).into_iter().take(10).map(|id| json!({"exerciseId": id, "name": h.name(&id), "rirs": last_rirs(&h.history, &id, 6)})).collect();
+            let lifts: Vec<Value> = main_lifts(&sc).into_iter().map(|id| json!({"exerciseId": id, "name": h.name(&id), "rirs": last_rirs(&h.history, &id, 6)})).collect();
             Ok(ProgressView::Effort { range: range_s, extra: json!({"coverage": cov, "n": n, "lifts": lifts}) })
         }
         "body" => {

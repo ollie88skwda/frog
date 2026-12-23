@@ -42,7 +42,9 @@ fn session_view_parity() {
         let blocks: Vec<Value> = v.blocks.iter().map(|b| {
             // raw read matches the web; the session view drops warm-ups on purpose (see views_prefill_rir.rs)
             let ghost = serde_json::to_value(session::ghost(&src, &b.exercise.id, &b.id, None)).unwrap();
-            json!({"id": b.id, "ghost": ghost, "nudge": b.nudge, "of": b.prefill.of, "done": b.prefill.done, "pr": serde_json::to_value(&b.pr).unwrap()})
+            // the phone capitalizes the note; the web writes it lower case
+            let nudge = b.nudge.as_ref().map(|n| n.to_lowercase());
+            json!({"id": b.id, "ghost": ghost, "nudge": nudge, "of": b.prefill.of, "done": b.prefill.done, "pr": serde_json::to_value(&b.pr).unwrap()})
         }).collect();
         // compare ghost with otherSide null normalised; plan compared separately below
         let mut got = json!({"blocks": blocks, "resumeBlockIndex": v.resume_block_index});

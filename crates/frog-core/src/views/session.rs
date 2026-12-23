@@ -15,6 +15,8 @@ use super::common::*;
 use super::source::*;
 use super::types::*;
 use frog_domain::domain::e1rm::{e1rm_of_set, round_e1rm_display, session_e1rm, RirInput};
+use frog_domain::domain::streak::local_date_key;
+use frog_domain::tz::Tz;
 use frog_domain::domain::units::format_weight;
 use frog_domain::domain::volume::{count_sets, session_volume_kg, CountableSet, VolumeBlock, VolumeOptions, VolumeSet};
 use frog_domain::records::records::{compute_records, RecordsOptions};
@@ -161,9 +163,15 @@ fn group_sets<'a>(sets: &[&'a SetLog]) -> Vec<Vec<&'a SetLog>> {
     groups
 }
 
-fn prior_blocks<'a>(src: &'a dyn ViewSource, exercise_id: &str, exclude: &str, routine_id: Option<&str>) -> Vec<&'a SessionExercise> {
+/// Blocks of a lift, newest workout first. A workout logged later for an earlier day stays in date order.
+fn newest_first<'a>(src: &'a dyn ViewSource, exercise_id: &str) -> Vec<&'a SessionExercise> {
     let mut cands = src.blocks_of_exercise(exercise_id);
-    cands.sort_by(|a, b| b.created_at.cmp(&a.created_at).then(b.id.cmp(&a.id)));
+    cands.sort_by_cached_key(|b| std::cmp::Reverse((src.session(&b.session_id).map_or(0, |s| s.started_at), b.created_at, b.id.clone())));
+    cands
+}
+
+fn prior_blocks<'a>(src: &'a dyn ViewSource, exercise_id: &str, exclude: &str, routine_id: Option<&str>) -> Vec<&'a SessionExercise> {
+    let mut cands = newest_first(src, exercise_id);
     cands.retain(|b| {
         b.id != exclude
             && match routine_id {
@@ -180,8 +188,7 @@ fn latest_prior_block<'a>(src: &'a dyn ViewSource, exercise_id: &str, exclude: &
 
 /// Most recent RIR the user ever logged for this exercise (working sets, newest block first, last set first).
 fn history_rir(src: &dyn ViewSource, exercise_id: &str, exclude_block: &str) -> Option<f64> {
-    let mut cands = src.blocks_of_exercise(exercise_id);
-    cands.sort_by(|a, b| b.created_at.cmp(&a.created_at).then(b.id.cmp(&a.id)));
+    let cands = newest_first(src, exercise_id);
     cands.into_iter().filter(|b| b.id != exclude_block).find_map(|b| {
         src.sets_of_block(&b.id).into_iter().rev().filter(|s| s.set_type != "warmup").find_map(|s| rir_of(s))
     })
@@ -226,8 +233,7 @@ fn ghost_sets(sets: &[&SetLog]) -> Vec<GhostSet> {
 }
 
 fn last_note(src: &dyn ViewSource, exercise_id: &str, exclude: &str) -> Option<String> {
-    let mut c: Vec<&SessionExercise> = src.blocks_of_exercise(exercise_id).into_iter().filter(|b| b.id != exclude && b.note.is_some()).collect();
-    c.sort_by(|a, b| b.created_at.cmp(&a.created_at).then(b.id.cmp(&a.id)));
+    let c: Vec<&SessionExercise> = newest_first(src, exercise_id).into_iter().filter(|b| b.id != exclude && b.note.is_some()).collect();
     c.first().and_then(|b| b.note.clone())
 }
 
@@ -325,7 +331,8 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
     let seed_n = if seeds.is_empty() { plan.as_ref().and_then(|p| p.sets).unwrap_or(0.0) as usize } else { seeds.iter().filter(|s| s.set_type != "warmup").count() };
     let of = planned_set_count(seed_n) as i64;
     let working: Vec<&&SetLog> = sets_rows.iter().filter(|s| s.set_type != "warmup").collect();
-    let nudge = drift_nudge(&working.iter().map(|s| (rir_of(s), s.planned_rir_min, s.planned_rir_max)).collect::<Vec<_>>());
+    let nudge = drift_nudge(&working.iter().map(|s| (rir_of(s), s.planned_rir_min, s.planned_rir_max)).collect::<Vec<_>>())
+        .map(|n| frog_domain::coach::phone_text::sentence_case(&n));
     let prefill = {
         let next_no = sets_rows.iter().map(|s| s.set_no + 1).max().unwrap_or(0);
         // a warm-up is only the source when there is no working set, last time or plan to go by
@@ -377,7 +384,13 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
 }
 
 pub fn active(src: &dyn ViewSource) -> Option<SessionRow> {
-    src.sessions().iter().filter(|s| s.ended_at.is_none()).max_by_key(|s| s.started_at).map(session_row)
+    src.sessions().iter().filter(|s| s.ended_at.is_none()).max_by_key(|s| (s.started_at, s.created_at, s.id.as_str())).map(session_row)
+}
+
+/// Entered for an earlier local day: the start is on a day before the one the workout was created on, by more than
+/// a late-night nudge (6 h). A live workout that runs past midnight was created when it started, so never matches.
+pub fn finish_needs_ended_at(started_at: i64, created_at: i64, tz: &Tz) -> bool {
+    created_at - started_at > 6 * 3_600_000 && local_date_key(started_at, tz) < local_date_key(created_at, tz)
 }
 
 pub fn get(src: &dyn ViewSource, env: &ViewEnv, session_id: &str) -> VResult<Option<SessionView>> {
@@ -407,6 +420,7 @@ pub fn get(src: &dyn ViewSource, env: &ViewEnv, session_id: &str) -> VResult<Opt
         conditions: condition_defs(src, true), set_metrics,
         media: media.iter().map(|m| SessionMediaOut { id: m.id.clone(), session_id: m.session_id.clone(), path: m.path.clone(), position: m.position, media_type: m.media_type.clone(), created_at: m.created_at, updated_at: m.updated_at, deleted_at: m.deleted_at }).collect(),
         resume_block_index: resume_block_index(&resume), work_ms, live_records: true,
+        finish_needs_ended_at: s.ended_at.is_none() && finish_needs_ended_at(s.started_at, s.created_at, &env.tz),
     }))
 }
 

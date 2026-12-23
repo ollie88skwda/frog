@@ -69,7 +69,12 @@ fn engine_reads_equal_full_rebuild_over_200_random_writes() {
             }
             1 => { call("set.update", json!({"setId": sets[rng.below(sets.len())], "patch": {"weightKg": 10 + rng.below(200), "reps": 1 + rng.below(15)}})).unwrap(); }
             2 => { call("set.delete", json!({"setId": sets[rng.below(sets.len())]})).unwrap(); }
-            3 => { call("session.end", json!({"sessionId": sessions[rng.below(sessions.len())], "endedAt": 1_797_000_000_000i64 + rng.below(1_000_000) as i64})).unwrap(); }
+            3 => {
+                use frog_core::store::RowSource;
+                let id = sessions[rng.below(sessions.len())].clone();
+                let start = store.get("sessions", &id).unwrap().unwrap()["startedAt"].as_f64().unwrap() as i64;
+                call("session.end", json!({"sessionId": id, "endedAt": (start + rng.below(1_000_000) as i64).min(NOW)})).unwrap();
+            }
             4 => { if sessions.len() > 20 { call("session.delete", json!({"sessionId": sessions[rng.below(sessions.len())]})).unwrap(); } }
             _ => { // sync pull: server rewrites a set (and every 3rd: also inserts a new one) in an existing block
                 use frog_core::store::RowSource;

@@ -20,8 +20,8 @@ let idn = 0;
 const nid = (p = "id") => `${p}-0000-4000-8000-${String(++idn).padStart(12, "0")}`;
 const e1rm = (w: number, r: number) => w * (1 + r / 30);
 
-function fail(code: EngineErrorCode, op: string, message: string, kind: EngineError["kind"] = "invalid"): never {
-  const e: EngineError = { code, op, message, kind, retrySafe: kind !== "unknown", next: "Check the arguments against types.ts." };
+function fail(code: EngineErrorCode, op: string, message: string, kind: EngineError["kind"] = "invalid", detail?: EngineError["detail"]): never {
+  const e: EngineError = { code, op, message, kind, detail, retrySafe: kind !== "unknown", next: "Check the arguments against types.ts." };
   throw e;
 }
 
@@ -267,6 +267,31 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
   const conditions = (): ConditionDef[] =>
     db.metrics.filter((m) => m.scope === "session").map((m) => ({ metricId: m.id, name: m.name, type: m.type, unit: m.unit, tracked: db.tracked.get(m.id) ?? true }));
 
+  // ── the Rust store's start / edit / finish rules (store/ops_session.rs) ──
+  const openSession = (except?: Id) =>
+    live(db.sessions).filter((s) => s.endedAt == null && s.id !== except).sort((a, b) => b.startedAt - a.startedAt || b.createdAt - a.createdAt)[0] ?? null;
+  const refuseIfOpen = (op: string, except?: Id) => {
+    const open = openSession(except);
+    if (open) fail("SESSION_OPEN", op, "Another workout is still open.", "invalid", { openSessionId: open.id });
+  };
+  const checkStart = (op: string, start: Ms) => {
+    if (start > clock() + 60_000) fail("INVALID_ARGS", op, "The start can't be in the future.");
+  };
+  const checkEnd = (op: string, start: Ms, end: Ms) => {
+    if (end < start) fail("INVALID_ARGS", op, "The end can't be before the start.");
+    if (end > clock() + 60_000) fail("INVALID_ARGS", op, "The end can't be in the future.");
+  };
+  const needsEnd = (s: Session) => {
+    const day = (ms: Ms) => { const d = new Date(ms); return d.getFullYear() * 10_000 + d.getMonth() * 100 + d.getDate(); };
+    return s.createdAt - s.startedAt > 6 * 3_600_000 && day(s.startedAt) < day(s.createdAt);
+  };
+  const endOf = (op: string, s: Session, given?: Ms): Ms => {
+    if (given != null) { checkEnd(op, s.startedAt, given); return given; }
+    if (s.endedAt != null) return s.endedAt;
+    if (needsEnd(s)) fail("END_REQUIRED", op, "This workout was logged for an earlier day, so it needs an end time.");
+    return Math.max(clock(), s.startedAt);
+  };
+
   const sessionView = (id: Id): SessionView | null => {
     const s = db.sessions.find((x) => x.id === id && x.deletedAt == null);
     if (!s) return null;
@@ -275,7 +300,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     const r = s.routineId ? db.routines.find((x) => x.id === s.routineId) : null;
     return {
       session: s, routine: r ? { id: r.id, name: r.name } : null, blocks, units: units(), plateConfig: db.prefs.plateConfig, conditions: conditions(),
-      setMetrics: [], media: [], resumeBlockIndex: resume, workMs: Math.max(0, (s.endedAt ?? clock()) - s.startedAt - s.pausedMs), liveRecords: true,
+      setMetrics: [], media: [], finishNeedsEndedAt: s.endedAt == null && needsEnd(s), resumeBlockIndex: resume, workMs: Math.max(0, (s.endedAt ?? clock()) - s.startedAt - s.pausedMs), liveRecords: true,
     };
   };
 
@@ -311,7 +336,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
   };
 
   const today = (): TodayView => {
-    const act = live(db.sessions).find((s) => s.endedAt == null) ?? null;
+    const act = openSession();
     const last = finished()[0] ?? null;
     const lastRoutine = last?.routineId ?? null;
     const idx = db.routines.findIndex((r) => r.id === lastRoutine);
@@ -351,7 +376,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
     if (segment === "strength") {
       return {
         segment, range,
-        lifts: db.exercises.slice(0, 5).map((e) => {
+        lifts: db.exercises.filter((e) => live(db.blocks).some((b) => b.exerciseId === e.id)).map((e) => {
           const pts = live(db.blocks).filter((b) => b.exerciseId === e.id).map((b) => ({ s: db.sessions.find((x) => x.id === b.sessionId)!, sets: setsOf(b.id) })).filter((x) => x.s.endedAt != null && x.sets.length)
             .sort((a, b) => a.s.startedAt - b.s.startedAt).map((x) => ({ t: x.s.startedAt, v: Math.max(...x.sets.map((s) => e1rm(s.weightKg ?? 0, s.reps ?? 0))) }));
           return { exerciseId: e.id, name: e.name, bestE1rmKg: pts.length ? Math.max(...pts.map((p) => p.v)) : null, deltaKg: pts.length > 1 ? pts[pts.length - 1]!.v - pts[0]!.v : null, stalled: false, series: pts, lastRirs: pts.slice(-5).map((_, i) => (i % 4 === 3 ? null : 1 + (i % 3))) };
@@ -377,7 +402,7 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
 
     "today.get": today,
     "session.get": ({ sessionId }) => sessionView(sessionId),
-    "session.active": () => live(db.sessions).find((s) => s.endedAt == null) ?? null,
+    "session.active": () => openSession(),
     "session.spotlight": ({ sessionExerciseId }) => {
       const b = db.blocks.find((x) => x.id === sessionExerciseId);
       if (!b) return null;
@@ -448,21 +473,35 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
       const routines = rs.map((r) => ({ routineId: r.id, name: r.name, estMinutes: 55, lastAt: null, canProgress: true, exercises: db.rExercises.filter((x) => x.routineId === r.id).map((re, i) => ({ routineExerciseId: re.id, exerciseId: re.exerciseId, name: exOf(re.exerciseId).name, sets: 3, reps: "6-8", advance: i === 0, status: (i === 0 ? "progressing" : "maintaining") as "progressing" | "maintaining", nextWeightKg: [62.5, 62.5, 62.5], stepKg: 2.5 })) }));
       return { program, folder, schedule: [{ weekday: 1, routineId: rs[0]?.id ?? null, label: rs[0]?.name ?? "" }], next: rs[0] ? { routineId: rs[0].id, routineName: rs[0].name } : null, overload: [], alternatives: [], routines, report: program ? { totals: { workouts: 8, durationMs: 8 * 3_600_000, volumeKg: 41000, sets: 190 }, consistency: Array.from({ length: 8 }, (_, i) => ({ weekStart: clock() - (7 - i) * 7 * 86_400_000, sessions: i % 4 })), regionSets: [{ region: "chest", label: "Chest", sets: 12 }, { region: "back", label: "Back", sets: 14 }], exerciseFlags: db.exercises.slice(0, 3).map((e, i) => ({ exerciseId: e.id, name: e.name, status: (i === 0 ? "progressing" : "maintaining") as "progressing" | "maintaining" })) } : null };
     },
-    "share.card": ({ kind }) => kind === "records"
-      ? { kind, title: "Records", lines: ["Bench Press", "Squat", "Deadlift"], stats: [{ label: "Records", value: "12" }] }
-      : { kind, title: "Push", lines: [], stats: [] },
+    "share.card": ({ kind }) => {
+      const w = units().weight;
+      const shown = (kg: number) => `${Math.round((w === "lb" ? kg * 2.20462262 : kg) * 10) / 10} ${w}`;
+      if (kind === "records") return { kind, title: "Records", lines: ["Bench Press", "Squat", "Deadlift"].map((n, i) => `${n} · ${shown(100 + i * 20)}`), stats: [{ label: "Records", value: "12" }] };
+      if (kind === "measures") {
+        const m = [...db.measurements].reverse().find((x) => x.deletedAt == null && x.bodyweightKg != null);
+        const on = m ? new Date(`${m.measuredOn}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+        return { kind, title: "Measures", lines: m ? [`Body weight ${shown(m.bodyweightKg!)} · ${on}`] : [], stats: m ? [{ label: "Body weight", value: shown(m.bodyweightKg!) }] : [] };
+      }
+      return { kind, title: "Push", lines: [], stats: [] };
+    },
 
-    "session.start": ({ title, startedAt }) => {
-      if (live(db.sessions).some((s) => s.endedAt == null)) fail("UNIQUE_CONFLICT", "session.start", "A session is already open.");
+    "session.start": ({ id, title, startedAt }) => {
+      const replay = db.sessions.find((x) => x.id === id);
+      if (replay) return replay;
+      refuseIfOpen("session.start");
       const t = startedAt ?? clock();
-      const s: Session = { id: nid("se"), ...base(t), title: title ?? null, startedAt: t, endedAt: null, conditionValues: null, notes: null, routineId: null, pausedMs: 0, shareSlug: null };
+      checkStart("session.start", t);
+      const s: Session = { id: id ?? nid("se"), ...base(clock()), title: title ?? null, startedAt: t, endedAt: null, conditionValues: null, notes: null, routineId: null, pausedMs: 0, shareSlug: null };
       db.sessions.push(s); write(["sessions"]); return s;
     },
-    "session.startFromRoutine": ({ routineId }) => {
+    "session.startFromRoutine": ({ id, routineId }) => {
+      const replay = db.sessions.find((x) => x.id === id);
+      if (replay) return replay;
       const r = db.routines.find((x) => x.id === routineId);
       if (!r) fail("NOT_FOUND", "session.startFromRoutine", `routine ${routineId}`);
+      refuseIfOpen("session.startFromRoutine");
       const t = clock();
-      const s: Session = { id: nid("se"), ...base(t), title: r.name, startedAt: t, endedAt: null, conditionValues: null, notes: null, routineId, pausedMs: 0, shareSlug: null };
+      const s: Session = { id: id ?? nid("se"), ...base(t), title: r.name, startedAt: t, endedAt: null, conditionValues: null, notes: null, routineId, pausedMs: 0, shareSlug: null };
       db.sessions.push(s);
       for (const re of db.rExercises.filter((x) => x.routineId === routineId)) {
         const ts = db.rSets.filter((x) => x.routineExerciseId === re.id);
@@ -470,14 +509,25 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
       }
       write(["sessions", "session_exercises"], 1 + db.rExercises.length); return s;
     },
-    "session.update": ({ sessionId, patch }) => { const s = db.sessions.find((x) => x.id === sessionId); if (!s) fail("NOT_FOUND", "session.update", sessionId); Object.assign(s, patch); touchRow(s); write(["sessions"]); },
-    "session.end": ({ sessionId, endedAt }) => { const s = db.sessions.find((x) => x.id === sessionId); if (!s) fail("NOT_FOUND", "session.end", sessionId); s.endedAt = endedAt ?? clock(); touchRow(s); write(["sessions"]); },
+    "session.update": ({ sessionId, patch }) => {
+      const s = db.sessions.find((x) => x.id === sessionId); if (!s) fail("NOT_FOUND", "session.update", sessionId);
+      const next = { ...patch };
+      if (next.startedAt != null) {
+        checkStart("session.update", next.startedAt);
+        if (s.endedAt != null && next.endedAt === undefined) next.endedAt = next.startedAt + Math.max(0, s.endedAt - s.startedAt);
+      }
+      if (next.endedAt === null && s.endedAt != null) refuseIfOpen("session.update", s.id);
+      if (next.endedAt != null) checkEnd("session.update", next.startedAt ?? s.startedAt, next.endedAt);
+      Object.assign(s, next); touchRow(s); write(["sessions"]);
+    },
+    "session.end": ({ sessionId, endedAt }) => { const s = db.sessions.find((x) => x.id === sessionId); if (!s) fail("NOT_FOUND", "session.end", sessionId); s.endedAt = endOf("session.end", s, endedAt); touchRow(s); write(["sessions"]); },
     "session.finish": ({ sessionId, input }) => {
       const s = db.sessions.find((x) => x.id === sessionId);
       if (!s) fail("NOT_FOUND", "session.finish", sessionId);
+      const ended = endOf("session.finish", s, input?.endedAt);
       if (input?.title !== undefined) s.title = input.title;
       if (input?.notes !== undefined) s.notes = input.notes;
-      s.endedAt = input?.endedAt ?? clock(); touchRow(s); write(["sessions"]);
+      s.endedAt = ended; touchRow(s); write(["sessions"]);
       return summary(sessionId);
     },
     "session.delete": ({ sessionId }) => { const s = db.sessions.find((x) => x.id === sessionId); if (s) { s.deletedAt = clock(); write(["sessions", "session_exercises", "set_logs"]); } },

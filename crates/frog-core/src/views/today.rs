@@ -172,8 +172,8 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
     let sessions = src.sessions();
     let u = units(src);
 
-    // active session: newest unfinished (sessions:active, by_owner_ended desc)
-    let active = sessions.iter().filter(|s| s.ended_at.is_none()).max_by_key(|s| (s.created_at, s.started_at));
+    // active session: newest-started unfinished, the same pick as session.active
+    let active = sessions.iter().filter(|s| s.ended_at.is_none()).max_by_key(|s| (s.started_at, s.created_at, s.id.as_str()));
     let active_session = active.map(|s| {
         let blocks = src.blocks_of_session(&s.id);
         let set_count = blocks.iter().map(|b| src.sets_of_block(&b.id).len() as i64).sum();

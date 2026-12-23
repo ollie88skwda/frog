@@ -36,6 +36,8 @@ impl EngineError {
             "INVALID_ARGS" | "NOT_FOUND" | "PARENT_MISSING" | "UNIQUE_CONFLICT" | "READONLY_ROW" | "TYPE_LOCKED" | "UNKNOWN_METHOD" => {
                 ("invalid", true, "fix the input; the call changed nothing")
             }
+            "SESSION_OPEN" => ("invalid", true, "continue or finish the workout in detail.openSessionId; the call changed nothing"),
+            "END_REQUIRED" => ("invalid", true, "ask for the end time and pass endedAt; the call changed nothing"),
             "NOT_BOOTED" => ("invalid", true, "call boot() first"),
             "NETWORK" | "OFFLINE_ONLY" => ("transient", true, "retry when online"),
             "DB_ERROR" => ("unknown", false, "inspect local state (get the row by id) before retrying"),
