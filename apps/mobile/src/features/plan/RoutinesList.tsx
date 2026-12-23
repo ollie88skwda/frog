@@ -11,7 +11,7 @@ import { Button, confirmDestructive, EmptyState, IconButton, ListName, MenuRow, 
 import { DragList } from "./DragList";
 import { ago } from "./format";
 import { useAttempt } from "./parts";
-import { useStartWorkout } from "./start";
+import { useStartFromPlan } from "./start";
 
 export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: boolean; onCloseMore: () => void; /** drag mode; the header shows Done */ reorder: boolean; onReorder: () => void }) {
   const { c } = useTheme();
@@ -19,7 +19,7 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
   const call = useCall();
   const toast = useToast();
   const attempt = useAttempt();
-  const start = useStartWorkout();
+  const start = useStartFromPlan();
   const routines = useEngine("routine.list", {}).data ?? [];
   const folders = useEngine("routine.folders", {}).data ?? [];
   const prog = useEngine("program.active", {}).data ?? null;

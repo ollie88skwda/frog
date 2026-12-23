@@ -30,7 +30,7 @@ test("#1 Start never opens a second workout", () => {
   s.press(`routine-start-${firstRoutine().id}`);
   expect(openCount()).toBe(0);
   expect(seen.alerts[0]?.title).toBe("You have a workout open");
-  expect(seen.alerts[0]?.buttons.map((b) => b.text)).toEqual(["Continue it", "Cancel"]);
+  expect(seen.alerts[0]?.buttons.map((b) => b.text)).toEqual(["Cancel", "Continue it"]);
 });
 
 test("#2 deleting a folder says its routines are kept", () => {

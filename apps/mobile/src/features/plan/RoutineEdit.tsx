@@ -17,7 +17,7 @@ import type { PasteLine, RoutineMeter } from "../../engine";
 import { Block, NumField, useAttempt } from "./parts";
 import { RulerField } from "./RulerField";
 import { SegBar } from "./SegBar";
-import { useStartWorkout } from "./start";
+import { useStartFromPlan } from "./start";
 import { expectCreated } from "../library/created";
 import { InfoTip } from "../lessons/InfoTip";
 
@@ -27,7 +27,7 @@ export function RoutineEditScreen({ id, folder: inFolder }: { id: string | null;
   const { c } = useTheme();
   const router = useRouter();
   const call = useCall();
-  const start = useStartWorkout();
+  const start = useStartFromPlan();
   const attempt = useAttempt();
   const u = useWeightUnit();
   const detail = useEngine("routine.detail", id ? { routineId: id } : { routineId: "" });

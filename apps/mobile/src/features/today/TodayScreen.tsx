@@ -10,7 +10,7 @@ import { openSession } from "../history/nav";
 import { MuscleMeter } from "./MuscleMeter";
 import { Readiness } from "./Readiness";
 import { setCheckin, useCheckin } from "./checkin";
-import { useStartWorkout } from "../plan/start";
+import { useStartFromPlan } from "../plan/start";
 import { SyncStatusCard } from "./SyncStatusCard";
 import { ReportPromo } from "./Extras";
 import { ImportLink } from "../history/ImportLink";
@@ -19,7 +19,7 @@ export function TodayScreen() {
   const { c } = useTheme();
   const router = useRouter();
   const big = useWindowDimensions().fontScale > 1.3;
-  const startWorkout = useStartWorkout();
+  const startWorkout = useStartFromPlan();
   const { data: t } = useEngine("today.get", {});
   const sync = useSyncStatus();
   const [picked, setPicked] = useState<string | null>(null);

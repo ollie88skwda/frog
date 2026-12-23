@@ -10,7 +10,7 @@ import { count } from "../history/format";
 import { fmtWeight, useWeightUnit } from "./format";
 import { Block, Pill, useAttempt } from "./parts";
 import { ProgramSettingsSheet } from "./ProgramSettings";
-import { useStartWorkout } from "./start";
+import { useStartFromPlan } from "./start";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const STATUS = { progressing: "Going up", maintaining: "Holding", no_data: "Too early" } as const;
@@ -35,7 +35,7 @@ export function TrainerScreen() {
   const call = useCall();
   const toast = useToast();
   const attempt = useAttempt();
-  const start = useStartWorkout();
+  const start = useStartFromPlan();
   const u = useWeightUnit();
   const t = useEngine("trainer.get", {}).data;
   const [menu, setMenu] = useState(false);

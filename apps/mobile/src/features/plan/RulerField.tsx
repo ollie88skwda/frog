@@ -15,7 +15,7 @@ export function RulerField({ label, field, unit = "kg", value, rest = 0, onChang
   return (
     <View style={{ gap: 4 }}>
       <Text variant="label" tone="secondary">{label}</Text>
-      <Ruler testID={testID} label={`${label} ruler`} value={value} rest={rest} min={0} max={cfg.max} step={cfg.step} tick={cfg.tick} pps={cfg.pps} labelEvery={cfg.labelEvery}
+      <Ruler testID={testID} label={`${label} ruler`} value={value} rest={rest} min={0} max={cfg.max} step={cfg.step} pps={cfg.pps} labelEvery={cfg.labelEvery}
         plusAt={field === "rir" ? cfg.max : undefined} onChange={(v) => { setTyped(null); onChange(v); }} onPillPress={() => setTyped(typed == null ? (value == null ? "" : String(value)) : null)} />
       {typed != null ? (
         <NumField testID={`${testID}-type`} label={`Type ${label.toLowerCase()}`} value={typed} keyboard={field === "reps" ? "number-pad" : "decimal-pad"}
