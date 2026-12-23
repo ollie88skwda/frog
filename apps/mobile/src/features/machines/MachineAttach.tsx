@@ -1,6 +1,6 @@
 "use no memo";
 import { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView } from "react-native";
 import { useCall, useEngine, type Id, type Machine } from "../../engine";
 import { Button, Chip, Sheet, Text, MenuRow, SearchField } from "../../ui";
 import { useAttempt } from "../plan/parts";
@@ -27,19 +27,18 @@ export function MachineAttachSheet({ visible, title, currentId, onClose, onAttac
     if (m) onAttach(m);
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title={title}>
+    <Sheet scroll visible={visible} onClose={onClose} title={title}>
       <SearchField testID="machine-search" placeholder="Search or name a machine" value={q} onChangeText={setQ} />
-      <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
-        {currentId ? <MenuRow testID="machine-remove" label="Remove machine" danger onPress={() => onAttach(null)} /> : null}
-        {mine.length ? <Text variant="label" tone="secondary" weight="semibold" style={{ marginTop: 8 }}>Your machines</Text> : null}
-        {mine.map((m) => <MenuRow key={m.id} testID={`machine-row-${m.id}`} label={m.name} sub={m.brand ?? undefined} selected={m.id === currentId} onPress={() => onAttach(m)} />)}
-        <Text variant="label" tone="secondary" weight="semibold" style={{ marginTop: 8 }}>Catalog</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-          {cats.map((k) => <Chip key={k} label={kindName(k)} selected={cat === k} onPress={() => setCat(cat === k ? null : k)} />)}
-        </ScrollView>
-        {catalog.map((e) => <MenuRow key={e.id} testID={`machine-catalog-${e.id}`} label={e.model} sub={`${e.brand} · ${kindName(e.category)}`} onPress={() => create(e.model, e.brand, e.id)} />)}
+      {q.trim() ? <Button testID="machine-create" label={`Add "${q.trim()}"`} kind="fern" full onPress={() => create(q.trim(), null, null)} /> : null}
+      {mine.length ? <Text variant="label" tone="secondary" weight="semibold">Your machines</Text> : null}
+      {mine.map((m) => <MenuRow key={m.id} testID={`machine-row-${m.id}`} label={m.name} sub={m.brand ?? undefined} selected={m.id === currentId} onPress={() => onAttach(m)} />)}
+      <Text variant="label" tone="secondary" weight="semibold">Catalog</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+        {cats.map((k) => <Chip key={k} label={kindName(k)} selected={cat === k} onPress={() => setCat(cat === k ? null : k)} />)}
       </ScrollView>
-      <View>{q.trim() ? <Button testID="machine-create" label={`Add "${q.trim()}"`} kind="fern" onPress={() => create(q.trim(), null, null)} /> : null}</View>
+      {catalog.map((e) => <MenuRow key={e.id} testID={`machine-catalog-${e.id}`} label={e.model} sub={`${e.brand} · ${kindName(e.category)}`} onPress={() => create(e.model, e.brand, e.id)} />)}
+      {catalog.length >= 12 ? <Text variant="label" tone="secondary">Keep typing to narrow the list.</Text> : null}
+      {currentId ? <MenuRow testID="machine-remove" label="Remove machine" danger onPress={() => onAttach(null)} /> : null}
     </Sheet>
   );
 }

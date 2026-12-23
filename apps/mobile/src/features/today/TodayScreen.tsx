@@ -2,31 +2,29 @@ import { useRouter } from "expo-router";
 import { CaretDown, Play, Plus } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import { useCall, useEngine, useSyncStatus, type EngineError, type Json } from "../../engine";
+import { useEngine, useSyncStatus } from "../../engine";
 import { TAB_BAR_CLEAR, radius, useTheme } from "../../theme";
-import { Button, Card, EmptyState, Header, NavGroup, ListName, NavItem, SectionHeader, Skeleton, Text, TitleName } from "../../ui";
+import { Button, Card, Header, NavGroup, ListName, NavItem, SectionHeader, Skeleton, Text, TitleName } from "../../ui";
 import { daysAgo, fmtDate, fmtLongDate, fmtTime, fmtWeight } from "../history/format";
 import { openSession } from "../history/nav";
 import { MuscleMeter } from "./MuscleMeter";
-import { Readiness, type ReadinessValues } from "./Readiness";
+import { Readiness } from "./Readiness";
+import { setCheckin, useCheckin } from "./checkin";
+import { useStartFromPlan } from "../plan/start";
 import { SyncStatusCard } from "./SyncStatusCard";
 import { ReportPromo } from "./Extras";
 import { ImportLink } from "../history/ImportLink";
-
-const errText = (e: unknown) => (e as EngineError | undefined)?.message ?? "Something went wrong. Try again.";
 
 export function TodayScreen() {
   const { c } = useTheme();
   const router = useRouter();
   const big = useWindowDimensions().fontScale > 1.3;
-  const call = useCall();
+  const startWorkout = useStartFromPlan();
   const { data: t } = useEngine("today.get", {});
   const sync = useSyncStatus();
   const [picked, setPicked] = useState<string | null>(null);
   const [showLifts, setShowLifts] = useState(false);
-  const [values, setValues] = useState<ReadinessValues>({});
-  const [busy, setBusy] = useState<"routine" | "empty" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const values = useCheckin();
 
   const selected = useMemo(() => {
     if (!t) return null;
@@ -38,16 +36,7 @@ export function TodayScreen() {
   const others = t?.routines.filter((r) => r.id !== selected?.id) ?? [];
   const snapshotting = sync != null && (sync.state === "snapshot" || !sync.snapshot.done);
 
-  function start(kind: "routine" | "empty") {
-    if (busy) return;
-    setBusy(kind); setError(null);
-    const conditionValues = Object.keys(values).length ? (values as Record<string, Json>) : undefined;
-    try {
-      const s = kind === "routine" && selected ? call("session.startFromRoutine", { routineId: selected.id, conditionValues }) : call("session.start", { conditionValues });
-      openSession(router, s.id);
-    } catch (e) { setError(errText(e)); }
-    setBusy(null);
-  }
+  const start = (kind: "routine" | "empty") => startWorkout(kind === "routine" ? selected?.id : undefined);
 
   const body = !t ? (
     <View style={{ gap: 12 }}><Skeleton height={120} /><Skeleton height={200} /></View>
@@ -57,7 +46,7 @@ export function TodayScreen() {
         <Card style={{ gap: 4 }}>
           <Text variant="label" tone="secondary">Workout in progress</Text>
           <TitleName from="title" lines={5}>{t.activeSession.title ?? "Workout"}</TitleName>
-          <Text tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>started {fmtTime(t.activeSession.startedAt)} · {t.activeSession.setCount} set{t.activeSession.setCount === 1 ? "" : "s"} · {t.activeSession.blockCount} lift{t.activeSession.blockCount === 1 ? "" : "s"}</Text>
+          <Text tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>started {fmtTime(t.activeSession.startedAt)} · {t.activeSession.setCount} set{t.activeSession.setCount === 1 ? "" : "s"} · {t.activeSession.blockCount} exercise{t.activeSession.blockCount === 1 ? "" : "s"}</Text>
           <Button testID="today-resume" full label="Continue workout" kind="fern" icon={<Play size={20} color={c.onAccent} weight="fill" />} onPress={() => openSession(router, t.activeSession!.id)} style={{ marginTop: 12 }} />
         </Card>
       ) : t.routines.length === 0 ? (
@@ -65,8 +54,8 @@ export function TodayScreen() {
           <Card style={{ gap: 8 }}>
             <Text variant="title">Pick how you train</Text>
             <Text tone="secondary">Answer a few questions and Frog plans your week.</Text>
-            <Button testID="today-build" full label="Build my program" kind="fern" icon={<Plus size={20} color={c.onAccent} />} onPress={() => router.push("/plan")} style={{ marginTop: 8 }} />
-            <Button testID="today-start-empty" full label={busy === "empty" ? "Starting…" : "Start empty workout"} kind="ghost" onPress={() => start("empty")} />
+            <Button testID="today-build" full label="Build my program" kind="fern" icon={<Plus size={20} color={c.onAccent} />} onPress={() => router.push("/programs/build")} style={{ marginTop: 8 }} />
+            <Button testID="today-start-empty" full label="Start empty workout" kind="ghost" onPress={() => start("empty")} />
           </Card>
         )
       ) : (
@@ -78,13 +67,14 @@ export function TodayScreen() {
             <View style={{ padding: 16, gap: 4 }}>
               <TitleName testID="today-plan-name" lines={5}>{selected?.name ?? "Workout"}</TitleName>
               <Text tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>
-                {selected && selected.id === t.suggestion?.routineId ? `About ${t.suggestion.estMinutes} min · ` : ""}{selected?.exerciseCount ?? 0} lift{selected?.exerciseCount === 1 ? "" : "s"} · {selected?.lastPerformedAt == null ? "new to you" : `last done ${daysAgo(selected.lastPerformedAt, t.now)}`}
+                {selected && selected.id === t.suggestion?.routineId ? `About ${t.suggestion.estMinutes} min · ` : ""}{selected?.exerciseCount ?? 0} exercise{selected?.exerciseCount === 1 ? "" : "s"} · {selected?.lastPerformedAt == null ? "new to you" : `last done ${daysAgo(selected.lastPerformedAt, t.now)}`}
               </Text>
               {gap != null ? <Text testID="restart-banner" tone="secondary">{gap} days since your last workout.</Text> : null}
+              <Button testID="today-start-routine-0" full kind="fern" accessibilityLabel={`Start ${selected?.name ?? "workout"}`} disabled={!selected} label="Start" icon={<Play size={20} color={c.onAccent} weight="fill" />} onPress={() => start("routine")} style={{ marginTop: 12 }} />
               {rows.length > 0 ? (
-                <Pressable testID="today-lifts-toggle" accessibilityRole="button" accessibilityState={{ expanded: showLifts }} accessibilityLabel={showLifts ? "Hide lifts" : "See lifts"} onPress={() => setShowLifts((v) => !v)}
+                <Pressable testID="today-lifts-toggle" accessibilityRole="button" accessibilityState={{ expanded: showLifts }} accessibilityLabel={showLifts ? "Hide exercises" : "See exercises"} onPress={() => setShowLifts((v) => !v)}
                   style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, borderRadius: radius.md, backgroundColor: c.secondary, marginTop: 8 }}>
-                  <Text variant="label">{showLifts ? "Hide lifts" : "See lifts"}</Text>
+                  <Text variant="label">{showLifts ? "Hide exercises" : "See exercises"}</Text>
                   <CaretDown size={20} color={c.text2} style={{ transform: [{ rotate: showLifts ? "180deg" : "0deg" }] }} />
                 </Pressable>
               ) : null}
@@ -94,8 +84,6 @@ export function TodayScreen() {
                   <Text tone="secondary" style={{ fontVariant: ["tabular-nums"], textAlign: "right", maxWidth: "45%" }}>{p.loadKg != null ? `${fmtWeight(p.loadKg, t.units.weight)} ` : ""}{p.sets ?? "–"}{p.reps ? ` × ${p.reps}` : " sets"}</Text>
                 </View>
               )) : null}
-              <Button testID="today-start-routine-0" full kind="fern" accessibilityLabel={`Start ${selected?.name ?? "workout"}`} disabled={!selected || busy != null} label={busy === "routine" ? "Starting…" : "Start"} icon={<Play size={20} color={c.onAccent} weight="fill" />} onPress={() => start("routine")} style={{ marginTop: 12 }} />
-              {error ? <Text variant="label" tone="danger" accessibilityRole="alert">{error}</Text> : null}
             </View>
             {others.length ? <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 8 }}>
               <Text variant="label" tone="secondary">Or choose another</Text>
@@ -116,12 +104,10 @@ export function TodayScreen() {
               {big && others.length > 4 ? <Button testID="today-all-routines" full kind="ghost" label="All routines" onPress={() => router.push("/plan")} /> : null}
             </View> : null}
           </Card>
-          <Readiness defs={t.readiness} values={values} onChange={setValues} />
-          <Button testID="today-start-empty" full kind="ghost" label={busy === "empty" ? "Starting…" : "Start empty workout"} icon={<Plus size={20} color={c.text} />} disabled={busy != null} onPress={() => start("empty")} />
+          <Readiness defs={t.readiness} values={values} onChange={setCheckin} />
+          <Button testID="today-start-empty" full kind="ghost" label="Start empty workout" icon={<Plus size={20} color={c.text} />} onPress={() => start("empty")} />
         </>
       )}
-      {t.activeSession && error ? <Text variant="label" tone="danger">{error}</Text> : null}
-
       <ReportPromo now={t.now} />
 
       {t.weekMuscles.length > 0 ? (
@@ -136,7 +122,6 @@ export function TodayScreen() {
           <NavItem testID="today-history" title="History" value={String(t.sessionCount)} onPress={() => router.push("/history")} />
         </NavGroup>
       ) : null}
-      {t.sessionCount === 0 && !snapshotting ? <EmptyState title="No workouts yet" body="Start one above and it will show up here." /> : null}
       {t.sessionCount === 0 ? <ImportLink /> : null}
     </>
   );

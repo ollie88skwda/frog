@@ -2,11 +2,10 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { ConditionDef, Json } from "../../engine/types";
+import type { ReadinessValues } from "./checkin";
 import { radius, useTheme } from "../../theme";
 import { InfoTip } from "../lessons/InfoTip";
 import { Button, NavGroup, NavItem, Sheet, Text, TextField, Stepper } from "../../ui";
-
-export type ReadinessValues = Record<string, Json>;
 
 /** Step and bounds per condition: hours by 0.5, mg by 50, scales 1-10 by 1, others by 1. */
 const isSleep = (d: ConditionDef) => d.unit === "h" || /sleep/i.test(d.name);
@@ -47,15 +46,14 @@ export function Readiness({ defs, values, onChange }: { defs: ConditionDef[]; va
   const filled = tracked.filter((d) => values[d.metricId] != null).map((d) => `${d.name} ${show(d, values[d.metricId]!)}`).join(", ");
   return (
     <>
-      <NavGroup><NavItem testID="today-readiness" title="Check-in" sub={filled || `${tracked.map((d) => d.name.replace(/ \(.*\)$/, "")).join(", ")}. Optional.`} onPress={() => setOpen(true)} /></NavGroup>
-      <Sheet visible={open} onClose={() => setOpen(false)} title="Check-in">
+      <NavGroup><NavItem testID="today-readiness" title="Check-in" sub={filled || tracked.map((d) => d.name.replace(/ \(.*\)$/, "")).join(", ")} onPress={() => setOpen(true)} /></NavGroup>
+      <Sheet scroll visible={open} onClose={() => setOpen(false)} title="Check-in" footer={<Button testID="readiness-done" full label="Done" onPress={() => setOpen(false)} />}>
         <View style={{ flexDirection: "row", alignItems: "center" }}><Text tone="secondary" style={{ flex: 1 }}>Saved with the workout you start next.</Text><InfoTip id="readiness" /></View>
+        {filled ? <View style={{ alignSelf: "flex-end" }}><Button testID="readiness-clear" kind="ghost" label="Clear" onPress={() => onChange({})} /></View> : null}
         {tracked.map((d) =>
           d.type === "checkbox" ? <Check key={d.metricId} def={d} value={values[d.metricId] as boolean | undefined} onChange={(v) => set(d.metricId, v)} />
           : d.type === "text" ? <TextField key={d.metricId} label={d.name} value={(values[d.metricId] as string | undefined) ?? ""} onChangeText={(t) => set(d.metricId, t === "" ? undefined : t)} />
           : <Amount key={d.metricId} def={d} value={values[d.metricId] as number | undefined} onChange={(v) => set(d.metricId, v)} />)}
-        <Button testID="readiness-done" full label="Done" onPress={() => setOpen(false)} />
-        {filled ? <Button testID="readiness-clear" full kind="ghost" label="Clear" onPress={() => { onChange({}); setOpen(false); }} /> : null}
       </Sheet>
     </>
   );

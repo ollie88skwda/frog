@@ -5,7 +5,7 @@ import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { FlatList, Keyboard, Pressable, ScrollView, View } from "react-native";
 import { useEngine, type ExerciseListFilter, type ExerciseListItem } from "../../engine";
 import { edge, radius, TAB_BAR_CLEAR, useTheme } from "../../theme";
-import { Button, Chip, EmptyState, Sheet, Text, TextField, useToast, MenuRow, SearchField } from "../../ui";
+import { Button, Chip, EmptyState, IconButton, Sheet, Text, TextField, useToast, MenuRow, SearchField } from "../../ui";
 import { useCall } from "../../engine";
 import { InfoTip } from "../lessons/InfoTip";
 import { useAttempt } from "../plan/parts";
@@ -21,15 +21,17 @@ export const ExerciseRow = memo(function ExerciseRow({ ex, onPress, right, testP
     <Pressable testID={`${testPrefix}-${ex.id}`} accessibilityRole="button" accessibilityLabel={`${ex.name}${sub ? `, ${sub}` : ""}`} onPress={() => onPress(ex.id)}
       style={({ pressed }) => [{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, paddingHorizontal: 4, borderRadius: radius.md }, pressed && { backgroundColor: c.hover }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="bodyStrong" numberOfLines={1}>{ex.name}</Text>
-        {sub ? <Text variant="label" tone="secondary" numberOfLines={1}>{sub}</Text> : null}
+        <Text variant="bodyStrong" numberOfLines={2}>{ex.name}</Text>
+        {sub ? <Text variant="label" tone="secondary">{sub}</Text> : null}
       </View>
-      {ex.isCustom ? <Text variant="caption" tone="accent" weight="semibold">CUSTOM</Text> : null}
+      {ex.isCustom ? <Text variant="caption" tone="accent" weight="semibold">Custom</Text> : null}
       {ex.favorite ? <Star size={18} weight="fill" color={c.accentText} /> : null}
       {right}
     </Pressable>
   );
 });
+
+const StarOn = (p: React.ComponentProps<typeof Star>) => <Star {...p} weight="fill" />;
 
 /** Search + filter bar shared by Library and the exercise picker. */
 export function useExerciseFilter(initialQuery = "") {
@@ -64,7 +66,7 @@ export function FilterBar({ f, searchID = "library-search", autoFocus, tip }: { 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
         <Chip label={muscleOn ?? "Muscle"} selected={!!muscleOn} icon={caret("muscle")} onPress={() => toggle("muscle")} />
         <Chip label={f.equipment ? equipLabel(f.equipment) : "Equipment"} selected={!!f.equipment} icon={caret("equipment")} onPress={() => toggle("equipment")} />
-        <Chip label="Favorites" selected={f.favoritesOnly} onPress={() => f.setFav(!f.favoritesOnly)} />
+        <IconButton testID="filter-favorites" icon={f.favoritesOnly ? StarOn : Star} label={f.favoritesOnly ? "Show all exercises" : "Show favorites only"} onPress={() => f.setFav(!f.favoritesOnly)} />
         <Chip label="Custom" selected={f.customOnly} onPress={() => f.setCustom(!f.customOnly)} />
       </ScrollView>
       {panel === "muscle" ? (
@@ -118,7 +120,9 @@ export function LibraryList({ menu, onCloseMenu }: { menu: boolean; onCloseMenu:
   const f = useExerciseFilter();
   const list = useEngine("exercise.list", { filter: f.filter }).data ?? [];
   const pref = useEngine("prefs.get", {}).data?.exerciseGrouping ?? null;
-  const [group, setGroup] = useState<GroupBy>("flat");
+  // Starts on the grouping saved in Settings. "Movement" needs data the list does not carry yet.
+  const [chosen, setGroup] = useState<GroupBy | null>(null);
+  const group: GroupBy = chosen ?? (pref === "region" ? "region" : "flat");
   const [bulk, setBulk] = useState(false);
   const [best, setBest] = useState(false);
   const { inRegion } = f;
@@ -135,19 +139,16 @@ export function LibraryList({ menu, onCloseMenu }: { menu: boolean; onCloseMenu:
         ? <Text variant="label" tone="secondary" weight="semibold" style={{ marginTop: 12, minHeight: 32 }} accessibilityRole="header">{item.title}</Text>
         : <ExerciseRow ex={item.ex} onPress={open} />}
     />
-    <Sheet visible={menu} onClose={onCloseMenu} title="Library">
+    <Sheet scroll visible={menu} onClose={onCloseMenu} title="Library">
       <View testID="library-group-toggle" style={{ gap: 8 }}>
         <Text variant="label" tone="secondary" weight="semibold">Group the list by</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {([["flat", "Recent and A to Z"], ["region", "Body area"], ["muscle", "Muscle"]] as const).map(([k, label]) => <Chip key={k} label={label} selected={group === k} onPress={() => { setGroup(k); onCloseMenu(); }} />)}
+          {([["flat", "Recent and A to Z"], ["region", "Body part"], ["muscle", "Muscle"]] as const).map(([k, label]) => <Chip key={k} label={label} selected={group === k} onPress={() => { setGroup(k); onCloseMenu(); }} />)}
         </View>
-        {pref ? <Text variant="caption" tone="secondary">Your default in Settings: {pref === "region" ? "body area" : "movement"}</Text> : null}
       </View>
       <View>
-        <MenuRow label="Machines" sub="Your gym's machines and their settings" onPress={() => { onCloseMenu(); router.push("/machines"); }} />
-        <MenuRow label="What you track" sub="Sleep, stress and your own fields" onPress={() => { onCloseMenu(); router.push("/metrics"); }} />
-        <MenuRow label="Find the best for a muscle" onPress={() => { onCloseMenu(); setBest(true); }} />
-        <MenuRow label="Add several exercises" onPress={() => { onCloseMenu(); setBulk(true); }} />
+        <MenuRow testID="library-go-to" label="Your go-to exercises" sub="By muscle: favorites and recent first" onPress={() => { onCloseMenu(); setBest(true); }} />
+        <MenuRow testID="library-bulk-add" label="Add several exercises" onPress={() => { onCloseMenu(); setBulk(true); }} />
       </View>
     </Sheet>
     <BulkAddSheet visible={bulk} onClose={() => setBulk(false)} existing={list.map((e) => e.name)} />
@@ -169,11 +170,10 @@ function BulkAddSheet({ visible, onClose, existing }: { visible: boolean; onClos
     if (ok) { toast(`Added ${todo.length} exercise${todo.length === 1 ? "" : "s"}`); setText(""); onClose(); }
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title="Add several exercises">
+    <Sheet visible={visible} onClose={onClose} title="Add several exercises" footer={<Button testID="bulk-add-confirm" label={`Add ${names.length - dups.length} exercise${names.length - dups.length === 1 ? "" : "s"}`} full disabled={names.length - dups.length <= 0} onPress={add} />}>
       <View testID="bulk-add-sheet" style={{ gap: 12 }}>
         <TextField testID="bulk-add-text" label="One exercise per line" value={text} onChangeText={setText} multiline style={{ minHeight: 140, textAlignVertical: "top" }} autoCorrect={false} />
         {dups.length ? <Text variant="label" tone="attn">{dups.length} already in your library and will be skipped: {dups.slice(0, 3).join(", ")}{dups.length > 3 ? "…" : ""}</Text> : null}
-        <Button testID="bulk-add-confirm" label={`Add ${names.length - dups.length}`} kind="fern" full disabled={names.length - dups.length <= 0} onPress={add} />
       </View>
     </Sheet>
   );
@@ -184,7 +184,7 @@ function BestForSheet({ visible, onClose, onOpen }: { visible: boolean; onClose:
   const list = useEngine("exercise.list", { filter: { muscle: muscle ?? undefined, limit: 1000 } }).data ?? [];
   const top = useMemo(() => (muscle ? [...list].sort((a, b) => (Number(b.favorite) - Number(a.favorite)) || ((a.recentRank ?? 1e9) - (b.recentRank ?? 1e9)) || a.name.localeCompare(b.name)).slice(0, 6) : []), [list, muscle]);
   return (
-    <Sheet visible={visible} onClose={onClose} title="Best for a muscle">
+    <Sheet scroll visible={visible} onClose={onClose} title="Your go-to exercises">
       <View testID="best-for-sheet" style={{ gap: 8 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {MUSCLES.map((m) => <Chip key={m.key} label={m.label} selected={muscle === m.key} onPress={() => setMuscle(m.key)} />)}
