@@ -7,24 +7,25 @@ const kg = stepOf("weight", "kg");
 const rir = stepOf("rir", "lb");
 const scale = (s: typeof lb) => ({ ...s, min: 0 });
 
-test("one tap is one step: 5 lb, 2.5 kg, half a rep of RIR", () => {
+test("one tap is one step: 5 lb, 2.5 kg, 1 RIR", () => {
   expect(stepBy(185, 1, lb.button, 0, lb.max)).toBe(190);
   expect(stepBy(100, -1, kg.button, 0, kg.max)).toBe(97.5);
-  expect(stepBy(2, -1, rir.button, 0, rir.max)).toBe(1.5);
+  expect(stepBy(2, -1, rir.button, 0, rir.max)).toBe(1);
+  expect(stepBy(1.5, 1, rir.button, 0, rir.max)).toBe(2.5);
 });
 
 test("an in-between weight steps from itself, and stops at the ends", () => {
   expect(stepBy(187, 1, 5, 0, 2000)).toBe(192);
   expect(stepBy(102.25, -1, 2.5, 0, 1000)).toBe(99.75);
   expect(stepBy(2, -1, 5, 0, 2000)).toBe(0);
-  expect(stepBy(5, 1, 0.5, 0, 5)).toBe(5);
+  expect(stepBy(5, 1, rir.button, 0, rir.max)).toBe(5);
 });
 
 test("a tape the finger moved lands on a step inside the range", () => {
   expect(snapToStep(187, 5, 0, 2000)).toBe(185);
   expect(snapToStep(101.3, 2.5, 0, 1000)).toBe(102.5);
   expect(snapToStep(-3, 5, 0, 2000)).toBe(0);
-  expect(snapToStep(9, 0.5, 0, 5)).toBe(5);
+  expect(snapToStep(9, rir.step, 0, rir.max)).toBe(5);
 });
 
 test("shown values are never snapped", () => {

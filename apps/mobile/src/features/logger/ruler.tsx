@@ -5,7 +5,6 @@ import { memo, useEffect, useRef, useState } from "react";
 import { TextInput, useWindowDimensions, View } from "react-native";
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
 import Animated, { cancelAnimation, type SharedValue, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
-import Svg, { Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 import { fontFamily, useTheme } from "../../theme";
 import { clamp, coastEase, coastMs, digitsWidth, releaseVelocity, rulerText, type Sample, settleTarget, slotIndex, snapToStep, stepBy } from "./drum";
@@ -103,7 +102,7 @@ export type RulerProps = {
   max: number;
   /** What one move lands on (5 lb, 2.5 kg, 1 rep). */
   step: number;
-  /** The drawn marks; a number every `labelEvery` of them, `pps` px apart. */
+  /** The drawn marks: one every `tick`, `pps` px apart, a number every `labelEvery` of them. */
   tick: number;
   pps: number;
   labelEvery: number;
@@ -112,15 +111,15 @@ export type RulerProps = {
   /** Values from here up read "5+". */
   plusAt?: number;
   label: string;
-  /** The pill's › becomes a ✓: there is no next value to move to. */
-  ready?: boolean;
   onChange: (v: number) => void;
-  /** A clean tap: keep it, next value. */
+  /** A clean tap on the tape: keep it, next value. */
   onTap?: () => void;
+  /** A tap on the pill: type it instead. */
+  onPillPress?: () => void;
   testID?: string;
 };
 
-export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghost, plusAt, label, ready, onChange, onTap, testID }: RulerProps) {
+export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghost, plusAt, label, onChange, onTap, onPillPress, testID }: RulerProps) {
   const { c } = useTheme();
   const reduced = useReducedMotion();
   const scale = Math.min(useWindowDimensions().fontScale, 1.2);
@@ -134,6 +133,7 @@ export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghos
   const moving = useSharedValue(false);
   const coasting = useSharedValue(false);
   const caught = useSharedValue(false);
+  const home = useSharedValue(clamp(value ?? rest, min, max));
   const dragged = useSharedValue(false);
   const origin = useSharedValue({ x: 0, pos: 0 });
   const samples = useSharedValue<Sample[]>([]);
@@ -141,17 +141,21 @@ export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghos
   const sentAt = useSharedValue(0);
   const intro = useSharedValue(reduced ? 1 : 0);
 
-  const live = useRef({ value, onChange, onTap });
-  live.current = { value, onChange, onTap };
+  const live = useRef({ value, onChange, onTap, onPillPress });
+  live.current = { value, onChange, onTap, onPillPress };
   // values the tape reported that have not come back as a prop yet: those need no tape move
   const pending = useRef<number[]>([]);
   const commit = (v: number) => { if (v !== live.current.value) { live.current.value = v; pending.current.push(v); live.current.onChange(v); } };
   const buzz = () => { Haptics.selectionAsync(); };
   const tapped = () => live.current.onTap?.();
+  const pillPressed = () => live.current.onPillPress?.();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount only; shared values are stable
   useEffect(() => { intro.value = withTiming(1, { duration: 150 }); return () => cancelAnimation(pos); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A value from outside (-/+, the pad, a prefill) moves the tape quietly and is shown exactly as it is.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the value from outside changes
   useEffect(() => {
+    home.value = clamp(value ?? rest, min, max);
     const own = value == null ? -1 : pending.current.indexOf(value);
     if (own >= 0) { pending.current.splice(0, own + 1); return; }
     // -/+, the pad or another set: it wins over a tape that is still coasting
@@ -162,7 +166,7 @@ export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghos
     empty.value = value == null;
     exact.value = shown;
     emitted.value = value;
-    pos.value = withTiming(clamp(value ?? rest, min, max), { duration: 150 });
+    pos.value = withTiming(home.value, { duration: 150 });
   }, [value, rest]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const emit = (v: number, now: number) => {
@@ -194,6 +198,7 @@ export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghos
     },
   );
 
+  const pill = useSharedValue(PILL_W);
   const pan = usePanGesture({
     activeOffsetX: [-TAP_PX, TAP_PX],
     failOffsetY: [-24, 24],
@@ -215,7 +220,12 @@ export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghos
     },
     onFinalize: () => {
       "worklet";
-      if (!dragged.value) { if (caught.value) finish(); return; } // a touch on a coasting tape stops it there
+      if (!dragged.value) {
+        // a touch on a coasting tape stops it there; a tap during the quiet glide lets it arrive
+        if (caught.value) finish();
+        else pos.value = withTiming(home.value, { duration: 150 });
+        return;
+      }
       const to = settleTarget(pos.value, reduced ? 0 : releaseVelocity(samples.value, Date.now()), { step, tick, pps, min, max });
       const ms = reduced ? 0 : coastMs((Math.abs(to - pos.value) / tick) * pps);
       if (!ms) { pos.value = to; finish(); return; }
@@ -226,25 +236,23 @@ export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghos
   const tap = useTapGesture({
     maxDuration: TAP_MS,
     maxDistance: TAP_PX,
-    onActivate: () => { "worklet"; if (!caught.value) scheduleOnRN(tapped); },
+    onActivate: (e) => {
+      "worklet";
+      if (caught.value) return;
+      scheduleOnRN(e.y <= PILL_H && Math.abs(e.x - width / 2) <= pill.value / 2 + 4 ? pillPressed : tapped);
+    },
   });
   const gesture = useSimultaneousGestures(pan, tap);
 
-  const hint = onTap != null;
   const text = useAnimatedProps(() => ({ text: moving.value ? rulerText(snapToStep(pos.value, step, min, max), plusAt) : exact.value }) as object);
   // The pill widens for a long value (102.25) instead of overflowing.
-  const pill = useSharedValue(PILL_W);
   useAnimatedReaction(
     () => (moving.value ? rulerText(snapToStep(pos.value, step, min, max), plusAt) : exact.value),
-    (t) => { pill.value = Math.max(PILL_W, Math.ceil(digitsWidth(t, 26) * scale + (hint ? 40 : 24))); },
-    [scale, hint, plusAt, step, min, max],
+    (t) => { pill.value = Math.max(PILL_W, Math.ceil(digitsWidth(t, 26) * scale + 24)); },
+    [scale, plusAt, step, min, max],
   );
   const pillStyle = useAnimatedStyle(() => ({ width: pill.value, left: (width - pill.value) / 2 }));
   const textStyle = useAnimatedStyle(() => ({ color: empty.value && !moving.value ? c.text2 : c.text }));
-  const hintStyle = useAnimatedStyle(() => {
-    const t = moving.value ? rulerText(snapToStep(pos.value, step, min, max), plusAt) : exact.value;
-    return { transform: [{ translateX: width / 2 - (hint ? 7 : 0) + (digitsWidth(t, 26) * scale) / 2 + 9 - 8 }] };
-  });
   const enter = useAnimatedStyle(() => ({ opacity: 0.35 + 0.65 * intro.value, transform: [{ translateX: 6 * (1 - intro.value) }] }));
   const ring = useAnimatedStyle(() => {
     const x = width / 2 + (((ghost ?? 0) - pos.value) / tick) * pps;
@@ -260,7 +268,7 @@ export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghos
     <GestureDetector gesture={gesture}>
       <View testID={testID} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} collapsable={false}
         style={{ flex: 1, height: RULER_HEIGHT, overflow: "hidden" }}
-        accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: shown }} accessibilityHint={hint ? "Double tap keeps it and moves to the next value." : undefined}
+        accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: shown }} accessibilityHint={onTap ? "Double tap keeps it and moves to the next value." : undefined}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }, { name: "activate" }]}
         onAccessibilityAction={(e) => {
           const a = e.nativeEvent.actionName;
@@ -272,18 +280,13 @@ export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghos
             <Animated.View style={[{ position: "absolute", top: 0, height: PILL_H, borderRadius: PILL_R, backgroundColor: c.accentSelected }, pillStyle]} />
             <LinearGradient colors={[`${c.subtle}00`, c.subtle, c.subtle, `${c.subtle}00`]} locations={[0, FADE, 1 - FADE, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
               style={{ position: "absolute", left: 0, right: 0, top: PILL_H + GAP, bottom: 0, borderRadius: 4 }} />
+            {/* biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place; the slots are recycled */}
             {Array.from({ length: ticks }, (_, i) => <Tick key={i} slot={i} n={ticks} {...tape} label={labelInk} minor={minorInk} accent={c.chartMark} />)}
+            {/* biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place; the slots are recycled */}
             {Array.from({ length: labels }, (_, i) => <Label key={i} slot={i} n={labels} {...tape} plusAt={plusAt} pill={pill} color={c.text2} />)}
             <Animated.View style={[{ position: "absolute", left: 0, bottom: 1.5, width: 9, height: 9, borderRadius: 4.5, borderWidth: 2, borderColor: c.chartMark, backgroundColor: c.subtle }, ring]} />
             <Input testID="session-ruler-value" editable={false} maxFontSizeMultiplier={1.2} animatedProps={text} defaultValue={shown}
-              style={[{ position: "absolute", left: hint ? -7 : 0, width, top: 0, height: PILL_H, padding: 0, textAlign: "center", fontSize: 26, fontFamily: fontFamily.bold, fontVariant: ["tabular-nums"] }, textStyle]} />
-            {hint ? (
-              <Animated.View style={[{ position: "absolute", left: 0, top: PILL_H / 2 - 8, width: 16, height: 16 }, hintStyle]}>
-                <Svg width={16} height={16} viewBox="-8 -8 16 16">
-                  <Path d={ready ? "M-3 0L0 3L5 -3" : "M-1.5 -5L3 0L-1.5 5"} fill="none" stroke={ready ? c.chartMark : c.text2} strokeOpacity={ready ? 0.9 : 0.55} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                </Svg>
-              </Animated.View>
-            ) : null}
+              style={[{ position: "absolute", left: 0, width, top: 0, height: PILL_H, padding: 0, textAlign: "center", fontSize: 26, fontFamily: fontFamily.bold, fontVariant: ["tabular-nums"] }, textStyle]} />
           </Animated.View>
         ) : null}
       </View>

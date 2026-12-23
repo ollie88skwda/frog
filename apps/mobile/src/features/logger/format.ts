@@ -6,8 +6,9 @@ export const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.rou
 
 export type Step = { step: number; button: number; tick: number; pps: number; labelEvery: number; max: number };
 /**
- * Ruler/stepper config per field. `tick`, `pps` and `labelEvery` are the website ruler's marks
- * (1 lb or 0.5 kg, a number every 5); `step` is what one move lands on.
+ * Ruler/stepper config per field. `tick`, `pps` and `labelEvery` are the website ruler's marks and spacing
+ * (a mark every `tick`, `pps` px apart, a number every `labelEvery` marks); `step` is where the tape lands
+ * and `button` is one -/+.
  */
 export function stepOf(f: FieldKey, unit: "kg" | "lb", distanceUnit: "km" | "mi" = "km"): Step {
   switch (f) {
@@ -15,8 +16,8 @@ export function stepOf(f: FieldKey, unit: "kg" | "lb", distanceUnit: "km" | "mi"
     case "reps": return { step: 1, button: 1, tick: 1, pps: 24, labelEvery: 2, max: 999 };
     case "time": return { step: 5, button: 5, tick: 5, pps: 9, labelEvery: 6, max: 36000 };
     case "distance": return { step: 0.1, button: distanceUnit === "km" ? 0.5 : 0.25, tick: 0.1, pps: 12, labelEvery: 5, max: 1000 };
-    // half steps: RIR is stored as a decimal
-    default: return { step: 0.5, button: 0.5, tick: 0.5, pps: 25, labelEvery: 2, max: 5 };
+    // whole steps on the ruler; a half typed on the pad is kept (stored as a decimal)
+    default: return { step: 1, button: 1, tick: 1, pps: 50, labelEvery: 1, max: 5 };
   }
 }
 
