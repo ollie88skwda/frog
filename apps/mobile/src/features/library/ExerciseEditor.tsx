@@ -13,6 +13,7 @@ import { MachineAttachSheet } from "../machines/MachineAttach";
 import { useMediaUrl } from "../media/useMediaUrl";
 import { useTheme } from "../../theme";
 import { created } from "./created";
+import { askBeforeSplit } from "./sides";
 import { EQUIPMENT, EXERCISE_TYPES, MUSCLES, muscleLabel } from "./taxonomy";
 import { num } from "../plan/format";
 
@@ -85,6 +86,13 @@ export function ExerciseEditorScreen({ id, presetName, returnTo }: { id: string 
       setPending({ uri: a.uri, kind: a.type === "video" ? "video" : "image" }); setClearMedia(false);
     } catch { setMediaErr("Couldn't read that file. Pick a photo or a video clip."); }
   };
+  /** Asks here, not on Save, so Cancel leaves "Both together" showing. */
+  const pickSides = (v: string) => {
+    const one = v === "one";
+    if (one === unilateral) return;
+    if (id && one) askBeforeSplit(call, id, "unilateral", () => setUnilateral(true), true);
+    else setUnilateral(one);
+  };
   const save = async () => {
     if (!name.trim()) { setErr("Name is required."); return; }
     const prior = new Map((existing?.muscleTargets ?? []).map((m) => [m.muscle, m]));
@@ -129,7 +137,7 @@ export function ExerciseEditorScreen({ id, presetName, returnTo }: { id: string 
           <NumField testID="exercise-rest" label="Rest (sec)" value={rest} onChange={setRest} keyboard="number-pad" />
         </View>
         <Text variant="label" tone="secondary">Sides</Text>
-        <Segmented prefix="exercise-sides" value={unilateral ? "one" : "both"} onChange={(v) => setUnilateral(v === "one")} options={[{ value: "both", label: "Both together" }, { value: "one", label: "One side at a time" }]} />
+        <Segmented prefix="exercise-sides" value={unilateral ? "one" : "both"} onChange={pickSides} options={[{ value: "both", label: "Both together" }, { value: "one", label: "One side at a time" }]} />
       </Block>
       <Button testID="exercise-more-fields" label={more ? "Less" : "More: photo, machine, notes"} kind="ghost" icon={more ? <CaretUp size={18} color={c.text} /> : <CaretDown size={18} color={c.text} />} onPress={() => setMore((m) => !m)} />
       {more ? <>

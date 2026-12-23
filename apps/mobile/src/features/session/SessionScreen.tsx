@@ -12,6 +12,7 @@ import { gutter, motion, radius, useTheme } from "../../theme";
 import { Button, confirmDestructive, EmptyState, Sheet, NoteText, Skeleton, Text, TitleName, ToastHost, useToast } from "../../ui";
 import { MachineAttachSheet } from "../machines/MachineAttach";
 import { openSummary } from "../history/nav";
+import { changeWorkoutSides } from "../library/sides";
 import { PREF, getPref, usePref } from "../settings/device-prefs";
 import { DetailsSheet } from "./DetailsSheet";
 import { ExerciseMenuSheet, MoreSettingsSheet, type ExerciseMenuAction } from "./ExerciseMenuSheet";
@@ -329,15 +330,8 @@ function Session({ view }: { view: SessionView }) {
       setSheet(null);
     } catch (e) { toast(errMsg(e)); }
   };
-  const setSides = (perSide: boolean) => {
-    const b = menuBlock;
-    const patch = { laterality: perSide ? "unilateral" : "bilateral" };
-    try {
-      // Built-in exercises are read-only: edit a private copy, like setup notes and machines do.
-      try { call("exercise.update", { id: b.exercise.id, patch }); }
-      catch (e) { if ((e as EngineError).code !== "READONLY_ROW") throw e; call("exercise.fork", { id: b.exercise.id, patch, sessionExerciseId: b.id }); }
-    } catch (e) { setSheet(null); toast(errMsg(e)); }
-  };
+  const setSides = (perSide: boolean) =>
+    changeWorkoutSides(call, menuBlock, perSide ? "unilateral" : "bilateral", (e) => { setSheet(null); toast(errMsg(e)); });
   const setUnit = (unit: "lb" | "kg") => { try { call("exercise.setUnit", { exerciseId: menuBlock.exercise.id, unit }); } catch (e) { setSheet(null); toast(errMsg(e)); } };
   const setSuperset = (on: boolean) => {
     const b = menuBlock;

@@ -13,6 +13,7 @@ import { displayWeight, setName } from "../history/format";
 import { fmtWeight, useWeightUnit } from "../plan/format";
 import { Block, useAttempt } from "../plan/parts";
 import { MachineAttachSheet } from "../machines/MachineAttach";
+import { askBeforeSplit } from "./sides";
 import { equipLabel, muscleLabel, typeLabel } from "./taxonomy";
 
 type Tab = "summary" | "history" | "howto";
@@ -69,7 +70,8 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
   /** Built-in exercises are read-only: like More settings in a workout, the change goes on a private copy that stands in for it. */
   const setSides = (laterality: string) => {
     if (laterality === e.laterality) return;
-    attempt(() => (own ? call("exercise.update", { id: e.id, patch: { laterality } }) : call("exercise.fork", { id: e.id, patch: { laterality } })), "Couldn't save the sides.");
+    askBeforeSplit(call, e.id, laterality, () =>
+      attempt(() => (own ? call("exercise.update", { id: e.id, patch: { laterality } }) : call("exercise.fork", { id: e.id, patch: { laterality } })), "Couldn't save the sides."));
   };
   const archive = () => confirmDestructive({
     title: "Archive this exercise?", message: "It leaves your library and pickers. Past workouts keep it.", action: "Archive exercise",

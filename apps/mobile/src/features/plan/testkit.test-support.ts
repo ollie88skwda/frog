@@ -277,6 +277,11 @@ mock.module("../media/useMediaUrl", () => ({ useMediaUrl: () => null }));
 mock.module("../charts/LineChart", () => ({ LineChart: "LineChart" }));
 const prefs = new Map<string, string>();
 mock.module("../settings/device-prefs", () => ({
+  PREF: { firstSide: "firstSide" },
+  usePref: (k: string, d: string) => [
+    prefs.get(k) ?? d,
+    (v: string) => prefs.set(k, v),
+  ],
   getPref: (k: string) => prefs.get(k) ?? null,
   setPref: (k: string, v: string) => prefs.set(k, v),
   savedMode: () => "system",
