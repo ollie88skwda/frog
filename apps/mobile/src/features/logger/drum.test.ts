@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { coastEase, coastMs, releaseVelocity, rulerText, settleTarget, slotIndex, snapToStep, stepBy } from "./drum";
+import { kgToUnit, unitToKg } from "../session/units";
 import { fieldValueText, stepOf } from "./format";
 
 const lb = stepOf("weight", "lb");
@@ -11,14 +12,23 @@ test("one tap is one step: 5 lb, 2.5 kg, 1 RIR", () => {
   expect(stepBy(185, 1, lb.button, 0, lb.max)).toBe(190);
   expect(stepBy(100, -1, kg.button, 0, kg.max)).toBe(97.5);
   expect(stepBy(2, -1, rir.button, 0, rir.max)).toBe(1);
-  expect(stepBy(1.5, 1, rir.button, 0, rir.max)).toBe(2.5);
 });
 
-test("an in-between weight steps from itself, and stops at the ends", () => {
-  expect(stepBy(187, 1, 5, 0, 2000)).toBe(192);
-  expect(stepBy(102.25, -1, 2.5, 0, 1000)).toBe(99.75);
+test("an in-between weight goes to the next step that way, and stops at the ends", () => {
+  expect(stepBy(187, 1, 5, 0, 2000)).toBe(190);
+  expect(stepBy(187, -1, 5, 0, 2000)).toBe(185);
+  expect(stepBy(102.25, -1, 2.5, 0, 1000)).toBe(100);
+  expect(stepBy(102.25, 1, 2.5, 0, 1000)).toBe(102.5);
   expect(stepBy(2, -1, 5, 0, 2000)).toBe(0);
+  expect(stepBy(1.5, 1, rir.button, 0, rir.max)).toBe(2);
   expect(stepBy(5, 1, rir.button, 0, rir.max)).toBe(5);
+});
+
+test("a typed weight reads back exactly from storage", () => {
+  for (const [v, u] of [[102.25, "kg"], [187.25, "lb"], [185, "lb"]] as const) expect(kgToUnit(unitToKg(v, u), u)).toBe(v);
+  expect(kgToUnit(80.5, "lb")).toBe(177.5);
+  expect(kgToUnit(100, "lb")).toBe(220.5);
+  expect(kgToUnit(80, "lb")).toBe(176.4);
 });
 
 test("a tape the finger moved lands on a step inside the range", () => {

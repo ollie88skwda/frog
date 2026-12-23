@@ -5,7 +5,7 @@
 export const FLICK = { tau: 280, gain: 0.6, boost: 0.1, maxV: 3.2, minV: 0.15 } as const;
 
 export type Sample = { t: number; x: number };
-export type Scale = { step: number; tick: number; pps: number; min: number; max: number };
+export type Scale = { step: number; pps: number; min: number; max: number };
 
 export function r2(n: number): number {
   "worklet";
@@ -23,10 +23,12 @@ export function snapToStep(v: number, step: number, min: number, max: number): n
   return r2(clamp(Math.round(v / step) * step, min, max));
 }
 
-/** -, + and VoiceOver: exactly one step from the value as it is, so 187 + 5 = 192. */
+/** -, + and VoiceOver: to the next multiple of the step that way, so 187 goes to 190 or 185 (rule N3). */
 export function stepBy(value: number, dir: 1 | -1, step: number, min: number, max: number): number {
   "worklet";
-  return r2(clamp(value + dir * step, min, max));
+  const n = value / step;
+  const next = dir > 0 ? Math.floor(n + 1e-6) + 1 : Math.ceil(n - 1e-6) - 1;
+  return r2(clamp(next * step, min, max));
 }
 
 /** Speed at release from the last 100 ms; zero when the finger paused or barely moved. */
@@ -49,19 +51,20 @@ export function coastPx(v: number): number {
 /** The step a released tape comes to rest on. A finger moving right (v > 0) brings smaller values. */
 export function settleTarget(pos: number, v: number, s: Scale): number {
   "worklet";
-  return snapToStep(pos - (coastPx(v) / s.pps) * s.tick, s.step, s.min, s.max);
+  return snapToStep(pos - (coastPx(v) / s.pps) * s.step, s.step, s.min, s.max);
 }
 
 /** How long the exponential approach takes to get within 0.15 px of the target. */
-export function coastMs(distPx: number, tau: number = FLICK.tau): number {
+export function coastMs(distPx: number): number {
   "worklet";
-  return distPx <= 0.15 ? 0 : tau * Math.log(distPx / 0.15);
+  // no default arguments from outside the function: the UI thread does not get them
+  return distPx <= 0.15 ? 0 : FLICK.tau * Math.log(distPx / 0.15);
 }
 
 /** Exponential ease over `ms`: monotonic from 0 to 1, so the tape never overshoots. */
-export function coastEase(t: number, ms: number, tau: number = FLICK.tau): number {
+export function coastEase(t: number, ms: number): number {
   "worklet";
-  return (1 - Math.exp((-t * ms) / tau)) / (1 - Math.exp(-ms / tau));
+  return (1 - Math.exp((-t * ms) / FLICK.tau)) / (1 - Math.exp(-ms / FLICK.tau));
 }
 
 /** Which mark a recycled slot draws: `n` slots cover the n marks around the middle one. */

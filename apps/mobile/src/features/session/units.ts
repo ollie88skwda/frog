@@ -4,8 +4,16 @@ import type { SessionBlockView, WeightUnit } from "../../engine/types";
 export const KG_PER_LB = 0.45359237;
 const r = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
 
-/** kg -> display unit, rounded to 0.1 (so 80.5 kg shows 177.5 lb, 100 kg shows 220.5 lb). */
-export const kgToUnit = (kg: number | null | undefined, u: WeightUnit): number | null => (kg == null ? null : r(u === "lb" ? kg / KG_PER_LB : kg, 1));
+/**
+ * kg -> display unit. A typed in-between weight comes back exactly (102.25 kg, 187.25 lb); any other
+ * conversion rounds to 0.1 (so 80.5 kg shows 177.5 lb, 100 kg shows 220.5 lb).
+ */
+export const kgToUnit = (kg: number | null | undefined, u: WeightUnit): number | null => {
+  if (kg == null) return null;
+  if (u === "kg") return r(kg, 2);
+  const quarter = Math.round((kg / KG_PER_LB) * 4) / 4;
+  return r(quarter * KG_PER_LB, 3) === r(kg, 3) ? quarter : r(kg / KG_PER_LB, 1);
+};
 export const unitToKg = (v: number | null | undefined, u: WeightUnit): number | null => (v == null ? null : r(u === "lb" ? v * KG_PER_LB : v, 3));
 /** "175" / "177.5" (no trailing .0). */
 export const fmtNum = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "–" : String(r(n, 2)));
