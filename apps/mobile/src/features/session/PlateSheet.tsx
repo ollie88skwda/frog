@@ -1,7 +1,8 @@
+import { CaretDown, CaretRight } from "phosphor-react-native";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useCall, type PlateConfig, type SessionView, type WeightUnit } from "../../engine";
-import { Chip, Sheet, Text, useToast, Stepper } from "../../ui";
+import { Chip, MenuRow, Sheet, Text, useToast, Stepper } from "../../ui";
 import { hit, radius, useTheme } from "../../theme";
 import { fmtNum, kgToUnit } from "./units";
 import { DEFAULT_PLATES, PLATE_CHOICES, platesPerSide } from "./plates";
@@ -54,11 +55,11 @@ export function PlateSheet({ visible, view, weightKg, unit, onClose }: { visible
                 {res.remainder > 0 ? <Text variant="label" tone="attn">{fmtNum(res.remainder)} {unit} can't be made with your plates.</Text> : null}
               </>}
           </View>
-          <Chip label={manage ? "Hide bar and plates" : "Manage bar and plates"} selected={manage} onPress={() => setManage(!manage)} />
+          <MenuRow testID="plates-manage" label="Bar and plates" icon={manage ? CaretDown : CaretRight} onPress={() => setManage(!manage)} />
           {manage ? (
             <View style={{ gap: 8 }}>
               <Stepper label={`Bar (${unit})`} value={fmtNum(bar)} onMinus={() => save(Math.max(0, bar - step), plates)} onPlus={() => save(bar + step, plates)} />
-              <Label>PLATES YOU HAVE</Label>
+              <Label>Plates you have</Label>
               <Wrap>{PLATE_CHOICES[unit].map((p) => <Chip key={p} label={fmtNum(p)} selected={plates.includes(p)} onPress={() => toggle(p)} />)}</Wrap>
             </View>
           ) : null}

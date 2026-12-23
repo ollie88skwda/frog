@@ -3,7 +3,7 @@ import { Info } from "phosphor-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useTheme } from "../../theme";
-import { Sheet, Text } from "../../ui";
+import { IconButton, Sheet, Text } from "../../ui";
 import { getPref, setPref, usePref } from "../settings/device-prefs";
 import { LESSONS, type LessonId } from "./lessons";
 
@@ -35,13 +35,10 @@ export function InfoTip({ id }: { id: LessonId }) {
 
 /** The web's plain "i" button (InfoNote / HintTip): a title and a few lines in a sheet. */
 export function InfoNote({ title, lines, testID }: { title: string; lines: string[]; testID?: string }) {
-  const { c } = useTheme();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`About ${title}`} onPress={() => setOpen(true)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-        <Info size={20} color={c.text2} />
-      </Pressable>
+      <IconButton testID={testID} icon={Info} label={`About ${title}`} onPress={() => setOpen(true)} />
       <Sheet visible={open} onClose={() => setOpen(false)} title={title}>
         <View testID={testID ? `${testID}-body` : undefined} style={{ gap: 8 }}>
           {lines.map((l) => <Text key={l} tone="secondary">{l}</Text>)}
