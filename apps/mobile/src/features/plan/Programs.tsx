@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useEngine } from "../../engine";
 import { TAB_BAR_CLEAR, useTheme, edge, radius } from "../../theme";
-import { Button, Card, Dialog, EmptyState, IconButton, SectionHeader, Text, Page } from "../../ui";
+import { Button, Card, Dialog, EmptyState, IconButton, NavGroup, NavItem, Page, SectionHeader, Text } from "../../ui";
 import { CATALOG, TEMPLATES, type Template } from "./programData";
 import { Pill } from "./parts";
 
@@ -27,15 +27,9 @@ export function ProgramsList() {
     <>
       <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 12 }}>
         {prog ? (
-          <Card style={{ gap: 4 }}>
-            <Text variant="caption" tone="secondary">Your program</Text>
-            <Text variant="bodyStrong">{folder?.name ?? tpl?.name ?? "Program"}</Text>
-            {tpl ? <Text variant="label" tone="secondary">{scheduleLabel(tpl.schedule)}</Text> : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              <Button testID="program-edit" label="Edit" kind="ghost" onPress={() => router.push({ pathname: "/programs/build", params: { edit: "1" } })} />
-              <Button testID="plan-build-btn" label="Change program" kind="ghost" onPress={() => router.push("/programs/build")} />
-            </View>
-          </Card>
+          <NavGroup>
+            <NavItem testID="program-current" title="My program" sub={[folder?.name ?? tpl?.name, tpl ? scheduleLabel(tpl.schedule) : null].filter(Boolean).join(" · ") || undefined} onPress={() => router.push("/trainer")} />
+          </NavGroup>
         ) : <Button testID="plan-build-btn" label="Build my program" kind="fern" full onPress={() => router.push("/programs/build")} />}
         <SectionHeader title="Templates" />
         {TEMPLATES.map((t) => (
@@ -48,10 +42,9 @@ export function ProgramsList() {
             <View style={{ justifyContent: "center", paddingRight: 12 }}><IconButton icon={Info} label={`About ${t.name}`} onPress={() => setInfo(t)} /></View>
           </View>
         ))}
-        <Button testID="more-templates" label={`More templates (${CATALOG.length})`} kind="ghost" full onPress={() => setMore((m) => !m)} />
+        <Button testID="more-templates" label={more ? "Fewer templates" : `More templates (${CATALOG.length})`} kind="ghost" full onPress={() => setMore((m) => !m)} />
         {more ? (
           <View style={{ gap: 8 }}>
-            <Text variant="label" tone="secondary">Older split programs. No weekly set meter.</Text>
             {CATALOG.map((p) => (
               <Card key={p.key} onPress={() => router.push(`/programs/${p.key}`)} label={p.name} style={{ gap: 4 }}>
                 <View testID={`program-row-${p.key}`} style={{ gap: 4 }}>

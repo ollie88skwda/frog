@@ -5,10 +5,11 @@ import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCall, useEngine, type BuilderAnswers, type BuilderPhilosophy, type PreviewSlot, type ProgramPreview, type SlotOverrideInput, type SwapOption } from "../../engine";
 import { useTheme } from "../../theme";
-import { Button, Chip, Dialog, IconButton, Sheet, Text, useToast, MenuRow, Page, Switch2 } from "../../ui";
+import { Button, Chip, confirmDestructive, Dialog, IconButton, MenuRow, NavGroup, Page, Sheet, Stepper, Switch2, Text, useToast, useUnsavedGuard } from "../../ui";
 import { plainWords } from "../words";
 import { Block, Pill, useAttempt } from "./parts";
 import { TEMPLATES } from "./programData";
+import { RulerField } from "./RulerField";
 import { SegBar } from "./SegBar";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -23,7 +24,7 @@ const SCHEDULES: { id: string; label: string; hint: string; schedule: BuilderAns
   { id: "custom", label: "Pick weekdays", hint: "Choose your own", schedule: { kind: "weekdays", days: [1, 3, 5] } },
 ];
 const GOALS: { id: BuilderAnswers["goal"]; label: string; hint: string }[] = [
-  { id: "muscle", label: "Build muscle", hint: "Most sets at 1-3 RIR" },
+  { id: "muscle", label: "Build muscle", hint: "Most sets at RIR 1-3" },
   { id: "strength", label: "Get stronger", hint: "Heavier, lower reps" },
   { id: "general", label: "Both", hint: "A balanced mix" },
   { id: "maintain", label: "Maintain", hint: "About a third of the sets, for busy weeks" },
@@ -41,7 +42,7 @@ const EQUIP: { id: string; label: string; hint: string; equipment: string[] }[] 
 const MINUTES = [30, 45, 60, 75, 90];
 export const STEPS = ["Schedule", "Goal", "Experience", "Equipment", "Time"];
 const REP_PRESETS: { label: string; reps: [number, number] }[] = [{ label: "Compound 4-8", reps: [4, 8] }, { label: "Heaviest 4-7", reps: [4, 7] }, { label: "Isolation 10-15", reps: [10, 15] }];
-const RIR_PRESETS: { label: string; rir: [number, number] }[] = [{ label: "1-3 (default)", rir: [1, 3] }, { label: "0-1 (last set)", rir: [0, 1] }, { label: "3-4 (deload)", rir: [3, 4] }];
+const RIR_PRESETS: { label: string; rir: [number, number] }[] = [{ label: "RIR 1-3", rir: [1, 3] }, { label: "RIR 0-1", rir: [0, 1] }, { label: "RIR 3-4", rir: [3, 4] }];
 
 const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every((d, i) => d === b[i]);
 function scheduleId(s: BuilderAnswers["schedule"]) {
@@ -51,7 +52,7 @@ function scheduleId(s: BuilderAnswers["schedule"]) {
 }
 const equipId = (e: string[]) => EQUIP.find((p) => p.equipment.length === e.length && p.equipment.every((x) => e.includes(x)))?.id ?? "custom";
 const range = (r: [number, number]) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}-${r[1]}`);
-const rx = (s: PreviewSlot) => `${s.sets} × ${range(s.reps)} · ${range(s.rir)} RIR`;
+const rx = (s: PreviewSlot) => `${s.sets} × ${range(s.reps)} · RIR ${range(s.rir)}`;
 function upsert(list: SlotOverrideInput[], o: SlotOverrideInput) {
   const i = list.findIndex((x) => x.slot === o.slot && (x.session ?? null) === (o.session ?? null));
   if (i < 0) return [...list, o];
@@ -65,7 +66,8 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
   const toast = useToast();
   const attempt = useAttempt();
   const active = useEngine("program.active", {}).data ?? null;
-  const saved = edit && active?.config && (active.config as { templateId?: string }).templateId ? (active.config as unknown as { templateId: string; answers: BuilderAnswers; philosophy: BuilderPhilosophy; overrides: SlotOverrideInput[]; block?: { everyWeeks?: number } }) : null;
+  type Saved = { templateId?: string; answers: BuilderAnswers; philosophy?: BuilderPhilosophy; overrides?: SlotOverrideInput[]; block?: { everyWeeks?: number } };
+  const saved = edit && (active?.config as Partial<Saved> | null | undefined)?.answers ? (active!.config as unknown as Saved) : null;
   const tpl0 = template && TEMPLATES.some((t) => t.id === template) ? TEMPLATES.find((t) => t.id === template)! : null;
   const [step, setStep] = useState(saved || tpl0 ? STEPS.length : 0);
   const [answers, setAnswers] = useState<BuilderAnswers>(saved?.answers ?? (tpl0 ? { ...DEFAULT, schedule: tpl0.schedule as BuilderAnswers["schedule"] } : DEFAULT));
@@ -73,8 +75,10 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
   const [philosophy, setPhilosophy] = useState<BuilderPhilosophy | null>(saved?.philosophy ?? null);
   const [overrides, setOverrides] = useState<SlotOverrideInput[]>(saved?.overrides ?? []);
   const [everyWeeks, setEveryWeeks] = useState<number | null>(saved?.block?.everyWeeks ?? null);
-  const [undo, setUndo] = useState<SlotOverrideInput[] | null>(null);
-  const [grouping, setGrouping] = useState<"joint" | "region">("joint");
+  const [undo, setUndo] = useState<(() => void) | null>(null);
+  const pref = useEngine("prefs.get", {}).data?.exerciseGrouping;
+  const [chosen, setGrouping] = useState<"joint" | "region" | null>(null);
+  const grouping = chosen ?? (pref === "region" ? "region" : "joint");
   const [meterOpen, setMeterOpen] = useState(false);
   const [adjust, setAdjust] = useState(false);
   const [headsUp, setHeadsUp] = useState(false);
@@ -87,21 +91,38 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
   const [err, setErr] = useState<string | null>(null);
 
   const args = { templateId, answers, philosophy, overrides, everyWeeks };
+  const [start] = useState(() => JSON.stringify(args));
+  const guard = useUnsavedGuard(!!saved && JSON.stringify(args) !== start);
   const onReview = step >= STEPS.length;
   const preview: ProgramPreview | null = useMemo(() => {
     if (!onReview) return null;
     try { return call("program.preview", args); } catch { return null; }
   }, [onReview, JSON.stringify(args)]); // eslint-disable-line react-hooks/exhaustive-deps
   const multi = preview?.kind === "template" && preview.sessions.length > 1;
-  const apply = (next: SlotOverrideInput[]) => { setUndo(overrides); setOverrides(next); };
+  const apply = (next: SlotOverrideInput[]) => { setUndo(() => () => setOverrides(overrides)); setOverrides(next); };
+  const pickTemplate = (id: string) => {
+    const was = { templateId, philosophy, overrides, everyWeeks };
+    setUndo(() => () => { setTemplateId(was.templateId); setPhilosophy(was.philosophy); setOverrides(was.overrides); setEveryWeeks(was.everyWeeks); });
+    setTemplateId(id); setPhilosophy(null); setOverrides([]); setEveryWeeks(null);
+  };
   const ov = (session: string, o: Omit<SlotOverrideInput, "session">): SlotOverrideInput => ({ ...o, session: multi ? session : undefined });
+
+  const patchSlot = (p: Partial<Pick<PreviewSlot, "sets" | "reps" | "rir">>) => {
+    if (!editSlot) return;
+    setEditSlot({ ...editSlot, slot: { ...editSlot.slot, ...p } });
+    apply(upsert(overrides, ov(editSlot.session, { slot: editSlot.slot.slot, ...p })));
+  };
 
   const save = () => {
     setBuilding(true); setErr(null);
     const r = attempt(() => call("program.build", { ...args, regenerateProgramId: saved && active ? active.id : null }), "Couldn't build the program.");
     setBuilding(false);
-    if (r) { toast("Program built. Routines are in your plan."); router.replace("/plan"); } else setErr("Couldn't build the program. Your answers are still here.");
+    if (r) { toast("Program saved. Routines are in your plan."); guard.allow(); router.replace("/plan"); } else setErr("Couldn't build the program. Your answers are still here.");
   };
+
+  const rebuild = () => confirmDestructive({
+    title: "Rebuild your routines?", message: "Workouts are rebuilt. Hand edits to these routines are lost. Past workouts stay.", action: "Rebuild routines", onConfirm: save,
+  });
 
   if (!onReview) {
     const last = step === STEPS.length - 1;
@@ -117,15 +138,14 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
   }
 
   return (
-    <Page fallback="/plan" testID="screen-program-builder" title={preview?.kind === "template" ? preview.template.name : "Your answers"} onBack={() => (saved ? router.back() : setStep(STEPS.length - 1))}
-      right={preview?.kind === "template" ? <IconButton testID="builder-adjust" icon={DotsThree} label="Adjust program" onPress={() => setAdjust(true)} /> : undefined}
+    <Page fallback="/plan" testID="screen-program-builder" title={preview?.kind === "template" ? preview.template.name : "Your answers"} onBack={() => (saved || tpl0 ? router.back() : setStep(STEPS.length - 1))}
+      right={preview ? <IconButton testID="builder-adjust" icon={DotsThree} label="Adjust program" onPress={() => setAdjust(true)} /> : undefined}
       footer={<View style={{ gap: 8 }}>{err ? <Text tone="danger">{err}</Text> : null}
         <Button testID="builder-save" label={building ? "Saving…" : saved ? "Save changes" : "Save program"} kind="fern" full disabled={building || !preview || (preview.kind === "template" && preview.sessions.every((s) => s.slots.every((x) => !x.exerciseId)))}
-          onPress={() => (saved || active ? setConfirm(true) : save())} /></View>}>
+          onPress={() => (saved ? rebuild() : active ? setConfirm(true) : save())} /></View>}>
       {!preview ? <Text tone="secondary">Couldn't build a preview. Go back and change an answer.</Text> : preview.kind === "legacy" ? (
         <>
-          <Text tone="secondary">That schedule is outside the research templates. The older split generator can build an upper/lower or push/pull/legs plan for it. It has no weekly set meter.</Text>
-          <Button testID="builder-save-legacy" label="Build with the split generator" kind="fern" onPress={save} />
+          <Text tone="secondary">We'll make a simple split for this schedule.</Text>
         </>
       ) : (
         <>
@@ -133,7 +153,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
           {undo ? (
             <View accessibilityRole="alert" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Text style={{ flex: 1 }} tone="secondary">Change applied.</Text>
-              <Button testID="undo" label="Undo" kind="ghost" onPress={() => { setOverrides(undo); setUndo(null); }} />
+              <Button testID="undo" label="Undo" kind="ghost" onPress={() => { undo(); setUndo(null); }} />
             </View>
           ) : null}
           <Text variant="label" tone="secondary">
@@ -168,35 +188,34 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
               </View>
             );
           })}
-          {preview.unresolved.length ? <Text tone="attn">{preview.unresolved.length} slot{preview.unresolved.length === 1 ? "" : "s"} had no exercise for your equipment and were left out.</Text> : null}
+          {preview.unresolved.length ? <Text tone="attn">{preview.unresolved.length} exercise{preview.unresolved.length === 1 ? "" : "s"} left out: nothing fits your equipment.</Text> : null}
         </>
       )}
 
-      <Sheet visible={adjust} onClose={() => setAdjust(false)} title="Adjust program">
+      <Sheet scroll visible={adjust} onClose={() => setAdjust(false)} title="Adjust program">
         {preview?.kind === "template" ? (
           <>
             <Text variant="label" tone="secondary" weight="semibold">Template</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {TEMPLATES.map((t) => <Chip key={t.id} label={t.id === "frog-default" ? "Frog default" : t.name.replace("Research ", "R").split(":")[0]!} selected={preview.template.id === t.id} onPress={() => { setTemplateId(t.id); setPhilosophy(null); setOverrides([]); setEveryWeeks(null); setUndo(null); }} />)}
-            </View>
+            <NavGroup>
+              {TEMPLATES.map((t) => <MenuRow key={t.id} testID={`template-${t.id}`} label={t.name} selected={preview.template.id === t.id} onPress={() => pickTemplate(t.id)} />)}
+            </NavGroup>
             <Switch2 first testID="sw-top" label="Heaviest set first" value={preview.template.philosophy.firstSet !== "off"} onChange={(on) => setPhilosophy({ ...preview.template.philosophy, firstSet: on ? "top" : "off" })} />
             <Switch2 testID="sw-rep" label="4-8 reps on isolation" value={preview.template.philosophy.repBias === "heavy"} onChange={(on) => setPhilosophy({ ...preview.template.philosophy, repBias: on ? "heavy" : "research" })} />
             <Text variant="label" tone="secondary" weight="semibold">Group exercises by</Text>
-            <SegBar prefix="group" value={grouping} onChange={setGrouping} options={[{ value: "joint", label: "Joint action" }, { value: "region", label: "Region" }]} />
+            <SegBar prefix="group" value={grouping} onChange={setGrouping} options={[{ value: "joint", label: "Movement" }, { value: "region", label: "Body part" }]} />
             {preview.template.fixed ? (
               <Text>{preview.template.fixed.trainingWeeks} training weeks, deload in week {preview.template.fixed.deloadWeek}{preview.template.fixed.retestWeek ? ", retest the week after" : ""}.</Text>
             ) : (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Text style={{ flex: 1 }}>Deload every <Text testID="deload-weeks" weight="semibold">{everyWeeks ?? preview.template.deloadEveryWeeks}</Text> weeks</Text>
-                <Button label="−" kind="ghost" onPress={() => setEveryWeeks(Math.max(4, (everyWeeks ?? preview.template.deloadEveryWeeks) - 1))} />
-                <Button label="+" kind="ghost" onPress={() => setEveryWeeks(Math.min(8, (everyWeeks ?? preview.template.deloadEveryWeeks) + 1))} />
-              </View>
+              <Stepper testID="deload-weeks" label="Deload every" value={`${everyWeeks ?? preview.template.deloadEveryWeeks} weeks`}
+                onMinus={() => setEveryWeeks(Math.max(4, (everyWeeks ?? preview.template.deloadEveryWeeks) - 1))}
+                onPlus={() => setEveryWeeks(Math.min(8, (everyWeeks ?? preview.template.deloadEveryWeeks) + 1))} />
             )}
-            <Text variant="caption" tone="secondary">Deload: half the sets, same loads, 3-4 RIR. Heaviest set first is a method, not a research rule.</Text>
+            <Text variant="caption" tone="secondary">Deload: half the sets, same weights, RIR 3-4.</Text>
           </>
         ) : null}
+        {STEPS.map((_, i) => <Wizard key={i} step={i} a={answers} set={setAnswers} />)}
       </Sheet>
-      <Sheet visible={headsUp} onClose={() => setHeadsUp(false)} title="Heads-ups">
+      <Sheet scroll visible={headsUp} onClose={() => setHeadsUp(false)} title="Heads-ups">
         {preview?.kind === "template" ? preview.findings.filter((f) => f.severity === "heads-up").map((f, i) => (
           <View key={i} style={{ gap: 4 }}>
             <Text>{plainWords(f.message)}</Text>
@@ -205,33 +224,31 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
         )) : null}
         {preview?.kind === "template" && preview.fitPatch.length ? <Button testID="fit-minutes" label={`Trim to ${answers.minutes} min`} kind="fern" onPress={() => { apply(preview.fitPatch.reduce((acc, o) => upsert(acc, o), overrides)); setHeadsUp(false); }} /> : null}
       </Sheet>
-      <Sheet visible={!!slotMenu} onClose={() => setSlotMenu(null)} title={slotMenu?.slot.exerciseName ?? "Slot"}>
+      <Sheet visible={!!slotMenu} onClose={() => setSlotMenu(null)} title={slotMenu?.slot.exerciseName ?? "Exercise"}>
         {slotMenu ? <>
+          <Text variant="label" tone="secondary" weight="regular">{slotMenu.slot.why ? plainWords(slotMenu.slot.why) : rx(slotMenu.slot)}</Text>
           <MenuRow testID="slot-swap" label="Swap" onPress={() => { const m = slotMenu; setSlotMenu(null); setSwapList(attempt(() => call("program.swapOptions", { ...args, session: m.session, slot: m.slot.slot })) ?? []); setSwap(m); }} />
           <MenuRow testID="slot-edit" label="Sets, reps, RIR" onPress={() => { setEditSlot(slotMenu); setSlotMenu(null); }} />
-          <MenuRow label="Why?" sub={slotMenu.slot.why ? plainWords(slotMenu.slot.why) : rx(slotMenu.slot)} onPress={() => setSlotMenu(null)} />
           <MenuRow testID="slot-remove" label="Remove" danger onPress={() => { const m = slotMenu; setSlotMenu(null); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, remove: true }))); }} />
         </> : null}
       </Sheet>
-      <Sheet visible={!!swap} onClose={() => setSwap(null)} title="Swap exercise">
+      <Sheet scroll visible={!!swap} onClose={() => setSwap(null)} title="Swap exercise">
         {swapList.length === 0 ? <Text tone="secondary">No alternatives for your equipment.</Text> : swapList.map((o) => (
           <MenuRow key={o.exerciseId} testID={`swap-${o.exerciseId}`} label={o.name} sub={[o.equipment, o.sameRegion ? "same region" : null].filter(Boolean).join(" · ")} onPress={() => { const m = swap!; setSwap(null); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, exerciseId: o.exerciseId }))); }} />
         ))}
       </Sheet>
-      <Sheet visible={!!editSlot} onClose={() => setEditSlot(null)} title="Sets, reps, RIR">
+      <Sheet scroll visible={!!editSlot} onClose={() => setEditSlot(null)} title="Sets, reps, RIR">
         {editSlot ? <>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text style={{ flex: 1 }}>Sets: <Text testID="edit-sets" weight="semibold">{editSlot.slot.sets}</Text></Text>
-            <Button label="−" kind="ghost" onPress={() => { const m = editSlot; const n = Math.max(1, m.slot.sets - 1); setEditSlot({ ...m, slot: { ...m.slot, sets: n } }); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, sets: n }))); }} />
-            <Button label="+" kind="ghost" onPress={() => { const m = editSlot; const n = Math.min(10, m.slot.sets + 1); setEditSlot({ ...m, slot: { ...m.slot, sets: n } }); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, sets: n }))); }} />
-          </View>
-          <Text variant="label" tone="secondary" weight="semibold">Reps</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{REP_PRESETS.map((r) => <Chip key={r.label} label={r.label} selected={range(editSlot.slot.reps) === range(r.reps)} onPress={() => { const m = editSlot; setEditSlot({ ...m, slot: { ...m.slot, reps: r.reps } }); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, reps: r.reps }))); }} />)}</View>
-          <Text variant="label" tone="secondary" weight="semibold">RIR</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{RIR_PRESETS.map((r) => <Chip key={r.label} label={r.label} selected={range(editSlot.slot.rir) === range(r.rir)} onPress={() => { const m = editSlot; setEditSlot({ ...m, slot: { ...m.slot, rir: r.rir } }); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, rir: r.rir }))); }} />)}</View>
+          <Stepper testID="edit-sets" label="Sets" value={String(editSlot.slot.sets)} onMinus={() => patchSlot({ sets: Math.max(1, editSlot.slot.sets - 1) })} onPlus={() => patchSlot({ sets: Math.min(10, editSlot.slot.sets + 1) })} />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{REP_PRESETS.map((r) => <Chip key={r.label} label={r.label} selected={range(editSlot.slot.reps) === range(r.reps)} onPress={() => patchSlot({ reps: r.reps })} />)}</View>
+          <RulerField testID="edit-reps-from" label="Reps from" field="reps" value={editSlot.slot.reps[0]} onChange={(v) => { if (v != null) patchSlot({ reps: [v, Math.max(v, editSlot.slot.reps[1])] }); }} />
+          <RulerField testID="edit-reps-to" label="Reps to" field="reps" value={editSlot.slot.reps[1]} onChange={(v) => { if (v != null) patchSlot({ reps: [Math.min(v, editSlot.slot.reps[0]), v] }); }} />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{RIR_PRESETS.map((r) => <Chip key={r.label} label={r.label} selected={range(editSlot.slot.rir) === range(r.rir)} onPress={() => patchSlot({ rir: r.rir })} />)}</View>
+          <RulerField testID="edit-rir-from" label="RIR from" field="rir" value={editSlot.slot.rir[0]} onChange={(v) => { if (v != null) patchSlot({ rir: [v, Math.max(v, editSlot.slot.rir[1])] }); }} />
+          <RulerField testID="edit-rir-to" label="RIR to" field="rir" value={editSlot.slot.rir[1]} onChange={(v) => { if (v != null) patchSlot({ rir: [Math.min(v, editSlot.slot.rir[0]), v] }); }} />
         </> : null}
       </Sheet>
-      <Dialog visible={confirm} onClose={() => setConfirm(false)} title="Rebuild your routines?" body={saved ? "The routines in this program are replaced. History from them detaches from the routine." : "This adds a new folder of routines and makes it your active program. Your old routines stay."} confirm="Rebuild" onConfirm={save} />
+      <Dialog visible={confirm} onClose={() => setConfirm(false)} title="Switch program?" body="This adds a new folder of routines and makes it your program. Your old routines stay." confirm="Switch" onConfirm={save} />
     </Page>
   );
 }
