@@ -30,7 +30,7 @@ Rules for every screen
 | `session-pad` | the number pad container (visible = pad up) |
 | `pad-key-0` .. `pad-key-9`, `pad-key-dot`, `pad-key-back`, `pad-key-next` | pad keys |
 | `session-log` | the Log key (works from any field; one tap logs) |
-| `session-log-label` | text "Log set n" (disabled reason e.g. "Add right reps") |
+| `session-log-label` | text of the Log button: "Log 100 kg × 5 · 3 RIR", "Log warm-up …", "Save changes" |
 | `session-logged-<n>` | logged row n (1-based); accessibilityLabel "175 lb x 8 RIR 2" |
 | `session-last-time` | previous values card |
 | `session-rest` | rest bar/tile count-up; accessibilityValue seconds |
@@ -38,10 +38,12 @@ Rules for every screen
 | `session-save-error` | "Set n not saved. Retry" banner; `session-retry` retry button |
 | `session-undo` | undo toast action |
 | `session-prev-exercise` `session-next-exercise` | (swipe also) |
-| `session-menu` | exercise menu (`session-menu-swap|warmup|plates|history|...`); `session-finish` is in the top bar |
+| `session-menu` | Exercise options: `session-menu-swap|warmup|plates|history|setup|machine|rest|more|later|remove`; More settings holds `session-menu-sides|firstSide|unit|superset`; `session-finish` is in the top bar |
+| `session-edit-delete`, `session-edit-cancel` | trash and X at the top of a logged set being fixed (one tap, then Undo) |
+| `session-remove-queued`, `warmup-remove` | remove a waiting warm-up or added set |
 | `session-add-exercise-inline` | add exercise, after the last lift |
 | `session-add-exercise` | add exercise; picker: `picker-search`, `picker-row-<id>` |
-| `finish-confirm`, `finish-title`, `finish-notes`, `finish-update-routine` (switch), `finish-summary` | finish flow |
+| `finish-confirm`, `finish-title`, `finish-notes`, `finish-update-routine` and `finish-update-structure` (switches), `finish-duration` (past day), `finish-add-photo`, `finish-summary` | finish flow |
 | `session-discard` | last item of the All exercises sheet (`session-progress`), then the system confirm "Discard workout" |
 | `session-draft-indicator` | present while unlogged draft exists |
 

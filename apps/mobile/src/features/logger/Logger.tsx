@@ -53,17 +53,11 @@ export function Logger(p: LoggerProps) {
         </GestureDetector>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
           <Pressable testID="session-logger-peek" accessibilityRole="button" accessibilityLabel={`${sum}${rirTxt}. Change`} onPress={() => p.onState("open")}
-            style={{ flex: 1, minHeight: 56, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.secondary, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 4, gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <Text variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontVariant: ["tabular-nums"] }}>{sum}</Text>
-              {rirTxt ? <Text variant="caption" tone="secondary" numberOfLines={1}>{rirTxt.replace(" · ", "")}</Text> : null}
-            </View>
-            <View style={{ alignItems: "center" }}>
-              <PencilSimple size={18} color={c.text} />
-              <Text variant="caption" weight="semibold">Change</Text>
-            </View>
+            style={{ minHeight: 56, minWidth: 64, paddingHorizontal: 8, borderRadius: radius.lg, backgroundColor: c.secondary, alignItems: "center", justifyContent: "center" }}>
+            <PencilSimple size={20} color={c.text} />
+            <Text variant="caption" weight="semibold" maxFontSizeMultiplier={1.3}>Change</Text>
           </Pressable>
-          <LogButton testID="session-log" label={edit ? "Save" : p.extra ? "Extra set" : "Log"} full={logLabel} onPress={p.onLog} quiet={p.extra} width={p.extra ? 136 : 112} height={56} />
+          <LogButton testID="session-log" label={logLabel} full={logLabel} onPress={p.onLog} quiet={p.extra} flex height={56} />
         </View>
         {p.error ? <Text variant="caption" tone="danger">{p.error}</Text> : null}
       </Glass>
@@ -90,6 +84,7 @@ export function Logger(p: LoggerProps) {
                 <Text variant="label" tone={p.note ? "accent" : "primary"}>Set note</Text>
               </Pressable>
             )}
+            {p.draft ? <View testID="session-draft-indicator" accessible accessibilityLabel="Not logged yet" style={{ width: 1, height: 1 }} /> : null}
             <View style={{ flex: 1 }} />
             {edit && p.onMenu ? (
               <Pressable testID="session-set-menu-open" accessibilityRole="button" accessibilityLabel="More options for this set" onPress={p.onMenu} style={{ width: 44, height: 44, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: c.secondary }}>
@@ -120,11 +115,11 @@ function IconBtn({ children, label, onPress, testID, danger }: { children: React
   return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: radius.sm, backgroundColor: danger ? c.dangerSoft : c.secondary, alignItems: "center", justifyContent: "center" }}>{children}</Pressable>;
 }
 
-function LogButton({ label, full, onPress, flex, width, height, testID, quiet }: { quiet?: boolean; label: string; full: string; onPress: () => void; flex?: boolean; width?: number; height: number; testID: string }) {
+function LogButton({ label, full, onPress, flex, height, testID, quiet }: { quiet?: boolean; label: string; full: string; onPress: () => void; flex?: boolean; height: number; testID: string }) {
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={full} onPress={onPress}
-      style={({ pressed }) => [{ minHeight: height, width, flex: flex ? 1 : undefined, borderRadius: radius.sm, backgroundColor: quiet ? c.secondary : c.accent, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 4, opacity: pressed ? 0.8 : 1 }]}>
+      style={({ pressed }) => [{ minHeight: height, flex: flex ? 1 : undefined, borderRadius: radius.sm, backgroundColor: quiet ? c.secondary : c.accent, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 4, opacity: pressed ? 0.8 : 1 }]}>
       {quiet ? <Plus size={20} color={c.text} /> : <Check size={22} color={c.onAccent} />}
       <Text testID="session-log-label" variant="heading" weight="semibold" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: quiet ? c.text : c.onAccent, fontVariant: ["tabular-nums"], flexShrink: 1, textAlign: "center" }}>{label}</Text>
     </Pressable>

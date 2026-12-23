@@ -26,7 +26,7 @@ import { SetupSheet } from "./SetupSheet";
 import { VoicePicker } from "./VoicePicker";
 import { WarmupSheet } from "./WarmupSheet";
 import { clearDrafts, loadPausedAt, loadQueue, savePausedAt, saveQueue } from "./draft";
-import { setsDone, spokenWeight, unqueueUndo, warmupsDone, warmupTarget } from "./logic";
+import { isPastDayLog, setsDone, spokenWeight, unqueueUndo, warmupsDone, warmupTarget } from "./logic";
 import { avgRest, recordName, recordName as plainWords, rirValue, bestE1rmKg, groupSets, planRir, planText, rirText, keptText, setText, setTitle, extraAfterSwap, swappedAway, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
 import { mark, markRowVisible } from "./perf";
 import { Clock, ErrorBar, LastTime, LoggedRow, MicButton, NextRow, NoteField, PrBar, RestBar, SetRow, SetupLine, SideBar, TopBar, UndoBar, type Chip } from "./parts";
@@ -110,7 +110,10 @@ function Session({ view }: { view: SessionView }) {
   const routine = useEngine("routine.detail", { routineId: view.routine?.id ?? "" }).data;
   const routineNote = block?.routineExerciseId ? routine?.exercises.find((e) => e.id === block.routineExerciseId)?.note ?? null : null;
 
-  const stopRest = useCallback(() => { setRestAt(null); restMeasured.current = null; cancelRestReminder(); }, []);
+  const stopRest = useCallback(() => {
+    setRestAt((r) => { if (r != null) restMeasured.current ??= Math.round((Date.now() - r) / 1000); return null; });
+    cancelRestReminder();
+  }, []);
   // Preparing the next set stops the rest that gets saved, not the bar or Undo: those stay until Log or Skip.
   const onTouch = useCallback(() => { setPr(null); if (restAt != null) restMeasured.current ??= Math.round((Date.now() - restAt) / 1000); }, [restAt]);
   const getRestSec = useCallback(() => { const m = restMeasured.current ?? (restAt != null ? Math.round((Date.now() - restAt) / 1000) : null); restMeasured.current = null; return m; }, [restAt]);
@@ -229,9 +232,10 @@ function Session({ view }: { view: SessionView }) {
     const set = l.result.set;
     const removed = l.warm ? warmQueue[0] : undefined;
     if (l.warm) setWarmQ((q) => ({ ...q, [block.id]: (q[block.id] ?? []).slice(1) }));
-    stopRest(); // a new one starts below
+    setRestAt(null); restMeasured.current = null; cancelRestReminder(); // this set ends the rest
     const ends = !l.warm && !(uni && l.side === first);
-    if (ends && block.exercise.exerciseType.includes("reps")) { setRestAt(Date.now()); scheduleRestReminder(block.exercise.name, block.restSec); }
+    // no rest clock while typing in a workout from an earlier day
+    if (ends && !isPastDayLog(view.session) && block.exercise.exerciseType.includes("reps")) { setRestAt(Date.now()); scheduleRestReminder(block.exercise.name, block.restSec); }
     if (l.result.pr.length && !l.warm && view.liveRecords && (getPref(PREF.livePrBanner) ?? "1") !== "0") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setPr(l.result.pr.map((r) => recordName(r.label)).join("\n"));
