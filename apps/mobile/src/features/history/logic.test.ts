@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { fmtDuration, localDateKey, noonOf, setLine } from "./format";
-import { canLogOn, movedTimes, retroStart, rowTarget, setPatch, monthParam, wrapTitle } from "./logic";
+import { canLogOn, fitLine, movedTimes, retroStart, rowTarget, setPatch, monthParam, wrapTitle } from "./logic";
 
 const H = 3_600_000, D = 24 * H;
 const now = new Date(2026, 11, 23, 9, 0).getTime();
@@ -54,4 +54,9 @@ test("a long share title wraps to two lines instead of being cut", () => {
   expect(wrapTitle("Legs")).toEqual(["Legs"]);
   expect(wrapTitle("Upper Body Hypertrophy")).toEqual(["Upper Body", "Hypertrophy"]);
   expect(wrapTitle("Upper Body Hypertrophy and Arms Day").length).toBe(2);
+});
+test("a long share line keeps its number", () => {
+  expect(fitLine("Squat · 140 kg")).toBe("Squat · 140 kg");
+  expect(fitLine("Single Arm Cable Lateral Raise (Machine) · 22.5 lb")).toBe("Single Arm Cable Lateral Rais… · 22.5 lb");
+  expect(fitLine("Incline Dumbbell Bench Press: Best estimated max 102.5 kg").endsWith(": Best estimated max 102.5 kg")).toBe(true);
 });

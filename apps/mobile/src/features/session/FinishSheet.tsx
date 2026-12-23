@@ -7,7 +7,7 @@ import { hit, radius, useTheme } from "../../theme";
 import { Button, confirmDestructive, NavGroup, Sheet, Stepper, Switch2, Text, TextField } from "../../ui";
 import { structureInput, templateChanges } from "./routineDiff";
 import { fmtDuration, fmtVolume } from "../history/format";
-import { isPastDayLog, setsDone } from "./logic";
+import { finishEnd, setsDone } from "./logic";
 import { Started } from "./Started";
 
 const MAX_PHOTOS = 3;
@@ -22,7 +22,8 @@ export function FinishSheet({ visible, view, onClose, onSaved }: { visible: bool
   const call = useCall();
   const engine = useEngineInstance();
   const s = view.session;
-  const past = isPastDayLog(s);
+  const [asked, setAsked] = useState(false); // the engine refused to finish without an end
+  const past = view.finishNeedsEndedAt === true || asked;
   const [title, setTitle] = useState(s.title ?? "");
   const [notes, setNotes] = useState(s.notes ?? "");
   const [update, setUpdate] = useState(true);
@@ -67,10 +68,13 @@ export function FinishSheet({ visible, view, onClose, onSaved }: { visible: bool
   const save = () => {
     setBusy(true); setError(null);
     try {
-      call("session.finish", { sessionId: s.id, input: { title: title.trim() || null, notes: notes.trim() || null, updateRoutineValues: s.routineId ? update : false, ...(past ? { endedAt: Math.min(s.startedAt + minutes * 60_000, Date.now()) } : {}) } });
+      call("session.finish", { sessionId: s.id, input: { title: title.trim() || null, notes: notes.trim() || null, updateRoutineValues: s.routineId ? update : false, ...finishEnd(past, s.startedAt, minutes, Date.now()) } });
       if (s.routineId && updateStructure && detail && changes.length) call("routine.update", { routineId: s.routineId, input: structureInput(view.blocks, detail) });
       onSaved(s.id);
-    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+    } catch (e) {
+      if (!past && (e as Partial<EngineError> | null)?.code === "END_REQUIRED") { setAsked(true); setError("Set how long this workout took, then save."); }
+      else setError(errText(e));
+    } finally { setBusy(false); }
   };
 
   return (
@@ -99,7 +103,7 @@ export function FinishSheet({ visible, view, onClose, onSaved }: { visible: bool
         </NavGroup>
       ) : null}
       <TextField testID="finish-title" label="Title" value={title} onChangeText={setTitle} placeholder="Workout" returnKeyType="done" />
-      <Started startedAt={s.startedAt} createdAt={s.createdAt} onShift={shiftStart} />
+      <Started startedAt={s.startedAt} past={past} onShift={shiftStart} />
       {past ? <Stepper testID="finish-duration" label="How long?" value={`${minutes} min`} onMinus={() => setMinutes((m) => Math.max(5, m - 5))} onPlus={() => setMinutes((m) => Math.min(600, m + 5))} /> : null}
       <TextField testID="finish-notes" label="Workout note" value={notes} onChangeText={setNotes} placeholder="How did it go?" multiline style={{ minHeight: 72, textAlignVertical: "top" }} />
       <View style={{ gap: 8 }}>

@@ -26,7 +26,7 @@ import { SetupSheet } from "./SetupSheet";
 import { VoicePicker } from "./VoicePicker";
 import { WarmupSheet } from "./WarmupSheet";
 import { clearDrafts, loadPausedAt, loadQueue, savePausedAt, saveQueue } from "./draft";
-import { isPastDayLog, setsDone, spokenWeight, unqueueUndo, warmupsDone, warmupTarget } from "./logic";
+import { setsDone, spokenWeight, unqueueUndo, warmupsDone, warmupTarget } from "./logic";
 import { avgRest, recordName, recordName as plainWords, rirValue, bestE1rmKg, groupSets, planRir, planText, rirText, keptText, setText, setTitle, extraAfterSwap, swappedAway, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
 import { mark, markRowVisible } from "./perf";
 import { Clock, ErrorBar, LastTime, LoggedRow, MicButton, NextRow, NoteField, PrBar, RestBar, SetRow, SetupLine, SideBar, TopBar, UndoBar, type Chip } from "./parts";
@@ -171,7 +171,7 @@ function Session({ view }: { view: SessionView }) {
       else { setPausedAt(Date.now()); savePausedAt(sid, Date.now()); }
     } catch (e) { toast(errMsg(e)); }
   };
-  const clock = <Clock startedAt={view.session.startedAt} createdAt={view.session.createdAt} pausedMs={view.session.pausedMs} pausedAt={pausedAt} onPress={() => setSheet("details")} />;
+  const clock = <Clock startedAt={view.session.startedAt} past={view.finishNeedsEndedAt === true} pausedMs={view.session.pausedMs} pausedAt={pausedAt} onPress={() => setSheet("details")} />;
 
   if (!block) {
     return (
@@ -237,7 +237,7 @@ function Session({ view }: { view: SessionView }) {
     setRestAt(null); restMeasured.current = null; cancelRestReminder(); // this set ends the rest
     const ends = !l.warm && !(uni && l.side === first);
     // no rest clock while typing in a workout from an earlier day
-    if (ends && !isPastDayLog(view.session) && block.exercise.exerciseType.includes("reps")) { setRestAt(Date.now()); scheduleRestReminder(block.exercise.name, block.restSec); }
+    if (ends && !view.finishNeedsEndedAt && block.exercise.exerciseType.includes("reps")) { setRestAt(Date.now()); scheduleRestReminder(block.exercise.name, block.restSec); }
     if (l.result.pr.length && !l.warm && view.liveRecords && (getPref(PREF.livePrBanner) ?? "1") !== "0") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setPr(l.result.pr.map((r) => recordName(r.label)).join("\n"));

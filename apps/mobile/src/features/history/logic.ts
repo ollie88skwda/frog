@@ -48,3 +48,12 @@ export function wrapTitle(title: string, max = 18): string[] {
   const cut = title.lastIndexOf(" ", max);
   return cut > 0 ? [title.slice(0, cut), clip(title.slice(cut + 1))] : [`${title.slice(0, max - 1)}-`, clip(title.slice(max - 1))];
 }
+
+/** A share card line that fits the image: the name is shortened, never the number after it. */
+export function fitLine(line: string, max = 40): string {
+  if (line.length <= max) return line;
+  const cut = Math.max(...[" · ", ": ", "  "].map((sep) => line.lastIndexOf(sep)));
+  const value = cut > 0 ? line.slice(cut) : "";
+  const room = max - value.length - 1;
+  return room >= 6 ? `${line.slice(0, room).trimEnd()}…${value}` : `${line.slice(0, max - 1)}…`;
+}

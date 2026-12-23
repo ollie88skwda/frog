@@ -4,17 +4,15 @@ import { memo, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { edge, fontFamily, gutter, radius, useTheme } from "../../theme";
 import { Glass, ListName, Text, TextScaleCap } from "../../ui";
-import { isPastDayLog } from "./logic";
 import { dayLabel } from "./Started";
 import { fmtClock } from "./units";
 import type { SetGroup } from "./model";
 
 /** Ticks locally; never re-renders the page. A workout logged for an earlier day shows its date instead. Never cut short. */
-export function Clock({ startedAt, createdAt, pausedMs, pausedAt, onPress }: { startedAt: number; createdAt: number; pausedMs: number; pausedAt: number | null; onPress: () => void }) {
+export function Clock({ startedAt, past, pausedMs, pausedAt, onPress }: { startedAt: number; past: boolean; pausedMs: number; pausedAt: number | null; onPress: () => void }) {
   const { c } = useTheme();
   const [, tick] = useState(0);
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
-  const past = isPastDayLog({ startedAt, createdAt });
   const now = Date.now();
   const sec = Math.max(0, (now - startedAt - pausedMs - (pausedAt ? now - pausedAt : 0)) / 1000);
   const text = past ? dayLabel(startedAt) : `${fmtClock(sec)}${pausedAt ? " ⏸" : ""}`;

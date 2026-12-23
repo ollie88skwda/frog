@@ -6,7 +6,7 @@ import Svg, { G, Path, Rect, Text as SvgText } from "react-native-svg";
 import type { ShareCard } from "../../engine/types";
 import { day, fontFamily, night } from "../../theme";
 import { FROG_BODY, FROG_GLINT, FROG_H, FROG_INK, FROG_TRANSFORM, FROG_W } from "./frog-mark";
-import { wrapTitle } from "./logic";
+import { fitLine, wrapTitle } from "./logic";
 
 export type Ground = "day" | "night" | "fern";
 export const GROUNDS: { value: Ground; label: string }[] = [{ value: "day", label: "Paper" }, { value: "night", label: "Night" }, { value: "fern", label: "Fern" }];
@@ -49,7 +49,7 @@ export function ShareCardSvg({ card, ground, width, svgRef }: { card: ShareCard;
         );
       })}
       {lines.map((l, i) => (
-        <SvgText key={i} x={72} y={900 + i * 56} fontSize={40} fontFamily={fontFamily.regular} fill={k.fg}>{l.length > 40 ? `${l.slice(0, 39)}…` : l}</SvgText>
+        <SvgText key={i} x={72} y={900 + i * 56} fontSize={40} fontFamily={fontFamily.regular} fill={k.fg}>{fitLine(l)}</SvgText>
       ))}
     </Svg>
   );

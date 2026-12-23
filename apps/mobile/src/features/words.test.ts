@@ -22,3 +22,6 @@ test("a goal's effort and pounds read in plain words", () => {
   expect(plainWords("5 reps · @1-3 RIR")).toBe("5 reps · 1-3 RIR");
   expect(plainWords("257 lbs")).toBe("257 lb");
 });
+test("a message that starts with e1RM starts with a capital", () => {
+  expect(plainWords("e1RM is up. e1RM again, and e1RM")).toBe("Estimated max is up. Estimated max again, and estimated max");
+});

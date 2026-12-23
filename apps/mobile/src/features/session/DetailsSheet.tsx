@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { Pause, Play } from "phosphor-react-native";
 import { useCall, type ConditionDef, type Json, type SessionView } from "../../engine";
 import { Sheet, TextField, useToast, MenuRow, Stepper, NavGroup, Switch2 } from "../../ui";
-import { conditionStep, isPastDayLog } from "./logic";
+import { conditionStep } from "./logic";
 import { errMsg, Label } from "./sheetParts";
 import { Started } from "./Started";
 
@@ -34,8 +34,8 @@ export function DetailsSheet({ visible, view, paused, onTogglePause, onClose }: 
   return (
     <Sheet visible={visible} onClose={onClose} title="Workout details" scroll>
       <View testID="session-details" style={{ gap: 12 }}>
-        {isPastDayLog(s) ? null : <MenuRow testID="details-pause" icon={paused ? Play : Pause} label={paused ? "Resume" : "Pause"} onPress={onTogglePause} />}
-        <Started startedAt={s.startedAt} createdAt={s.createdAt} onShift={shift} />
+        {view.finishNeedsEndedAt ? null : <MenuRow testID="details-pause" icon={paused ? Play : Pause} label={paused ? "Resume" : "Pause"} onPress={onTogglePause} />}
+        <Started startedAt={s.startedAt} past={view.finishNeedsEndedAt === true} onShift={shift} />
         {view.conditions.length ? <View style={{ gap: 8 }}><Label>Conditions</Label>{view.conditions.map(condRow)}</View> : null}
         <TextField testID="details-note" label="Workout note" value={notes} onChangeText={setNotes} multiline onBlur={() => { if ((notes.trim() || null) !== (s.notes ?? null)) upd({ notes: notes.trim() || null }); }} />
       </View>

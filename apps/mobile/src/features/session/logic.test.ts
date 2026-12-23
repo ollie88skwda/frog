@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import type { SessionBlockView } from "../../engine/types";
 import { fmtClock } from "./units";
-import { conditionStep, isPastDayLog, restReminderSeconds, rirBump, setsDone, setsTotal, spokenWeight, unqueueUndo, warmupTarget } from "./logic";
+import { conditionStep, finishEnd, openWorkoutId, restReminderSeconds, rirBump, setsDone, setsTotal, spokenWeight, unqueueUndo, warmupTarget } from "./logic";
+import { createFakeEngine } from "../../engine/fake";
 
 const block = (planned: string[], sets: [number, string, string?][]) => ({
   snapshot: { plannedSets: null },
@@ -31,12 +32,28 @@ test("row 13: a spoken unit is converted to the exercise's unit", () => {
   expect(spokenWeight({ weightDisplay: 100, unit: "lb", unitExplicit: false }, "kg")).toBe(100);
   expect(spokenWeight({ weightDisplay: null, unit: "kg", unitExplicit: true }, "lb")).toBeNull();
 });
-test("row 6: a workout logged for an earlier day is told apart from one run past midnight", () => {
-  const at = (d: number, h: number) => new Date(2026, 11, d, h).getTime();
-  expect(isPastDayLog({ startedAt: at(16, 12), createdAt: at(23, 9) })).toBe(true);
-  expect(isPastDayLog({ startedAt: at(22, 23), createdAt: at(22, 23) })).toBe(false);
-  // start nudged back over midnight while training
-  expect(isPastDayLog({ startedAt: at(22, 23), createdAt: at(23, 0) })).toBe(false);
+test("row 6: a past-day workout really finishes, with the length that was asked for", () => {
+  const e = createFakeEngine({ now: () => Date.now() });
+  e.boot({ dbDir: "", timeZone: "UTC", firstWeekday: 0 });
+  const open = e.call("session.active", {});
+  if (open) e.call("session.finish", { sessionId: open.id });
+  const start = Date.now() - 3 * 86_400_000;
+  const s = e.call("session.start", { startedAt: start });
+  expect(e.call("session.get", { sessionId: s.id })?.finishNeedsEndedAt).toBe(true);
+  let code = "";
+  try { e.call("session.finish", { sessionId: s.id, input: finishEnd(false, start, 45, Date.now()) }); } catch (x) { code = (x as { code: string }).code; }
+  expect(code).toBe("END_REQUIRED");
+  e.call("session.finish", { sessionId: s.id, input: finishEnd(true, start, 45, Date.now()) });
+  expect(e.call("session.get", { sessionId: s.id })?.session.endedAt).toBe(start + 45 * 60_000);
+});
+test("a refused second start names the workout to continue", () => {
+  const e = createFakeEngine({ now: () => Date.now() });
+  e.boot({ dbDir: "", timeZone: "UTC", firstWeekday: 0 });
+  const id = (e.call("session.active", {}) ?? e.call("session.start", {})).id;
+  let err: unknown;
+  try { e.call("session.start", {}); } catch (x) { err = x; }
+  expect(openWorkoutId(err)).toBe(id);
+  expect(openWorkoutId({ code: "INVALID_ARGS" })).toBeNull();
 });
 test("row 25: conditions step like Today's check-in", () => {
   expect(conditionStep({ type: "number", unit: "h", name: "Sleep" }).step).toBe(0.5);

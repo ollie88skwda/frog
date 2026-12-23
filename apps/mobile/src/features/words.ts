@@ -2,6 +2,7 @@
 export const plainWords = (s: string): string =>
   s
     .replace(/Best 1RM \(est\.\)/g, "Best estimated max")
+    .replace(/(^|[.!?] )e1RM\b/g, "$1Estimated max")
     .replace(/\b(?:e1RM|1RM)\b/g, "estimated max")
     .replace(/\bRIR-(\d)\b/g, "$1 RIR")
     .replace(/(^|\s)@\s?(\d(?:[-–]\d)?)(?=\s|$)(?: RIR\b)?/g, "$1$2 RIR")

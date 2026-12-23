@@ -20,9 +20,15 @@ export const restReminderSeconds = (exerciseSec: number | null | undefined, sett
 export const spokenWeight = (p: { weightDisplay: number | null; unit: WeightUnit; unitExplicit: boolean }, liftUnit: WeightUnit) =>
   p.weightDisplay == null || !p.unitExplicit || p.unit === liftUnit ? p.weightDisplay : kgToUnit(unitToKg(p.weightDisplay, p.unit), liftUnit);
 
-/** Entered for an earlier day (same rule as the engine): finishing must ask how long it took. */
-export const isPastDayLog = (s: { startedAt: number; createdAt: number }) =>
-  s.createdAt - s.startedAt > 6 * 3_600_000 && new Date(s.startedAt).toDateString() !== new Date(s.createdAt).toDateString();
+/** The end to save, only when the engine asks for one (a workout logged for an earlier day); otherwise it uses now. */
+export const finishEnd = (needsEnd: boolean, startedAt: number, minutes: number, now: number): { endedAt?: number } =>
+  needsEnd ? { endedAt: Math.min(startedAt + minutes * 60_000, now) } : {};
+
+/** The workout to continue when the engine refused to start another one, else null. */
+export const openWorkoutId = (e: unknown): string | null => {
+  const x = e as { code?: string; detail?: { openSessionId?: unknown } } | null;
+  return x?.code === "SESSION_OPEN" && typeof x.detail?.openSessionId === "string" ? x.detail.openSessionId : null;
+};
 
 /** Same steps and limits as Today's check-in. `start` is where the first tap counts from. */
 export const conditionStep = (d: { type: string; unit?: string | null; name: string }) => {
