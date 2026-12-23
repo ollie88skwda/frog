@@ -39,3 +39,10 @@ export function setPatch(was: Editable, v: Values, u: WeightUnit, du: "km" | "mi
   if (v.rir !== undefined && v.rir !== rirOf(was)) Object.assign(p, { rir: v.rir }, was.rirMin != null || was.rirMax != null ? { rirMin: null, rirMax: null } : {});
   return p;
 }
+
+/** `?month=YYYY-MM` from a link; anything else opens this month. */
+export function monthParam(value: unknown, now: Ms): { y: number; m: number } {
+  const hit = typeof value === "string" ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value) : null;
+  const d = new Date(now);
+  return hit ? { y: Number(hit[1]), m: Number(hit[2]) - 1 } : { y: d.getFullYear(), m: d.getMonth() };
+}

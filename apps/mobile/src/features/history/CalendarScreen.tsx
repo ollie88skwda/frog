@@ -1,13 +1,13 @@
 import { CaretLeft, CaretRight, Flame, Plus } from "phosphor-react-native";
-import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useMemo, useState, useEffect } from "react";
 import { Pressable, View } from "react-native";
 import { useCall, useEngine, type EngineError } from "../../engine";
 import { radius, useTheme } from "../../theme";
 import { Button, Card, IconButton, Row, Segmented, Sheet, Text, Page } from "../../ui";
 import { BarChart } from "../charts/BarChart";
 import { count, fmtDate, fmtTime, localDateKey, monthKey, noonOf } from "./format";
-import { canLogOn, retroStart, rowTarget } from "./logic";
+import { canLogOn, monthParam, retroStart, rowTarget } from "./logic";
 import { openHistory, openSession } from "./nav";
 import { AFTER_SHEET_MS, useStartGuard } from "./useStartGuard";
 
@@ -20,9 +20,10 @@ export function CalendarScreen() {
   const router = useRouter();
   const call = useCall();
   const guard = useStartGuard();
-  const now = new Date();
-  const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const { month } = useLocalSearchParams<{ month?: string }>();
+  const [ym, setYm] = useState(() => monthParam(month, Date.now()));
   const [view, setView] = useState<"month" | "year">("month");
+  useEffect(() => { if (month) { setYm(monthParam(month, Date.now())); setView("month"); } }, [month]);
   const [day, setDay] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { data: cal } = useEngine("history.calendar", { month: monthKey(ym.y, ym.m) });
@@ -30,7 +31,8 @@ export function CalendarScreen() {
   const todayKey = localDateKey(Date.now());
   const { data: stats } = useEngine("stats.get", { weekOffset: 0 });
   const { data: recent } = useEngine("history.page", { limit: 30 });
-  const last7 = (recent?.rows ?? []).filter((r) => r.startedAt > Date.now() - 7 * 86_400_000).length;
+  const inDays = (from: number, to: number) => (recent?.rows ?? []).filter((r) => r.startedAt > Date.now() - from * 86_400_000 && r.startedAt <= Date.now() - to * 86_400_000).length;
+  const perWeek = stats?.consistency.length ? Math.round((stats.consistency.reduce((a, w) => a + w.sessions, 0) / stats.consistency.length) * 10) / 10 : 0;
 
   const byDay = useMemo(() => new Map((cal?.days ?? []).map((d) => [d.date, d])), [cal]);
   const cells = useMemo(() => {
@@ -99,13 +101,14 @@ export function CalendarScreen() {
         <Flame size={28} color={c.accentText} weight="fill" />
         <View style={{ flex: 1 }}>
           {today?.lastSession ? <Text variant="bodyStrong" testID="streak-weeks">{weeks} {weeks === 1 ? "week" : "weeks"} in a row</Text> : null}
-          <Text variant="label" tone="secondary">{today?.lastSession ? `${count(last7, "workout")} in the last 7 days · last ${fmtDate(today.lastSession.startedAt)}` : "No workouts yet"}</Text>
+          <Text variant="label" tone="secondary">{today?.lastSession ? `Last workout ${fmtDate(today.lastSession.startedAt)}` : "No workouts yet"}</Text>
         </View>
       </View>
 
       {stats && stats.consistency.some((w) => w.sessions > 0) ? (
         <Card style={{ gap: 12 }}>
           <Text variant="bodyStrong" accessibilityRole="header">Workouts per week</Text>
+          <Text variant="label" tone="secondary" testID="workouts-7d">{`${count(inDays(7, 0), "workout")} in the last 7 days, ${inDays(14, 7)} the 7 days before · ${perWeek} a week over ${stats.consistency.length} weeks`}</Text>
           <BarChart testID="calendar-weeks" label="Workouts per week" bars={stats.consistency.map((w) => ({ key: String(w.weekStart), v: w.sessions, label: `Week of ${fmtDate(w.weekStart)}` }))} format={(v) => count(v, "workout")} height={100} />
         </Card>
       ) : null}

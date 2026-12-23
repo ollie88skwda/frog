@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { fmtDuration, localDateKey, noonOf, setLine } from "./format";
-import { canLogOn, movedTimes, retroStart, rowTarget, setPatch, startUnlessOpen } from "./logic";
+import { canLogOn, movedTimes, retroStart, rowTarget, setPatch, startUnlessOpen, monthParam } from "./logic";
 
 const H = 3_600_000, D = 24 * H;
 const now = new Date(2026, 11, 23, 9, 0).getTime();
@@ -48,4 +48,10 @@ test("a typed weight is shown as typed", () => {
 });
 test("a duration never breaks across lines", () => {
   expect(fmtDuration(62 * 60_000)).toBe("1\u00a0h\u00a002\u00a0min");
+});
+
+test("a calendar link opens its month, a bad one opens this month", () => {
+  const now = new Date(2026, 11, 23).getTime();
+  expect(monthParam("2026-03", now)).toEqual({ y: 2026, m: 2 });
+  for (const bad of [undefined, "2026-13", "2026-3", "march", ["2026-03"]]) expect(monthParam(bad, now)).toEqual({ y: 2026, m: 11 });
 });
