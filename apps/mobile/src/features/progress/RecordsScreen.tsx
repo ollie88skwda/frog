@@ -11,7 +11,7 @@ import { fmtNum, fmtWeight } from "./format";
 const KIND: Record<string, string> = { e1rm: "Estimated max", weight: "Heaviest", reps: "Most reps in a set", "session-reps": "Most reps in a workout", volume: "Best set volume", "session-volume": "Best workout volume", time: "Longest time", distance: "Longest distance", pace: "Best pace" };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-/** All-time records, one card per exercise (best of each kind), newest first. */
+/** All-time records, one card per exercise (best of each kind), newest first. The card opens the exercise, whose record rows open their workout. */
 export function RecordsScreen() {
   const { c } = useTheme();
   const router = useRouter();
@@ -31,7 +31,6 @@ export function RecordsScreen() {
     const v = r.valueKg ?? 0;
     return k === "reps" || k === "session-reps" ? `${fmtNum(r.reps ?? 0)} reps` : k === "time" ? mmss(v) : k === "distance" ? `${fmtNum(Math.round(v))} m` : k === "pace" ? `${mmss(v)} /km` : `${fmtWeight(r.valueKg, unit)} ${unit}`;
   };
-  const caret = <CaretRight size={18} color={c.text2} />;
   return (
     <Page fallback="/progress" title="Records" testID="screen-records" backID="records-back"
       right={groups.length ? <IconButton testID="records-share-open" icon={ShareNetwork} label="Share your records" onPress={() => setShare(true)} /> : undefined}>
@@ -41,13 +40,12 @@ export function RecordsScreen() {
           {query ? null : <Text tone="secondary">{fmtNum(data.total)} records across {groups.length} exercise{groups.length === 1 ? "" : "s"}</Text>}
           {shown.length === 0 ? <Text tone="secondary">No records for &ldquo;{q.trim()}&rdquo;.</Text> : null}
           {shown.map(([id, g]) => (
-            <Card key={id} padded={false} style={{ paddingHorizontal: 16 }}>
-              <View testID={`records-exercise-${id}`}><Row title={g.name} right={caret} onPress={() => router.push({ pathname: "/exercises/[id]", params: { id } })} /></View>
-              {g.rows.map((r) => (
-                <Row key={r.kind} dense title={KIND[r.kind] ?? r.kind} onPress={() => router.push({ pathname: "/history/[id]", params: { id: r.sessionId } })}
-                  right={<View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{val(r)}</Text>{caret}</View>} />
-              ))}
-            </Card>
+            <View key={id} testID={`records-exercise-${id}`}>
+              <Card padded={false} style={{ paddingHorizontal: 16 }} label={`${g.name}. ${g.rows.map((r) => `${KIND[r.kind] ?? r.kind} ${val(r)}`).join(", ")}`} onPress={() => router.push({ pathname: "/exercises/[id]", params: { id } })}>
+                <Row title={g.name} right={<CaretRight size={18} color={c.text2} />} />
+                {g.rows.map((r) => <Row key={r.kind} dense title={KIND[r.kind] ?? r.kind} right={<Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{val(r)}</Text>} />)}
+              </Card>
+            </View>
           ))}
         </>
       )}

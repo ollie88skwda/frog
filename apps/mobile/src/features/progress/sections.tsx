@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { useCall, useEngine, type CoachCard, type Finding, type FindingsView, type ProgressRange, type ProgressView } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, Card, EmptyState, MenuRow, NavGroup, NavItem, Row, Segmented, Sheet, Text, useToast } from "../../ui";
+import { Button, Card, EmptyState, NavGroup, NavItem, Row, Segmented, Sheet, Text, useToast } from "../../ui";
 import { ArrowRow } from "../charts/ArrowRow";
 import { BarChart } from "../charts/BarChart";
 import { BodyHeatMap, type Region } from "../charts/BodyHeatMap";
@@ -41,17 +41,14 @@ export function useProgress<S extends "overview" | "strength">(segment: S, range
 
 const GROUPS: [LiftGroup, string][] = [["up", "Going up"], ["holding", "Holding"], ["stuck", "Stuck"], ["unsure", "Too early"]];
 
-/** All exercises: grouped by which way each is going. Confidence sits behind one row, not on every line. */
+/** All exercises: grouped by which way each is going. How sure each verdict is sits on the exercise page. */
 export function Strength({ range, onRange }: RangeProps) {
   const { data } = useProgress("strength", range);
   const router = useRouter();
   const units = useEngine("today.get", {}).data?.units;
-  const [sure, setSure] = useState<"off" | "list" | string>("off");
   if (!data || !units) return null;
   const u = units.weight;
   const groups = groupLifts(data.lifts);
-  const judged = data.lifts.filter((l) => l.verdict?.scorePct != null);
-  const one = data.lifts.find((l) => l.exerciseId === sure);
   const change = (kg: number | null) => {
     if (kg == null) return undefined;
     const by = fmtWeight(Math.abs(kg), u);
@@ -76,24 +73,7 @@ export function Strength({ range, onRange }: RangeProps) {
       ) : null)}
       <NavGroup>
         <NavItem testID="progress-segment-effort" title="RIR by exercise" onPress={() => router.push({ pathname: "/insights/[s]", params: { s: "effort" } })} />
-        {judged.length ? <MenuRow testID="confidence-open" label="How sure is this?" onPress={() => setSure("list")} /> : null}
       </NavGroup>
-      <Sheet visible={sure !== "off"} onClose={() => setSure("off")} title={one ? one.name : "How sure is this?"} scroll>
-        {one?.verdict ? (
-          <View testID="evidence-sheet" style={{ gap: 12 }}>
-            <Text>{one.verdict.word}: {one.verdict.scorePct}% confident{one.verdict.scoreLevel === "low" ? ", so take it as a first guess" : ""}.</Text>
-            {one.verdict.scoreBasis ? <Text tone="secondary">{plainWords(one.verdict.scoreBasis)}</Text> : null}
-            {one.verdict.scoreRaise ? <><Text variant="label" tone="secondary" weight="semibold">What would raise it</Text><Text>{plainWords(one.verdict.scoreRaise)}</Text></> : null}
-            {one.verdict.scoreFormula ? <Text variant="caption" tone="secondary">{one.verdict.scoreFormula}</Text> : null}
-            <Text variant="caption" tone="secondary">The percentage is a statistic on your own data, not a promise.</Text>
-            <Button label="All exercises" kind="ghost" onPress={() => setSure("list")} />
-          </View>
-        ) : (
-          <NavGroup>
-            {judged.map((l) => <MenuRow key={l.exerciseId} testID="confidence-badge" label={l.name} value={`${l.verdict!.scorePct}%`} onPress={() => setSure(l.exerciseId)} />)}
-          </NavGroup>
-        )}
-      </Sheet>
     </>
   );
 }
