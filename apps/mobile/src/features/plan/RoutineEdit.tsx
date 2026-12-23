@@ -257,7 +257,7 @@ export function RoutineEditScreen({ id, folder: inFolder }: { id: string | null;
       <ExercisePicker visible={!!picker} title={picker?.mode === "swap" ? "Swap exercise" : picker?.mode === "match" ? "Match exercise" : "Add exercises"}
         initialQuery={picker?.mode === "match" ? picker.line.name.split(" ").sort((a, b) => b.length - a.length)[0] : ""}
         onPick={onPick} onPickMany={picker?.mode === "add" ? addMany : undefined} onClose={() => setPicker(null)}
-        onCreate={(n) => { if (picker) createNew(n, picker); }} />
+        onCreate={(n, picked) => { if (!picker) return; if (picked.length) addMany(picked); createNew(n, picker); }} />
     </Page>
   );
 }
