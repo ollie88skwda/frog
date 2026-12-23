@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { SessionBlockView } from "../../engine/types";
+import { fmtClock } from "./units";
 import { conditionStep, isPastDayLog, restReminderSeconds, rirBump, setsDone, setsTotal, spokenWeight, unqueueUndo, warmupTarget } from "./logic";
 
 const block = (planned: string[], sets: [number, string, string?][]) => ({
@@ -44,4 +45,7 @@ test("row 25: conditions step like Today's check-in", () => {
 });
 test("RIR has an empty stop below 0 and keeps halves until moved", () => {
   expect([rirBump(0, -1), rirBump(null, -1), rirBump(null, 1), rirBump(1.5, 1), rirBump(1.5, -1), rirBump(5, 1)]).toEqual([null, null, 0, 2, 1, 5]);
+});
+test("the workout clock reads h:mm:ss past an hour, however long", () => {
+  expect([fmtClock(59), fmtClock(3599), fmtClock(3600), fmtClock(243 * 3600 + 52 * 60 + 7)]).toEqual(["0:59", "59:59", "1:00:00", "243:52:07"]);
 });

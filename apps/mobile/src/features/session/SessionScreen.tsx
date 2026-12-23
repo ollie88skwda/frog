@@ -200,8 +200,9 @@ function Session({ view }: { view: SessionView }) {
   const allDone = done >= total && warmQueue.length === 0;
   const ghost = block.ghost[Math.min(done, Math.max(0, block.ghost.length - 1))];
   const plan = planText(block, done);
+  const planned = planRir(block, done);
   const why = !!(block.prescription || block.nudge);
-  const goal = [plan, block.snapshot.plannedFirstSetMax && done === 0 ? "heaviest set first" : null, block.supersetGroup != null ? "superset" : null].filter(Boolean).join(" · ") || (why ? "Coach note" : null);
+  const goal = [plan, planned ? `RIR ${planned}` : null, block.snapshot.plannedFirstSetMax && done === 0 ? "heaviest set first" : null, block.supersetGroup != null ? "superset" : null].filter(Boolean).join(" · ") || (why ? "Coach note" : null);
 
   // chips
   const chips: Chip[] = [];
