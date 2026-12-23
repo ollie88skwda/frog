@@ -330,7 +330,8 @@ function Session({ view }: { view: SessionView }) {
             {groups.map((g, gi) => { const first = g.sets[0]!; const n = g.warm ? 0 : groups.slice(0, gi + 1).filter((x) => !x.warm).length; return <LoggedRow key={first.id} n={n} g={g} text={setText(g, unit, du, block.exercise.exerciseType)} rir={rirText(g)} beat={g === lastG ? beat : null} selected={g.sets.some((s) => s.id === editId)} onPress={() => setEditId(first.id)} onDelete={() => deleteSet(first)} />; })}
             {stats ? <Text variant="label" tone="secondary" weight="regular">{stats}</Text> : null}
             {routineNote ? <NoteText variant="label" weight="regular">{`Routine note: ${routineNote}`}</NoteText> : null}
-            <NoteField value={block.note ?? ""} placeholder={block.lastNote ? `Last time: ${block.lastNote}` : "Add a note for this exercise"} onFocus={() => setKbd(true)} onBlur={() => setKbd(false)}
+            {block.lastNote && !block.note ? <NoteText variant="label" weight="regular">{`Last note: ${block.lastNote}`}</NoteText> : null}
+            <NoteField value={block.note ?? ""} placeholder="Add a note for this exercise" onFocus={() => setKbd(true)} onBlur={() => setKbd(false)}
               onSave={(v) => { try { call("session.updateBlock", { sessionExerciseId: block.id, patch: { note: v.trim() || null } }); } catch (e) { toast(errMsg(e)); } }} />
             {allDone && blocks[i + 1] ? <NextRow name={blocks[i + 1]!.exercise.name} onPress={() => go(i + 1)} /> : null}
             {allDone && !blocks[i + 1] ? <Button testID="session-finish-inline" label="Finish workout" kind="fern" onPress={() => setSheet("finish")} /> : null}

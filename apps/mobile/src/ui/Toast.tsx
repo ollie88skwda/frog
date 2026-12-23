@@ -12,7 +12,6 @@ export const useToast = () => useContext(Ctx);
 
 /** Single toast; with `undo` it stays 6s (undo window) else 3s. Sits above the tab bar. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const { c } = useTheme();
   const { bottom } = useSafeAreaInsets();
   const [t, setT] = useState<T | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);

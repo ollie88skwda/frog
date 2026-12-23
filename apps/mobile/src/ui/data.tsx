@@ -1,7 +1,7 @@
 // Native equivalents of apps/web/src/components/data (Row, SparkRow, StatTile, DeltaChip).
 import { ArrowDown, ArrowUp, Minus } from "phosphor-react-native";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import Svg, { Polyline } from "react-native-svg";
 import { edge, radius, useTheme } from "../theme";
 import { Figure, ListName, Text } from "./Text";
@@ -45,14 +45,17 @@ export function Spark({ points, width = 64, height = 28 }: { points: (number | n
 /** Plain list row, >=44pt; pressable when onPress is set. */
 export function Row({ title, sub, left, right, onPress, dense }: { title: string; sub?: string; left?: ReactNode; right?: ReactNode; onPress?: () => void; dense?: boolean }) {
   const { c } = useTheme();
+  // Large text: the numbers go under the name, so neither is squeezed.
+  const big = useWindowDimensions().fontScale > 1.35;
   const body = (
     <>
       {left}
       <View style={{ flex: 1, minWidth: 0 }}>
         <ListName>{title}</ListName>
         {sub ? <Text variant="label" tone="secondary" weight="regular">{sub}</Text> : null}
+        {big && right ? <View style={{ alignSelf: "flex-start", paddingTop: 4 }}>{right}</View> : null}
       </View>
-      {right}
+      {big ? null : right}
     </>
   );
   const st = { minHeight: dense ? 48 : 56, flexDirection: "row" as const, alignItems: "center" as const, gap: 12, paddingVertical: 8, borderBottomWidth: edge, borderColor: c.border, marginBottom: -edge };

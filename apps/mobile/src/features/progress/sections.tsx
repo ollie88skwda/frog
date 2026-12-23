@@ -87,7 +87,7 @@ export function Strength({ range }: { range: ProgressRange }) {
       <Card padded={false} style={{ paddingHorizontal: 16 }}>
         {data.lifts.map((l) => (
           <SparkRow key={l.exerciseId} title={l.name} sub={l.bestE1rmKg == null ? "needs a set of 10 reps or fewer" : l.stalled ? "stuck" : undefined} points={values(l.series)}
-            value={`${fmtWeight(l.bestE1rmKg, units.weight)} ${units.weight}`} delta={l.deltaKg != null ? <DeltaChip delta={l.deltaKg} noise={1} unit={` ${units.weight}`} basis="over range" /> : undefined}
+            value={l.bestE1rmKg == null ? "–" : `${fmtWeight(l.bestE1rmKg, units.weight)} ${units.weight}`} delta={l.deltaKg != null ? <DeltaChip delta={l.deltaKg} noise={1} unit={` ${units.weight}`} basis="over range" /> : undefined}
             glyph={l.verdict?.scorePct != null ? <ConfidencePill pct={l.verdict.scorePct} low={l.verdict.scoreLevel === "low"} onPress={() => setWhy({ name: l.name, id: l.exerciseId, v: l.verdict! })} /> : undefined}
             onPress={() => router.push(`/exercises/${l.exerciseId}` as never)} />
         ))}
