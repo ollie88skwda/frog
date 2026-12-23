@@ -15,6 +15,7 @@ export function SharePanel({ sessionId, filename, testID = "share-panel", auto }
   const [ground, setGround] = useState<Ground>("day");
   const { ref, share, busy, error } = useShareImage();
   const sent = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs only when what it loads changes
   useEffect(() => {
     if (!auto || sent.current || !card) return;
     sent.current = true;

@@ -105,7 +105,7 @@ export function CalendarScreen() {
         </View>
       </View>
 
-      {stats && stats.consistency.some((w) => w.sessions > 0) ? (
+      {stats?.consistency.some((w) => w.sessions > 0) ? (
         <Card style={{ gap: 12 }}>
           <Text variant="bodyStrong" accessibilityRole="header">Workouts per week</Text>
           <Text variant="label" tone="secondary" testID="workouts-7d">{`${count(inDays(7, 0), "workout")} in the last 7 days, ${inDays(14, 7)} the 7 days before · ${perWeek} a week over ${stats.consistency.length} weeks`}</Text>

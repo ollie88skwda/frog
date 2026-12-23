@@ -29,9 +29,9 @@ export function ShareCardSvg({ card, ground, width, svgRef }: { card: ShareCard;
       <Rect width={W} height={H} fill={k.bg} />
       <G transform={`translate(72, ${110 - (112 * FROG_H) / FROG_W / 2}) scale(${112 / FROG_W})`}>
         <G transform={FROG_TRANSFORM}>
-          {FROG_INK.map((d, i) => <Path key={`i${i}`} d={d} fill={ground === "night" ? night.text : day.text} />)}
-          {FROG_BODY.map((d, i) => <Path key={`b${i}`} d={d} fill={ground === "fern" ? day.accentSoft : k.accent} />)}
-          {FROG_GLINT.map((d, i) => <Path key={`g${i}`} d={d} fill={k.bg} />)}
+          {FROG_INK.map((d) => <Path key={d} d={d} fill={ground === "night" ? night.text : day.text} />)}
+          {FROG_BODY.map((d) => <Path key={d} d={d} fill={ground === "fern" ? day.accentSoft : k.accent} />)}
+          {FROG_GLINT.map((d) => <Path key={d} d={d} fill={k.bg} />)}
         </G>
       </G>
       <SvgText x={204} y={124} fontSize={44} fontFamily={fontFamily.semibold} fill={k.fg}>Frog</SvgText>

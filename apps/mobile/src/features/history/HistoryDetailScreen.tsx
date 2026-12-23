@@ -240,6 +240,7 @@ function AutoField({ saved, onSave, ...p }: { saved: string | null; onSave: (v: 
     live.current.saved = v;
     live.current.onSave(v);
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs only when what it loads changes
   useEffect(() => flush, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <TextField {...p} value={text} onChangeText={setText} onEndEditing={flush} />;
 }
@@ -278,6 +279,7 @@ function DateSheet({ visible, onClose, startedAt, onSave }: { visible: boolean; 
   const { c, mode } = useTheme();
   const [ms, setMs] = useState(startedAt);
   // closing without saving leaves nothing behind
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs only when what it loads changes
   useEffect(() => { if (visible) setMs(startedAt); }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Sheet visible={visible} onClose={onClose} title="Date and time" scroll footer={<Button testID="date-save" full label="Save" onPress={() => onSave(ms)} />}>
@@ -362,6 +364,7 @@ function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { se
   const { height } = useWindowDimensions();
   const key = entry?.set.id;
   const fields = entry ? fieldsOf(entry.type, entry.set.setType === "warmup") : [];
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs only when what it loads changes
   useEffect(() => {
     if (!entry) return;
     const all = valuesOfSet(entry.set, units.weight, units.distance);
