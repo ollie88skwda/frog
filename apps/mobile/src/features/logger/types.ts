@@ -3,7 +3,6 @@ export type FieldKey = "weight" | "reps" | "time" | "distance" | "rir";
 export type LoggerValues = Partial<Record<FieldKey, number | null>>;
 export type LoggerState = "peek" | "open" | "typing";
 export type LoggerKind = "work" | "warmup" | "timed" | "distance";
-export type RirSource = "session" | "last" | "plan" | "history";
 export type LoggerUnits = { weight: "kg" | "lb"; distance: "km" | "mi" };
 
 export type LoggerProps = {
@@ -19,9 +18,8 @@ export type LoggerProps = {
   values: LoggerValues;
   unit: LoggerUnits["weight"];
   distanceUnit?: LoggerUnits["distance"];
-  rirSource?: RirSource | null;
-  /** quiet hint under RIR when source is "plan", e.g. "plan 1–2". */
-  rirPlan?: string | null;
+  /** last time's values: the ruler's hollow ring. */
+  ghost?: LoggerValues;
   mode: "log" | "edit";
   state: LoggerState;
   selected: FieldKey;
@@ -33,17 +31,12 @@ export type LoggerProps = {
   onSelect: (f: FieldKey) => void;
   /** ruler drag, -/+ and pad all land here with the new display-unit value. */
   onAdjust: (f: FieldKey, v: number | null) => void;
-  onRir: (n: number) => void;
   onLog: () => void;
   onMenu?: () => void;
-  /** "Now" strip: set number, the set list menu, the set note and the top-set mark (web session panel). */
-  setNumber: number;
-  topSet?: boolean;
+  /** every planned set is logged: the Log button steps back. */
+  extra?: boolean;
   note?: string;
-  onNow: () => void;
   onNote: () => void;
-  /** last-time comparison under the weight and reps columns. */
-  compare?: Partial<Record<FieldKey, { text: string; state: "none" | "same" | "up" | "down" }>>;
   onDelete?: () => void;
   /** bottom safe-area inset in pt. */
   bottomInset: number;

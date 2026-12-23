@@ -36,6 +36,8 @@ struct SetCard: Equatable {
   var setIndex = 0, setCount = 0, unsynced = 0
   var rir: Int?
   var hasReps = true
+  /// "lb" or "kg"; empty when the set has no weight.
+  var unit = ""
   init() {}
 
   init(state s: WorkoutActivityAttributes.ContentState) {
@@ -43,6 +45,7 @@ struct SetCard: Equatable {
     rir = s.rir; hasReps = s.hasReps
     setIndex = s.setIndex; setCount = s.setCount; unsynced = s.unsynced; restStart = s.restStartedAt
     var parts: [String] = []
+    unit = s.hasWeight ? frogUnitLabel(s.unit) : ""
     if s.hasWeight { parts.append("\(frogNum(s.weight)) \(frogUnitLabel(s.unit))") }
     if s.hasReps { parts.append(s.reps.map(String.init) ?? "–") }
     value = parts.joined(separator: " × ")
@@ -76,6 +79,19 @@ private struct StepButton: View {
   }
 }
 
+/// The pair says which number it changes.
+private struct WeightSteps: View {
+  @Environment(\.colorScheme) var cs
+  let unit: String
+  var body: some View {
+    HStack(spacing: 4) {
+      StepButton(field: "weight", direction: -1)
+      if !unit.isEmpty { Text(unit).font(.system(size: 13, weight: .semibold)).foregroundStyle(Pal(scheme: cs).text2).fixedSize() }
+      StepButton(field: "weight", direction: 1)
+    }
+  }
+}
+
 /// RIR is first-class: always shown beside weight x reps, one tap -1/+1 (clamped 0...5 in the intent).
 private struct RirRow: View {
   @Environment(\.colorScheme) var cs
@@ -83,7 +99,7 @@ private struct RirRow: View {
   var body: some View {
     let p = Pal(scheme: cs)
     HStack(spacing: 8) {
-      Text(rir.map { "RIR \($0)" } ?? "RIR –").font(.system(size: 20, weight: .bold)).monospacedDigit().foregroundStyle(p.text)
+      Text(rir.map { "\($0) RIR" } ?? "RIR –").font(.system(size: 17, weight: .bold)).monospacedDigit().foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.8)
         .accessibilityIdentifier("widget-rir")
       Spacer(minLength: 4)
       StepButton(field: "rir", direction: -1)
@@ -168,8 +184,7 @@ private struct LoggerBody: View {
         HStack(alignment: .center) {
           Hero(card: card)
           Spacer(minLength: 4)
-          StepButton(field: "weight", direction: -1)
-          StepButton(field: "weight", direction: 1)
+          WeightSteps(unit: card.unit)
         }
         if card.hasReps { RirRow(rir: card.rir) }
         if !card.sub.isEmpty { Text(card.sub).font(.system(size: 13)).foregroundStyle(p.text2).frame(maxWidth: .infinity, alignment: .leading) }
@@ -200,7 +215,7 @@ struct WorkoutLiveActivity: Widget {
           } else {
             VStack(spacing: 8) {
               HStack { Text(card.value).font(.system(size: 34, weight: .bold)).monospacedDigit().minimumScaleFactor(0.6)
-                Spacer(); StepButton(field: "weight", direction: -1); StepButton(field: "weight", direction: 1) }
+                Spacer(); WeightSteps(unit: card.unit) }
               if card.hasReps { RirRow(rir: card.rir) }
               LogButton(title: card.logLabel, height: 44, id: "la-log")
             }
@@ -272,7 +287,7 @@ struct WorkoutWidgetView: View {
           .accessibilityIdentifier("widget-exercise")
         Text(c.value).font(.system(size: 28, weight: .bold)).monospacedDigit().foregroundStyle(p.text).minimumScaleFactor(0.6).lineLimit(1)
           .accessibilityIdentifier("widget-weight-reps")
-        if let r = c.rir { Text("RIR \(r)").font(.system(size: 17, weight: .bold)).monospacedDigit().foregroundStyle(p.text2).accessibilityIdentifier("widget-rir") }
+        if let r = c.rir { Text("\(r) RIR").font(.system(size: 17, weight: .bold)).monospacedDigit().foregroundStyle(p.text2).accessibilityIdentifier("widget-rir") }
         Spacer(minLength: 0)
         LogButton(title: "Log", height: 44)
       }
@@ -286,7 +301,7 @@ struct WorkoutWidgetView: View {
       HStack(spacing: 6) {
         VStack(alignment: .leading, spacing: 0) {
           Text(c.exercise).font(.system(size: 13, weight: .bold)).lineLimit(1).accessibilityIdentifier("widget-exercise")
-          Text(c.rir.map { "\(c.value) · RIR \($0)" } ?? c.value).font(.system(size: 15, weight: .semibold)).monospacedDigit().accessibilityIdentifier("widget-weight-reps")
+          Text(c.rir.map { "\(c.value) · \($0) RIR" } ?? c.value).font(.system(size: 15, weight: .semibold)).monospacedDigit().accessibilityIdentifier("widget-weight-reps")
         }
         Spacer(minLength: 0)
         if c.supported {

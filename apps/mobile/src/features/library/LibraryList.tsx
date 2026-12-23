@@ -1,15 +1,15 @@
 "use no memo";
 import { useRouter } from "expo-router";
-import { MagnifyingGlass, Plus, Star } from "phosphor-react-native";
-import { memo, useCallback, useDeferredValue, useMemo, useState, type ReactElement } from "react";
-import { FlatList, Pressable, ScrollView, TextInput, View } from "react-native";
+import { CaretDown, CaretUp, Star } from "phosphor-react-native";
+import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
+import { FlatList, Keyboard, Pressable, ScrollView, View } from "react-native";
 import { useEngine, type ExerciseListFilter, type ExerciseListItem } from "../../engine";
-import { TAB_BAR_CLEAR, fontFamily, radius, useTheme } from "../../theme";
-import { Button, Chip, EmptyState, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
-import { DotsThree } from "phosphor-react-native";
+import { edge, radius, TAB_BAR_CLEAR, useTheme } from "../../theme";
+import { Button, Chip, EmptyState, IconButton, Sheet, Text, TextField, useToast, MenuRow, SearchField } from "../../ui";
 import { useCall } from "../../engine";
 import { InfoTip } from "../lessons/InfoTip";
-import { MenuRow, useAttempt } from "../plan/parts";
+import { useAttempt } from "../plan/parts";
+import { bestFirst } from "./order";
 import { equipLabel, EQUIPMENT, MUSCLES, muscleLabel, REGIONS } from "./taxonomy";
 
 type Item = { kind: "hdr"; key: string; title: string } | { kind: "ex"; key: string; ex: ExerciseListItem };
@@ -22,15 +22,17 @@ export const ExerciseRow = memo(function ExerciseRow({ ex, onPress, right, testP
     <Pressable testID={`${testPrefix}-${ex.id}`} accessibilityRole="button" accessibilityLabel={`${ex.name}${sub ? `, ${sub}` : ""}`} onPress={() => onPress(ex.id)}
       style={({ pressed }) => [{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, paddingHorizontal: 4, borderRadius: radius.md }, pressed && { backgroundColor: c.hover }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="bodyStrong" numberOfLines={1}>{ex.name}</Text>
-        {sub ? <Text variant="label" tone="secondary" numberOfLines={1}>{sub}</Text> : null}
+        <Text variant="bodyStrong" numberOfLines={2}>{ex.name}</Text>
+        {sub ? <Text variant="label" tone="secondary">{sub}</Text> : null}
       </View>
-      {ex.isCustom ? <Text variant="caption" tone="accent" weight="semibold">CUSTOM</Text> : null}
+      {ex.isCustom ? <Text variant="caption" tone="accent" weight="semibold">Custom</Text> : null}
       {ex.favorite ? <Star size={18} weight="fill" color={c.accentText} /> : null}
       {right}
     </Pressable>
   );
 });
+
+const StarOn = (p: React.ComponentProps<typeof Star>) => <Star {...p} weight="fill" />;
 
 /** Search + filter bar shared by Library and the exercise picker. */
 export function useExerciseFilter(initialQuery = "") {
@@ -44,42 +46,55 @@ export function useExerciseFilter(initialQuery = "") {
   const filter = useMemo<ExerciseListFilter>(() => ({
     query: dq.trim() || undefined, muscle: muscle ?? undefined, equipment: equipment ?? undefined, favoritesOnly: favoritesOnly || undefined, customOnly: customOnly || undefined, limit: 1000,
   }), [dq, muscle, equipment, favoritesOnly, customOnly]);
-  const active = !!(dq.trim() || muscle || equipment || favoritesOnly || customOnly);
-  return { query, setQuery, region, setRegion, muscle, setMuscle, equipment, setEquipment, favoritesOnly, setFav, customOnly, setCustom, filter, active };
+  /** The engine filters by one muscle; a whole body area is narrowed here. */
+  const inRegion = useCallback((l: ExerciseListItem[]) => (region && !muscle ? l.filter((e) => MUSCLES.find((m) => m.key === e.muscleTargets[0]?.muscle)?.region === region) : l), [region, muscle]);
+  const active = !!(dq.trim() || region || muscle || equipment || favoritesOnly || customOnly);
+  return { query, setQuery, region, setRegion, muscle, setMuscle, equipment, setEquipment, favoritesOnly, setFav, customOnly, setCustom, filter, inRegion, active };
 }
 export type ExerciseFilterState = ReturnType<typeof useExerciseFilter>;
 
-export function FilterBar({ f, searchID = "library-search", autoFocus }: { f: ExerciseFilterState; searchID?: string; autoFocus?: boolean }) {
+/** Search, then one filter row. Muscle and Equipment open their choices in place (a sheet cannot open over the full-screen picker). */
+export function FilterBar({ f, searchID = "library-search", autoFocus, tip }: { f: ExerciseFilterState; searchID?: string; autoFocus?: boolean; tip?: boolean }) {
   const { c } = useTheme();
-  const muscles = f.region ? MUSCLES.filter((m) => m.region === f.region) : [];
+  const [panel, setPanel] = useState<null | "muscle" | "equipment">(null);
+  const muscleOn = f.muscle ? muscleLabel(f.muscle) : f.region ? REGIONS.find((r) => r.key === f.region)!.label : null;
+  const toggle = (p: "muscle" | "equipment") => { Keyboard.dismiss(); setPanel(panel === p ? null : p); };
+  const caret = (p: "muscle" | "equipment") => (panel === p ? <CaretUp size={16} color={c.text2} /> : <CaretDown size={16} color={c.text2} />);
+  const wrap = { flexDirection: "row", flexWrap: "wrap", gap: 8 } as const;
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, borderRadius: radius.md, backgroundColor: c.hover, paddingHorizontal: 12 }}>
-        <MagnifyingGlass size={22} color={c.text2} />
-        <TextInput testID={searchID} accessibilityLabel="Search exercises" value={f.query} onChangeText={f.setQuery} placeholder="Search exercises" placeholderTextColor={c.text2} autoCorrect={false} autoCapitalize="none" clearButtonMode="while-editing" autoFocus={autoFocus}
-          selectionColor={c.accentText} style={{ flex: 1, minHeight: 48, fontSize: 17, fontFamily: fontFamily.regular, color: c.text }} />
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        <View style={{ justifyContent: "center" }}><InfoTip id="quality" /></View>
-        <Chip label="Favorites" selected={f.favoritesOnly} onPress={() => f.setFav(!f.favoritesOnly)} />
+      <SearchField testID={searchID} value={f.query} onChangeText={f.setQuery} onFocus={() => setPanel(null)} placeholder="Search exercises" autoFocus={autoFocus} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+        <Chip label={muscleOn ?? "Muscle"} selected={!!muscleOn} icon={caret("muscle")} onPress={() => toggle("muscle")} />
+        <Chip label={f.equipment ? equipLabel(f.equipment) : "Equipment"} selected={!!f.equipment} icon={caret("equipment")} onPress={() => toggle("equipment")} />
+        <IconButton testID="filter-favorites" icon={f.favoritesOnly ? StarOn : Star} label={f.favoritesOnly ? "Show all exercises" : "Show favorites only"} onPress={() => f.setFav(!f.favoritesOnly)} />
         <Chip label="Custom" selected={f.customOnly} onPress={() => f.setCustom(!f.customOnly)} />
-        {REGIONS.map((r) => <Chip key={r.key} label={r.label} selected={f.region === r.key} onPress={() => { f.setRegion(f.region === r.key ? null : r.key); f.setMuscle(null); }} />)}
       </ScrollView>
-      {muscles.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {muscles.map((m) => <Chip key={m.key} label={m.label} selected={f.muscle === m.key} onPress={() => f.setMuscle(f.muscle === m.key ? null : m.key)} />)}
-        </ScrollView>
+      {panel === "muscle" ? (
+        <View testID="filter-muscle" style={{ gap: 12, padding: 12, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.surface }}>
+          <View style={wrap}>
+            {REGIONS.map((r) => <Chip key={r.key} label={r.label} selected={f.region === r.key} onPress={() => { const on = f.region === r.key; f.setRegion(on ? null : r.key); f.setMuscle(null); }} />)}
+          </View>
+          {f.region ? (
+            <View style={wrap}>
+              {MUSCLES.filter((m) => m.region === f.region).map((m) => <Chip key={m.key} label={m.label} selected={f.muscle === m.key} onPress={() => { f.setMuscle(f.muscle === m.key ? null : m.key); setPanel(null); }} />)}
+            </View>
+          ) : null}
+          {tip ? <View style={{ alignSelf: "flex-start", marginVertical: -8 }}><InfoTip id="quality" /></View> : null}
+        </View>
       ) : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {EQUIPMENT.map((e) => <Chip key={e.key} label={e.label} selected={f.equipment === e.key} onPress={() => f.setEquipment(f.equipment === e.key ? null : e.key)} />)}
-      </ScrollView>
+      {panel === "equipment" ? (
+        <View testID="filter-equipment" style={{ ...wrap, padding: 12, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.surface }}>
+          {EQUIPMENT.map((e) => <Chip key={e.key} label={e.label} selected={f.equipment === e.key} onPress={() => { f.setEquipment(f.equipment === e.key ? null : e.key); setPanel(null); }} />)}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 /** Default browse (no filter): Recent, Favorites, then A-Z. With a filter/query: flat results. */
 export type GroupBy = "flat" | "region" | "muscle";
-export function buildItems(list: ExerciseListItem[], active: boolean, group: GroupBy = "flat"): Item[] {
+export function buildItems(list: ExerciseListItem[], active: boolean, group: GroupBy = "flat", query = ""): Item[] {
   const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name));
   if (!active && group !== "flat") {
     const keyOf = (e: ExerciseListItem) => { const m = e.muscleTargets.find((x) => x.role === "primary")?.muscle; return m ? (group === "muscle" ? muscleLabel(m) : (REGIONS.find((r) => r.key === MUSCLES.find((x) => x.key === m)?.region)?.label ?? "Other")) : "Other"; };
@@ -89,9 +104,10 @@ export function buildItems(list: ExerciseListItem[], active: boolean, group: Gro
     [...by.keys()].sort((a, b) => (a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b))).forEach((k) => { out.push({ kind: "hdr", key: `g-${k}`, title: `${k} (${by.get(k)!.length})` }); by.get(k)!.forEach((ex) => out.push({ kind: "ex", key: `g-${k}-${ex.id}`, ex })); });
     return out;
   }
-  if (active) return sorted.map((ex) => ({ kind: "ex", key: ex.id, ex }));
+  if (active) return bestFirst(sorted, query).map((ex) => ({ kind: "ex", key: ex.id, ex }));
   const recent = list.filter((e) => e.recentRank != null).sort((a, b) => a.recentRank! - b.recentRank!).slice(0, 8);
-  const fav = sorted.filter((e) => e.favorite);
+  // a favourite already under Recent is not listed again right below it
+  const fav = sorted.filter((e) => e.favorite && !recent.includes(e));
   const out: Item[] = [];
   if (recent.length) { out.push({ kind: "hdr", key: "h-recent", title: "Recent" }); recent.forEach((ex) => out.push({ kind: "ex", key: `r-${ex.id}`, ex })); }
   if (fav.length) { out.push({ kind: "hdr", key: "h-fav", title: "Favorites" }); fav.forEach((ex) => out.push({ kind: "ex", key: `f-${ex.id}`, ex })); }
@@ -100,48 +116,41 @@ export function buildItems(list: ExerciseListItem[], active: boolean, group: Gro
   return out;
 }
 
-export function LibraryList({ header, pad }: { header: ReactElement; pad: { paddingTop: number; paddingHorizontal: number } }) {
-  const { c } = useTheme();
+export function LibraryList({ menu, onCloseMenu }: { menu: boolean; onCloseMenu: () => void }) {
   const router = useRouter();
   const f = useExerciseFilter();
   const list = useEngine("exercise.list", { filter: f.filter }).data ?? [];
   const pref = useEngine("prefs.get", {}).data?.exerciseGrouping ?? null;
-  const [group, setGroup] = useState<GroupBy>("flat");
-  const [menu, setMenu] = useState(false);
+  // Starts on the grouping saved in Settings. "Movement" needs data the list does not carry yet.
+  const [chosen, setGroup] = useState<GroupBy | null>(null);
+  const group: GroupBy = chosen ?? (pref === "region" ? "region" : "flat");
   const [bulk, setBulk] = useState(false);
   const [best, setBest] = useState(false);
-  const items = useMemo(() => buildItems(list, f.active, group), [list, f.active, group]);
+  const { inRegion } = f;
+  const items = useMemo(() => buildItems(inRegion(list), f.active, group, f.filter.query), [list, inRegion, f.active, group, f.filter.query]);
   const open = useCallback((id: string) => router.push(`/exercises/${id}`), [router]);
-  const bar = useMemo(() => (
-    <View style={{ gap: 12 }}>
-      {header}
-      <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-        <Button testID="exercise-create" label="New exercise" kind="ink" icon={<Plus size={18} color={c.onAction} weight="bold" />} onPress={() => router.push("/exercises/edit")} />
-        <View style={{ flex: 1 }} />
-        <IconButton testID="library-menu" icon={DotsThree} label="Library options" onPress={() => setMenu(true)} />
-      </View>
-      <FilterBar f={f} />
-    </View>
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [c, header, f.query, f.region, f.muscle, f.equipment, f.favoritesOnly, f.customOnly]);
   return (<>
+    <View style={{ paddingHorizontal: 20, paddingBottom: 4 }}><FilterBar f={f} tip /></View>
     <FlatList
-      testID="screen-plan-scroll" data={items} keyExtractor={(i) => i.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+      testID="screen-plan-scroll" style={{ flex: 1 }} data={items} keyExtractor={(i) => i.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
       initialNumToRender={14} windowSize={9} maxToRenderPerBatch={16} removeClippedSubviews
-      contentContainerStyle={{ ...pad, paddingBottom: 32 + TAB_BAR_CLEAR }}
-      ListHeaderComponent={bar}
-      ListEmptyComponent={<EmptyState title={f.active ? "No exercises match" : "No exercises yet"} body={f.active ? "Try a shorter name or clear a filter." : "Add your first above."} />}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR }}
+      ListEmptyComponent={<EmptyState title={f.active ? "No exercises match" : "No exercises yet"} body={f.active ? "Try a shorter name or clear a filter." : "Add your first with +."} />}
       renderItem={({ item }) => item.kind === "hdr"
         ? <Text variant="label" tone="secondary" weight="semibold" style={{ marginTop: 12, minHeight: 32 }} accessibilityRole="header">{item.title}</Text>
         : <ExerciseRow ex={item.ex} onPress={open} />}
     />
-    <Sheet visible={menu} onClose={() => setMenu(false)} title="Library">
-      <MenuRow testID="library-group-toggle" label={`Group: ${group === "flat" ? "off" : group === "region" ? "by region" : "by muscle"}`} sub={pref ? `Settings default: ${pref === "region" ? "region" : "joint action"}` : "Tap to change"}
-        onPress={() => setGroup(group === "flat" ? (pref === "region" ? "region" : "muscle") : group === "region" ? "muscle" : "flat")} />
-      <MenuRow label="Add several exercises" onPress={() => { setMenu(false); setBulk(true); }} />
-      <MenuRow label="Best for a muscle" onPress={() => { setMenu(false); setBest(true); }} />
-      <MenuRow label="Machines" onPress={() => { setMenu(false); router.push("/machines"); }} />
-      <MenuRow label="Metrics and conditions" onPress={() => { setMenu(false); router.push("/metrics"); }} />
+    <Sheet scroll visible={menu} onClose={onCloseMenu} title="Library">
+      <View testID="library-group-toggle" style={{ gap: 8 }}>
+        <Text variant="label" tone="secondary" weight="semibold">Group the list by</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {([["flat", "Recent and A to Z"], ["region", "Body part"], ["muscle", "Muscle"]] as const).map(([k, label]) => <Chip key={k} label={label} selected={group === k} onPress={() => { setGroup(k); onCloseMenu(); }} />)}
+        </View>
+      </View>
+      <View>
+        <MenuRow testID="library-go-to" label="Your go-to exercises" sub="By muscle: favorites and recent first" onPress={() => { onCloseMenu(); setBest(true); }} />
+        <MenuRow testID="library-bulk-add" label="Add several exercises" onPress={() => { onCloseMenu(); setBulk(true); }} />
+      </View>
     </Sheet>
     <BulkAddSheet visible={bulk} onClose={() => setBulk(false)} existing={list.map((e) => e.name)} />
     <BestForSheet visible={best} onClose={() => setBest(false)} onOpen={(id) => { setBest(false); open(id); }} />
@@ -162,11 +171,10 @@ function BulkAddSheet({ visible, onClose, existing }: { visible: boolean; onClos
     if (ok) { toast(`Added ${todo.length} exercise${todo.length === 1 ? "" : "s"}`); setText(""); onClose(); }
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title="Add several exercises">
+    <Sheet visible={visible} onClose={onClose} title="Add several exercises" footer={<Button testID="bulk-add-confirm" label={`Add ${names.length - dups.length} exercise${names.length - dups.length === 1 ? "" : "s"}`} full disabled={names.length - dups.length <= 0} onPress={add} />}>
       <View testID="bulk-add-sheet" style={{ gap: 12 }}>
         <TextField testID="bulk-add-text" label="One exercise per line" value={text} onChangeText={setText} multiline style={{ minHeight: 140, textAlignVertical: "top" }} autoCorrect={false} />
         {dups.length ? <Text variant="label" tone="attn">{dups.length} already in your library and will be skipped: {dups.slice(0, 3).join(", ")}{dups.length > 3 ? "…" : ""}</Text> : null}
-        <Button testID="bulk-add-confirm" label={`Add ${names.length - dups.length}`} kind="ink" full disabled={names.length - dups.length <= 0} onPress={add} />
       </View>
     </Sheet>
   );
@@ -177,7 +185,7 @@ function BestForSheet({ visible, onClose, onOpen }: { visible: boolean; onClose:
   const list = useEngine("exercise.list", { filter: { muscle: muscle ?? undefined, limit: 1000 } }).data ?? [];
   const top = useMemo(() => (muscle ? [...list].sort((a, b) => (Number(b.favorite) - Number(a.favorite)) || ((a.recentRank ?? 1e9) - (b.recentRank ?? 1e9)) || a.name.localeCompare(b.name)).slice(0, 6) : []), [list, muscle]);
   return (
-    <Sheet visible={visible} onClose={onClose} title="Best for a muscle">
+    <Sheet scroll visible={visible} onClose={onClose} title="Your go-to exercises">
       <View testID="best-for-sheet" style={{ gap: 8 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {MUSCLES.map((m) => <Chip key={m.key} label={m.label} selected={muscle === m.key} onPress={() => setMuscle(m.key)} />)}

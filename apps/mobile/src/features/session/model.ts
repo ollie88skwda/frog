@@ -52,13 +52,17 @@ export function setText(g: SetGroup, unit: WeightUnit, du: "km" | "mi", type: st
   if (g.sets.length > 1 || g.sets[0]!.side) return g.sets.map((s) => `${s.side === "right" ? "R" : "L"} ${one(s)}`).join(" · ");
   return one(g.sets[0]!);
 }
-export const rirText = (g: SetGroup) => { const r = rirOf(g.sets[g.sets.length - 1]!); return r == null || g.warm ? "" : `RIR ${r}`; };
+export const rirText = (g: SetGroup) => { const r = rirOf(g.sets[g.sets.length - 1]!); return r == null || g.warm ? "" : rirValue(r); };
+/** "3 RIR"; 5 means 5 or more. */
+export const rirValue = (r: number) => `${r}${r >= 5 ? "+" : ""} RIR`;
+/** Engine record names (shared with the web) in the words the phone uses. */
+export { plainWords as recordName } from "../words";
 
 export function planText(b: SessionBlockView, workDone: number): string | null {
   const p = b.planned.filter((x) => x.setType !== "warmup")[workDone] ?? b.planned[b.planned.length - 1];
   const min = p?.repsMin ?? b.snapshot.plannedRepsMin, max = p?.repsMax ?? b.snapshot.plannedRepsMax;
   if (min == null) return null;
-  return `Plan ${max != null && max !== min ? `${min}–${max}` : min}`;
+  return `Goal: ${max != null && max !== min ? `${min}–${max}` : min} ${(max ?? min) === 1 ? "rep" : "reps"}`;
 }
 export function planRir(b: SessionBlockView, workDone: number): string | null {
   const p = b.planned.filter((x) => x.setType !== "warmup")[workDone];
@@ -69,7 +73,30 @@ export function planRir(b: SessionBlockView, workDone: number): string | null {
 
 export function workSetTotal(b: SessionBlockView, extra: number): number {
   const done = new Set(b.sets.filter((s) => s.setType !== "warmup").map((s) => s.setNo)).size;
-  return Math.max(b.prefill.of ?? 0, done) + extra;
+  return Math.max((b.prefill.of ?? 0) + extra, done);
+}
+/** Sets he added himself that the new lift still has to offer after a swap: the engine's own count for it is what was planned minus what is done. */
+export function extraAfterSwap(b: SessionBlockView, extra: number): number {
+  const left = Math.max(0, workSetTotal(b, extra) - workDone(b));
+  return Math.max(0, left - Math.max(1, (b.prefill.of ?? 0) - workDone(b)));
+}
+/** "Set 2" as the chips count it: warm-ups have no number. */
+export function setTitle(b: SessionBlockView, s: { setNo: number; setType: string }): string {
+  if (s.setType === "warmup") return "Warm-up";
+  return `Set ${new Set(b.sets.filter((x) => x.setType !== "warmup" && x.setNo < s.setNo).map((x) => x.setNo)).size + 1}`;
+}
+/** Swapped away after some sets: these stay, the rest is done with the new lift, so nothing should lead back here. */
+export function swappedAway(blocks: SessionBlockView[], k: number): boolean {
+  const b = blocks[k];
+  if (!b?.sets.length) return false;
+  if (b.routineExerciseId) return blocks.slice(k + 1).some((x) => x.routineExerciseId === b.routineExerciseId);
+  return blocks[k + 1] != null && b.snapshot?.plannedSets != null && workDone(b) >= b.snapshot.plannedSets;
+}
+/** "Your 3 Bench Press sets are kept." */
+export function keptText(name: string, sets: number, warmups: number): string {
+  if (sets > 1) return `Your ${sets} ${name} sets are kept.`;
+  if (sets === 1) return `Your ${name} set is kept.`;
+  return `Your ${name} warm-up${warmups > 1 ? "s are" : " is"} kept.`;
 }
 export const workDone = (b: SessionBlockView) => groupSets(b.sets).filter((g) => !g.warm).length;
 
@@ -114,11 +141,18 @@ export function validate(values: LoggerValues, fields: FieldKey[]): string | nul
   return null;
 }
 
-/** Brzycki e1RM (kg) for the best working set, as the quiet line shows it. */
+/** Best working set's estimated max (kg). Same rule as the engine (`domain/e1rm.rs`): RIR counts as reps, over 10 in total is no estimate, nearest 0.5. */
 export function bestE1rmKg(b: SessionBlockView): number | null {
   let best: number | null = null;
-  for (const s of b.sets) if (s.setType !== "warmup" && s.weightKg && s.reps && s.reps < 37) { const e = (s.weightKg * 36) / (37 - s.reps); if (best == null || e > best) best = e; }
-  return best;
+  for (const s of b.sets) {
+    if (s.setType === "warmup" || !s.weightKg || !s.reps) continue;
+    const lo = s.rirMin ?? s.rirMax, hi = s.rirMax ?? s.rirMin;
+    const total = s.reps + (lo != null && hi != null ? (lo + hi) / 2 : s.rir ?? 0);
+    if (total > 10) continue;
+    const e = (s.weightKg * 36) / (37 - total);
+    if (best == null || e > best) best = e;
+  }
+  return best == null ? null : Math.round(best * 2) / 2;
 }
 export function avgRest(b: SessionBlockView): number | null {
   const r = b.sets.map((s) => s.restSec).filter((x): x is number => x != null && x > 0);

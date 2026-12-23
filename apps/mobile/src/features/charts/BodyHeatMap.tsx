@@ -24,6 +24,7 @@ function Figure({ title, map, sets, max, onPick, sel }: { title: string; map: Pa
     <View style={{ flex: 1, alignItems: "center", gap: 4 }}>
       <Svg width="100%" style={{ aspectRatio: 72 / 132 }} viewBox="0 0 72 132">
         {NEUTRAL.map((d, i) => <Path key={i} d={d} fill={c.hover} />)}
+        {Object.values(map).flat().map((p) => <Path key={`b${p}`} d={PART[p]!} fill={c.hover} />)}
         {(Object.keys(map) as Region[]).flatMap((r) => (map[r] ?? []).map((p) => {
           const v = sets[r];
           const op = v <= 0 ? 0 : 0.2 + 0.8 * Math.min(1, v / max);
@@ -54,7 +55,6 @@ export function BodyHeatMap({ regionSets, testID }: { regionSets: Record<Region,
           </Pressable>
         ))}
       </View>
-      {sel ? <Text testID="heatmap-readout" variant="bodyStrong">{REGION_LABEL[sel]} · {f(regionSets[sel])} sets</Text> : null}
     </View>
   );
 }

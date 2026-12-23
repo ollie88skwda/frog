@@ -138,11 +138,14 @@ fn err(code: &str, op: &str, msg: String, kind: &str, retry_safe: bool, next: &s
 impl SyncEngine {
     pub fn new(store: Arc<dyn SyncStore>, http: Arc<dyn HttpTransport>, cfg: EngineConfig) -> Self {
         let batch = cfg.max_batch;
+        // The first download may have finished in an earlier launch: never report it as pending again.
+        let mut status = SyncStatus::initial();
+        status.snapshot.done = store.meta_get("snapshotDone").ok().flatten().as_deref() == Some("1");
         Self {
             store,
             http,
             cfg,
-            shared: Mutex::new(Shared { status: SyncStatus::initial(), backoff: Backoff::new(0x5EED_F409), next_allowed_at: 0, batch }),
+            shared: Mutex::new(Shared { status, backoff: Backoff::new(0x5EED_F409), next_allowed_at: 0, batch }),
             run_lock: Mutex::new(()),
             on_change: Mutex::new(None),
             on_status: Mutex::new(None),
@@ -775,11 +778,12 @@ impl SyncEngine {
     }
 
     // ───────────── auth / user change (contract §2.7, API.md §3) ─────────────
-    /// `auth.check({sub})`: mismatch + how many unsent ops a wipe would destroy.
+    /// `auth.check({sub})`: mismatch + how many unsent or rejected ops a wipe would destroy.
     pub fn auth_check(&self, sub: &str) -> Result<(bool, Option<String>, u32), StoreError> {
         let stored = self.store.meta_get("userId")?.filter(|s| !s.is_empty());
         let mismatch = stored.as_deref().map(|s| s != sub).unwrap_or(false);
-        Ok((mismatch, stored, self.store.counts()?.pending))
+        let c = self.store.counts()?;
+        Ok((mismatch, stored, c.pending + c.dead))
     }
     /// `auth.signIn({sub})`: wipes on user change, then records the owner.
     pub fn sign_in(&self, sub: &str) -> Result<bool, StoreError> {
@@ -791,9 +795,10 @@ impl SyncEngine {
         self.store.meta_set("userId", sub)?;
         Ok(mismatch)
     }
-    /// `auth.signOut({force})`: refuses while unpushed ops exist unless forced; wipes everything.
+    /// `auth.signOut({force})`: refuses while unpushed or rejected ops exist unless forced; wipes everything.
     pub fn sign_out(&self, force: bool) -> Result<(), SyncError> {
-        let n = self.store.counts().map_err(|e| err("DB_ERROR", "auth.signOut", e.0, "unknown", false, "retry"))?.pending;
+        let c = self.store.counts().map_err(|e| err("DB_ERROR", "auth.signOut", e.0, "unknown", false, "retry"))?;
+        let n = c.pending + c.dead; // rejected changes exist only on this phone too
         if n > 0 && !force {
             let mut e = err("INVALID_ARGS", "auth.signOut", format!("{n} changes not synced"), "human", true, "run sync, or sign out with force:true to discard them");
             e.detail = Some(json!({"unpushedOps": n}));

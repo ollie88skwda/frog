@@ -1,15 +1,14 @@
 "use no memo";
 import { useRouter } from "expo-router";
-import { Plus, Trash, X } from "phosphor-react-native";
+import { DotsThree, Plus, X } from "phosphor-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useCall, useEngine, useEngineInstance, type MachineSetting } from "../../engine";
-import { useTheme } from "../../theme";
-import { Button, Dialog, EmptyState, IconButton, Sheet, Text, TextField } from "../../ui";
+import { useTheme, edge, radius } from "../../theme";
+import { Button, confirmDestructive, EmptyState, IconButton, ListName, MenuRow, Page, Sheet, Text, TextField, useUnsavedGuard } from "../../ui";
 import { num } from "../plan/format";
-import { Page } from "../plan/Page";
 import { useAttempt } from "../plan/parts";
 import { useMediaUrl } from "../media/useMediaUrl";
 
@@ -29,18 +28,17 @@ export function MachinesScreen() {
     if (m) router.push(`/machines/${m.id}`);
   };
   return (
-    <Page testID="machines-screen" title="Machines" right={<IconButton testID="machine-add" icon={Plus} label="Add machine" onPress={() => setAdding(true)} />}>
+    <Page fallback="/plan" testID="machines-screen" title="Machines" right={<IconButton testID="machine-add" icon={Plus} label="Add machine" onPress={() => setAdding(true)} />}>
       {sorted.length === 0 ? <EmptyState title="No machines yet" body="Add the ones you use to keep seat settings and notes." action="Add a machine" onAction={() => setAdding(true)} /> : null}
       {sorted.map((m) => (
         <Pressable key={m.id} testID={`machine-row-${m.id}`} accessibilityRole="button" accessibilityLabel={m.name} onPress={() => router.push(`/machines/${m.id}`)}
-          style={({ pressed }) => [{ minHeight: 56, justifyContent: "center", paddingHorizontal: 4, borderRadius: 12 }, pressed && { backgroundColor: c.hover }]}>
-          <Text variant="bodyStrong" numberOfLines={1}>{m.name}</Text>
-          {m.brand || m.settings?.length ? <Text variant="label" tone="secondary" numberOfLines={1}>{[m.brand, m.settings?.length ? `${m.settings.length} setting${m.settings.length === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}</Text> : null}
+          style={({ pressed }) => [{ minHeight: 60, justifyContent: "center", paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.surface }, pressed && { backgroundColor: c.hover }]}>
+          <ListName>{m.name}</ListName>
+          {m.brand || m.settings?.length ? <Text variant="label" tone="secondary">{[m.brand, m.settings?.length ? `${m.settings.length} setting${m.settings.length === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}</Text> : null}
         </Pressable>
       ))}
-      <Sheet visible={adding} onClose={() => setAdding(false)} title="Add machine">
+      <Sheet visible={adding} onClose={() => setAdding(false)} title="Add machine" footer={<Button testID="machine-new-confirm" label="Add machine" full disabled={!name.trim()} onPress={create} />}>
         <TextField testID="machine-new-name" label="Name" value={name} onChangeText={setName} autoFocus returnKeyType="done" onSubmitEditing={() => name.trim() && create()} />
-        <Button testID="machine-new-confirm" label="Add" kind="ink" full disabled={!name.trim()} onPress={create} />
       </Sheet>
     </Page>
   );
@@ -56,12 +54,10 @@ export function MachineEditScreen({ id }: { id: string }) {
   const [notes, setNotes] = useState("");
   const [settings, setSettings] = useState<{ label: string; value: string }[]>([]);
   const [seeded, setSeeded] = useState(false);
-  const [del, setDel] = useState(false);
   const eng = useEngineInstance();
   const photo = useMediaUrl(m?.photoPath);
   const [busy, setBusy] = useState(false);
   const [photoErr, setPhotoErr] = useState<string | null>(null);
-  const [delPhoto, setDelPhoto] = useState(false);
   const addPhoto = async () => {
     setPhotoErr(null);
     try {
@@ -77,20 +73,31 @@ export function MachineEditScreen({ id }: { id: string }) {
     setSeeded(true); setName(m.name); setBrand(m.brand ?? ""); setNotes(m.notes ?? "");
     setSettings((m.settings ?? []).map((s) => ({ label: s.label, value: s.value != null ? String(s.value) : "" })));
   }, [m, seeded]);
-  if (!m) return <Page testID="machine-edit-screen" title="Machine"><EmptyState title="Machine not found" /></Page>;
+  const [menu, setMenu] = useState(false);
+  const stored = m && seeded ? JSON.stringify([m.name, m.brand ?? "", m.notes ?? "", (m.settings ?? []).map((x) => ({ label: x.label, value: x.value != null ? String(x.value) : "" }))]) : null;
+  const guard = useUnsavedGuard(stored != null && JSON.stringify([name, brand, notes, settings]) !== stored);
+  if (!m) return <Page fallback="/plan" testID="machine-edit-screen" title="Machine"><EmptyState title="Machine not found" /></Page>;
   const save = () => {
     const st: MachineSetting[] = settings.filter((s) => s.label.trim()).map((s) => ({ label: s.label.trim(), value: num(s.value) }));
-    if (attempt(() => (call("machine.update", { id, patch: { name: name.trim() || m.name, brand: brand.trim() || null, notes: notes.trim() || null, settings: st.length ? st : null } }), true), "Couldn't save.")) router.back();
+    if (attempt(() => (call("machine.update", { id, patch: { name: name.trim() || m.name, brand: brand.trim() || null, notes: notes.trim() || null, settings: st.length ? st : null } }), true), "Couldn't save.")) { guard.allow(); router.back(); }
   };
+  const deletePhoto = () => confirmDestructive({
+    title: "Delete this photo?", message: "The machine stays.", action: "Delete photo",
+    onConfirm: () => { attempt(() => call("machine.update", { id, patch: { photoPath: null } }), "Couldn't delete the photo."); },
+  });
+  const remove = () => confirmDestructive({
+    title: "Delete this machine?", message: "Exercises using it keep working without a machine.", action: "Delete machine",
+    onConfirm: () => { setMenu(false); if (attempt(() => (call("machine.delete", { id }), true), "Couldn't delete it.")) { guard.allow(); router.back(); } },
+  });
   return (
-    <Page testID="machine-edit-screen" title={m.name} footer={<Button testID="machine-save" label="Save" kind="ink" full onPress={save} />}
-      right={<IconButton testID="machine-delete" icon={Trash} label="Delete machine" onPress={() => setDel(true)} />}>
+    <Page fallback="/plan" testID="machine-edit-screen" title={m.name} footer={<Button testID="machine-save" label="Save machine" kind="fern" full onPress={save} />}
+      right={<IconButton testID="machine-more" icon={DotsThree} label={`More options for ${m.name}`} onPress={() => setMenu(true)} />}>
       <View style={{ gap: 8 }}>
         {m.photoPath && photo ? <Image testID="machine-photo" source={{ uri: photo }} accessibilityLabel={`${m.name} photo`} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 12 }} contentFit="cover" /> : m.photoPath ? <Text tone="secondary">Loading photo…</Text> : null}
         {photoErr ? <Text testID="machine-photo-error" tone="danger">{photoErr}</Text> : null}
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           <Button testID="machine-photo-add" label={busy ? "Uploading…" : m.photoPath ? "Replace photo" : "Add photo"} kind="ghost" disabled={busy} onPress={addPhoto} />
-          {m.photoPath ? <Button testID="machine-photo-delete" label="Delete photo" kind="ghost" onPress={() => setDelPhoto(true)} /> : null}
+          {m.photoPath ? <Button testID="machine-photo-delete" label="Delete photo" kind="ghost" onPress={deletePhoto} /> : null}
         </View>
       </View>
       <TextField testID="machine-name" label="Name" value={name} onChangeText={setName} />
@@ -105,10 +112,9 @@ export function MachineEditScreen({ id }: { id: string }) {
       ))}
       <Button testID="machine-add-setting" label="Add setting" kind="ghost" onPress={() => setSettings((l) => [...l, { label: "", value: "" }])} />
       <TextField testID="machine-notes" label="Notes" value={notes} onChangeText={setNotes} multiline style={{ minHeight: 72, textAlignVertical: "top" }} />
-      <Dialog visible={delPhoto} onClose={() => setDelPhoto(false)} title="Delete this photo?" body="The machine stays." confirm="Delete" danger
-        onConfirm={() => { setDelPhoto(false); attempt(() => call("machine.update", { id, patch: { photoPath: null } }), "Couldn't delete the photo."); }} />
-      <Dialog visible={del} onClose={() => setDel(false)} title="Delete this machine?" body="Exercises using it keep working without a machine." confirm="Delete" danger
-        onConfirm={() => { if (attempt(() => (call("machine.delete", { id }), true))) router.back(); }} />
+      <Sheet visible={menu} onClose={() => setMenu(false)} title={m.name}>
+        <MenuRow testID="machine-delete" label="Delete machine" danger onPress={remove} />
+      </Sheet>
     </Page>
   );
 }

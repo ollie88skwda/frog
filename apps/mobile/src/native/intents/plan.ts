@@ -1,6 +1,7 @@
 // WP11: builds widget-plan.json (shape = targets/FrogWidget/_shared/FrogWidgetShared.swift WidgetPlan)
 // from the engine's SessionView. M7: the app writes it after each change; the extension only reads it.
 import type { SessionView, WeightUnit } from "../../engine/types";
+import { swappedAway, workDone } from "../../features/session/model";
 
 /** RIR range shared with the Swift AdjustSetIntent (clamp 0...5). */
 export const WIDGET_RIR_MAX = 5;
@@ -31,7 +32,7 @@ export function buildWidgetPlan(view: SessionView, opts: { enabled: boolean; now
   const slots: WidgetSlot[] = [];
   let logged = 0;
   let lastLoggedAt: number | null = null;
-  for (const b of view.blocks) {
+  for (const [k, b] of view.blocks.entries()) {
     const type = b.exercise.exerciseType;
     const hasReps = type !== "duration" && type !== "distance";
     const hasWeight = type === "weight_reps" || type === "weighted_bodyweight" || type === "assisted";
@@ -40,18 +41,26 @@ export function buildWidgetPlan(view: SessionView, opts: { enabled: boolean; now
     const done = b.sets.length;
     logged += done;
     for (const s of b.sets) if (lastLoggedAt == null || s.createdAt > lastLoggedAt) lastLoggedAt = s.createdAt;
-    const total = Math.max(b.prefill.of ?? 0, b.planned.length, done + 1);
-    const g = b.ghost[0];
-    const lastW = toDisplay(g?.weightKg ?? null, unit);
+    // Warm-ups never use up a planned set. The routine's own come first only while the app itself offers one.
+    let work = workDone(b);
+    const isWarm = (p: { setType: string }) => p.setType === "warmup";
+    const warmLeft = b.prefill.setType === "warmup" ? b.planned.filter(isWarm).slice(b.sets.filter(isWarm).length) : [];
+    const workPlan = b.planned.filter((p) => !isWarm(p));
+    const open = swappedAway(view.blocks, k) ? [] : [...warmLeft, ...Array.from({ length: Math.max(1, Math.max(b.prefill.of ?? 0, workPlan.length) - work) }, (_, n) => workPlan[work + n])];
+    const total = done + open.length;
     for (let i = done; i < total; i++) {
       const pre = i === done ? b.prefill : null;
-      const planned = b.planned[i];
-      const w = toDisplay(pre?.weightKg ?? planned?.weightKg ?? g?.weightKg ?? null, unit);
-      const r = pre?.reps ?? planned?.repsMax ?? planned?.repsMin ?? g?.reps ?? null;
+      const planned = open[i - done];
+      const setType = planned?.setType === "warmup" ? "warmup" : "normal";
+      // last time's matching set; the routine's own numbers only for a warm-up or with no last time
+      const g = setType === "warmup" || !b.ghost.length ? undefined : b.ghost[Math.min(work++, b.ghost.length - 1)];
+      const lastW = toDisplay(g?.weightKg ?? null, unit);
+      const w = toDisplay(pre?.weightKg ?? (g ? g.weightKg : planned?.weightKg) ?? null, unit);
+      const r = pre?.reps ?? g?.reps ?? planned?.repsMax ?? planned?.repsMin ?? null;
       slots.push({
         seId: b.id, exercise: b.exercise.name, setNo: i, setIndex: i + 1, setCount: total,
-        weight: w, reps: r, rir: rirInt(pre?.rir ?? planned?.rirMin ?? b.prefill.rir ?? g?.rir ?? null), hasWeight, hasReps, supported,
-        setType: (pre?.setType ?? planned?.setType) === "warmup" ? "warmup" : "normal",
+        weight: w, reps: r, rir: rirInt(pre?.rir ?? g?.rir ?? planned?.rirMin ?? b.prefill.rir ?? null), hasWeight, hasReps, supported,
+        setType,
         last: g ? [lastW != null ? fmt(lastW) : null, g.reps != null ? String(g.reps) : null].filter(Boolean).join(" × ") || null : null,
       });
     }

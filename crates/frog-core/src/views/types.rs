@@ -257,6 +257,9 @@ pub struct SessionView {
     pub resume_block_index: i64,
     pub work_ms: i64,
     pub live_records: bool,
+    /// Open workout entered for an earlier day: `session.finish` needs `endedAt`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub finish_needs_ended_at: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

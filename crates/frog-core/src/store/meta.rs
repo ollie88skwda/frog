@@ -32,9 +32,9 @@ impl Store {
         })
     }
 
-    /// Unsent ops a wipe would destroy.
+    /// Ops a wipe would destroy: unsent ones and ones the server rejected.
     pub fn unpushed_ops(&self) -> R<i64> {
-        self.with_reader(|c| outbox::pending_count(c))
+        self.with_reader(|c| outbox::unsynced_count(c))
     }
 
     pub fn auth_check(&self, sub: &str) -> R<Value> {

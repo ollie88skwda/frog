@@ -1,18 +1,28 @@
 "use no memo";
 import { useState } from "react";
-import { View } from "react-native";
+import { Alert, View } from "react-native";
 import { useAuthState, useEngineInstance } from "../../boot";
 import { type EngineError } from "../../engine";
-import { Button, Dialog, Sheet, Text, TextField } from "../../ui";
+import { Button, confirmDestructive, Sheet, Text, TextField } from "../../ui";
 import { errMsg } from "../plan/parts";
-import { Block, Section } from "../settings/ui";
 import { useVoice } from "../settings/voice";
 import { useAccount } from "./clerk-safe";
 
 export const DELETE_CONFIRM_WORD = "DELETE";
 
+/** Signed in as, Sign out, and far below it Delete account. */
+export function AccountSections() {
+  return (
+    <>
+      <SignOutSection />
+      <View style={{ height: 32 }} />
+      <DeleteAccountSection />
+    </>
+  );
+}
+
 /** Sign out: engine wipes the local store (warns when unsynced changes exist), then Clerk ends the session. */
-export function SignOutSection() {
+function SignOutSection() {
   const engine = useEngineInstance();
   const { getJwt, clerkSignOut, email } = useAccount();
   const [warn, setWarn] = useState<number | null>(null);
@@ -37,30 +47,32 @@ export function SignOutSection() {
     try {
       const jwt = await getJwt();
       if (!jwt) throw new Error("Can't reach your account. Check your connection, then try again.");
+      engine.call("sync.retryDead", {}); // rejected changes get one more try; what is refused again still counts
       const s = await engine.syncRun(jwt);
-      if (s.pendingOps === 0) { setWarn(null); await out(false); return; }
-      setWarn(s.pendingOps);
+      const left = s.pendingOps + s.deadOps;
+      if (left === 0) { setWarn(null); await out(false); return; }
+      setWarn(left);
       setError("Some changes still haven't synced. Try again with a connection, or sign out anyway.");
     } catch (e) { setError(errMsg(e)); } finally { setBusy(null); }
   }
   return (
-    <Section title="Sign out" hint={email ? `Signed in as ${email}.` : undefined} testID="settings-account">
-      <Text variant="label" tone="secondary">Signing out removes your data from this phone. It's still in your account and comes back when you sign in.</Text>
-      <Button testID="settings-sign-out" label="Sign out" kind="danger" loading={busy === "out"} disabled={!!busy} onPress={() => void out(false)} />
+    <View testID="settings-account" style={{ gap: 12 }}>
+      {email ? <Text>Signed in as {email}</Text> : null}
+      <Button testID="settings-sign-out" label="Sign out" kind="ghost" full loading={busy === "out"} disabled={!!busy}
+        onPress={() => Alert.alert("Sign out?", "Your data stays in your account and leaves this phone.", [{ text: "Cancel", style: "cancel" }, { text: "Sign out", onPress: () => void out(false) }])} />
       {error && warn == null ? <Text tone="danger" accessibilityRole="alert" testID="signout-error">{error}</Text> : null}
       <Sheet visible={warn != null} onClose={() => setWarn(null)} title="Some changes haven't synced">
         <Text testID="signout-warning">{warn === 1 ? "1 change on this phone hasn't" : `${warn} changes on this phone haven't`} reached your account yet. Signing out now will lose {warn === 1 ? "it" : "them"}.</Text>
         {error ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
-        <Button testID="signout-sync" label="Sync now, then sign out" kind="ink" full loading={busy === "sync"} disabled={!!busy} onPress={() => void syncNow()} />
-        <Button testID="signout-force" label="Sign out and lose them" kind="danger" full loading={busy === "out"} disabled={!!busy} onPress={() => void out(true)} />
-        <Button label="Cancel" kind="ghost" full disabled={!!busy} onPress={() => setWarn(null)} />
+        <Button testID="signout-sync" label="Sync now, then sign out" kind="fern" full loading={busy === "sync"} disabled={!!busy} onPress={() => void syncNow()} />
+        <Button testID="signout-force" label="Sign out and lose them" kind="danger" full loading={busy === "out"} disabled={!!busy} style={{ marginTop: 16 }} onPress={() => void out(true)} />
       </Sheet>
-    </Section>
+    </View>
   );
 }
 
 /** Delete account: type-to-confirm, then engine account.delete (server erases data + Clerk user), then local wipe. */
-export function DeleteAccountSection() {
+function DeleteAccountSection() {
   const engine = useEngineInstance();
   const { getJwt, clerkSignOut } = useAccount();
   const { setPhase } = useAuthState();
@@ -82,17 +94,16 @@ export function DeleteAccountSection() {
     } catch (e) { setError(errMsg(e)); setBusy(false); }
   }
   return (
-    <Section title="Delete account" testID="settings-delete">
-      <Text variant="label" tone="secondary">{t("Permanently erases your account, workouts, measurements and photos. Export first if you want a copy. This can't be undone.", "Permanently erases your account, workouts, measurements and photos. Export first if you want a copy. The frog cannot get it back.")}</Text>
-      <Button testID="settings-delete-account" label="Delete account" kind="danger" onPress={() => { setTyped(""); setError(null); setOpen(true); }} />
-      <Sheet visible={open} onClose={() => !busy && setOpen(false)} title="Delete your account?">
-        <Text>This erases everything Frog holds for you and removes your sign-in. It can't be undone. Type {DELETE_CONFIRM_WORD} to confirm.</Text>
-        <TextField testID="delete-input" label={`Type ${DELETE_CONFIRM_WORD} to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} placeholder={DELETE_CONFIRM_WORD} />
+    <View testID="settings-delete" style={{ gap: 8 }}>
+      <Button testID="settings-delete-account" label="Delete account" kind="danger" full onPress={() => { setTyped(""); setError(null); setOpen(true); }} />
+      <Text variant="label" tone="secondary" style={{ textAlign: "center" }}>{t("Erases everything. Export first.", "Erases everything, frog included. Export first.")}</Text>
+      <Sheet visible={open} onClose={() => !busy && setOpen(false)} title="Delete your account?" scroll
+        footer={<Button testID="delete-confirm" label={busy ? "Deleting…" : "Delete forever"} kind="danger" full loading={busy} disabled={!armed || busy} onPress={() => void run()} />}>
+        <Text>This erases everything Frog holds for you and removes your sign-in. It can't be undone.</Text>
+        <TextField testID="delete-input" label={`Type ${DELETE_CONFIRM_WORD} to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} />
         {error ? <Text tone="danger" accessibilityRole="alert" testID="delete-error">{error}</Text> : null}
-        <Button testID="delete-confirm" label={busy ? "Deleting…" : "Delete forever"} kind="danger" full loading={busy} disabled={!armed || busy} onPress={() => void run()} />
-        <Button label="Cancel" kind="ghost" full disabled={busy} onPress={() => setOpen(false)} />
       </Sheet>
-    </Section>
+    </View>
   );
 }
 
@@ -101,7 +112,6 @@ export function AccountMismatch() {
   const engine = useEngineInstance();
   const { info, setPhase } = useAuthState();
   const { clerkSignOut } = useAccount();
-  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const n = info?.unpushedOps ?? 0;
@@ -111,7 +121,6 @@ export function AccountMismatch() {
     try {
       if (!info?.sub) throw new Error("Missing account id. Sign out and back in.");
       engine.call("auth.signIn", { sub: info.sub }); // wipes the other account's local data and adopts this one
-      setConfirm(false);
       setPhase("signedIn");
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   }
@@ -125,9 +134,9 @@ export function AccountMismatch() {
       <Text>This phone still has {n} unsynced change{n === 1 ? "" : "s"} from another Frog account. You're signed in as someone else, so Frog won't mix them.</Text>
       <Text tone="secondary">Sign out and sign back in as the original account to sync those changes, or discard them and use this account.</Text>
       {error ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
-      <Button testID="mismatch-signout" label="Sign out and switch back" kind="ink" full loading={busy} onPress={() => void leave()} />
-      <Button testID="mismatch-discard" label="Discard those changes" kind="danger" full disabled={busy} onPress={() => setConfirm(true)} />
-      <Dialog visible={confirm} onClose={() => setConfirm(false)} title="Discard unsynced changes?" body={`${n} change${n === 1 ? "" : "s"} from the other account will be deleted from this phone and can't be recovered.`} confirm="Discard" danger onConfirm={() => void discard()} />
+      <Button testID="mismatch-signout" label="Sign out and switch back" kind="fern" full loading={busy} onPress={() => void leave()} />
+      <Button testID="mismatch-discard" label="Discard those changes" kind="danger" full disabled={busy} style={{ marginTop: 16 }}
+        onPress={() => confirmDestructive({ title: "Discard unsynced changes?", message: `${n} change${n === 1 ? "" : "s"} from the other account will be deleted from this phone and can't be recovered.`, action: "Discard changes", onConfirm: () => void discard() })} />
     </View>
   );
 }

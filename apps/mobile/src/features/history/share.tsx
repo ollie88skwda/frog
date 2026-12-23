@@ -2,9 +2,11 @@ import React, { useRef, useState } from "react";
 import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
 import { Share } from "react-native";
-import Svg, { Circle, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { G, Path, Rect, Text as SvgText } from "react-native-svg";
 import type { ShareCard } from "../../engine/types";
 import { day, fontFamily, night } from "../../theme";
+import { FROG_BODY, FROG_GLINT, FROG_H, FROG_INK, FROG_TRANSFORM, FROG_W } from "./frog-mark";
+import { fitLine, titleSize, wrapTitle } from "./logic";
 
 export type Ground = "day" | "night" | "fern";
 export const GROUNDS: { value: Ground; label: string }[] = [{ value: "day", label: "Paper" }, { value: "night", label: "Night" }, { value: "fern", label: "Fern" }];
@@ -21,12 +23,21 @@ export function ShareCardSvg({ card, ground, width, svgRef }: { card: ShareCard;
   const k = inks(ground);
   const stats = card.stats.slice(0, 4);
   const lines = card.lines.slice(0, 8);
+  const title = wrapTitle(card.title);
   return (
     <Svg ref={svgRef as never} width={width} height={(width * H) / W} viewBox={`0 0 ${W} ${H}`} accessibilityLabel={`Share card: ${card.title}`}>
       <Rect width={W} height={H} fill={k.bg} />
-      <Circle cx={96} cy={110} r={34} fill={k.accent} />
-      <SvgText x={150} y={124} fontSize={44} fontFamily={fontFamily.semibold} fill={k.fg}>Frog</SvgText>
-      <SvgText x={72} y={330} fontSize={104} fontFamily={fontFamily.bold} fill={k.fg}>{card.title.length > 18 ? `${card.title.slice(0, 17)}…` : card.title}</SvgText>
+      <G transform={`translate(72, ${110 - (112 * FROG_H) / FROG_W / 2}) scale(${112 / FROG_W})`}>
+        <G transform={FROG_TRANSFORM}>
+          {FROG_INK.map((d) => <Path key={d} d={d} fill={ground === "night" ? night.text : day.text} />)}
+          {FROG_BODY.map((d) => <Path key={d} d={d} fill={ground === "fern" ? day.accentSoft : k.accent} />)}
+          {FROG_GLINT.map((d) => <Path key={d} d={d} fill={k.bg} />)}
+        </G>
+      </G>
+      <SvgText x={204} y={124} fontSize={44} fontFamily={fontFamily.semibold} fill={k.fg}>Frog</SvgText>
+      {title.map((t, i) => (
+        <SvgText key={t} x={72} y={330 - (title.length - 1 - i) * 110} fontSize={titleSize(title, W - 144)} fontFamily={fontFamily.bold} fill={k.fg}>{t}</SvgText>
+      ))}
       {stats.map((s, i) => {
         const x = 72 + (i % 2) * 480, y = 420 + Math.floor(i / 2) * 210;
         return (
@@ -38,7 +49,7 @@ export function ShareCardSvg({ card, ground, width, svgRef }: { card: ShareCard;
         );
       })}
       {lines.map((l, i) => (
-        <SvgText key={i} x={72} y={900 + i * 56} fontSize={40} fontFamily={fontFamily.regular} fill={k.fg}>{l.length > 40 ? `${l.slice(0, 39)}…` : l}</SvgText>
+        <SvgText key={i} x={72} y={900 + i * 56} fontSize={40} fontFamily={fontFamily.regular} fill={k.fg}>{fitLine(l)}</SvgText>
       ))}
     </Svg>
   );

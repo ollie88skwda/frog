@@ -39,6 +39,10 @@ pub fn enqueue(c: &Connection, user: &str, ts: i64, kind: &str, table: &str, row
     Ok(())
 }
 
+/// Everything a wipe would lose: waiting changes plus ones the server rejected (`dead`).
+pub fn unsynced_count(c: &Connection) -> R<i64> {
+    Ok(c.prepare_cached("SELECT count(*) FROM outbox")?.query_row([], |r| r.get(0))?)
+}
 pub fn pending_count(c: &Connection) -> R<i64> {
     Ok(c.prepare_cached("SELECT count(*) FROM outbox WHERE status!='dead'")?.query_row([], |r| r.get(0))?)
 }

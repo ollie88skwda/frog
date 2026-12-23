@@ -61,3 +61,68 @@ fn nothing_anywhere_stays_blank() {
     assert_eq!(rir(&p), (None, None));
     assert!(p.get("rirSource").is_none());
 }
+
+// ── warm-ups never stand in for working sets ──
+fn wset(id: &str, blk: &str, no: i64, ty: &str, kg: f64) -> Value {
+    json!({"id": id, "sessionExerciseId": blk, "setNo": no, "setType": ty, "weightKg": kg, "reps": 5.0, "completed": true, "createdAt": 10 + no})
+}
+fn block(sets: Vec<Value>) -> Value { block_ev(sets, vec![]) }
+fn block_ev(sets: Vec<Value>, events: Vec<Value>) -> Value {
+    let src = MemSource::from_json(&json!({
+        "sessions": [
+            {"id": "s-old", "startedAt": 1000, "endedAt": 2000, "createdAt": 1}, {"id": "s-prior", "startedAt": 3000, "endedAt": 4000, "createdAt": 2},
+            {"id": "s-cur", "startedAt": 5000, "createdAt": 3}],
+        "sessionExercises": [
+            {"id": "b-old", "sessionId": "s-old", "exerciseId": "e", "orderIndex": 0, "createdAt": 1},
+            {"id": "b-prior", "sessionId": "s-prior", "exerciseId": "e", "orderIndex": 0, "createdAt": 2},
+            {"id": "b-cur", "sessionId": "s-cur", "exerciseId": "e", "orderIndex": 0, "createdAt": 3}],
+        "exercises": [{"id": "e", "name": "Squat", "exerciseType": "weight_reps"}],
+        "setLogs": sets, "coachEvents": events,
+    })).unwrap();
+    serde_json::to_value(&session::get(&src, &env(), "s-cur").unwrap().unwrap().blocks[0]).unwrap()
+}
+#[test]
+fn last_time_skips_warmups() {
+    let b = block(vec![wset("p0", "b-prior", 0, "warmup", 40.0), wset("p1", "b-prior", 1, "normal", 100.0), wset("p2", "b-prior", 2, "normal", 105.0)]);
+    assert_eq!(b["prefill"]["weightKg"], 100.0);
+    assert_eq!(b["ghost"].as_array().unwrap().len(), 2);
+}
+#[test]
+fn a_logged_warmup_does_not_become_the_first_working_set() {
+    let b = block(vec![wset("p0", "b-prior", 0, "warmup", 40.0), wset("p1", "b-prior", 1, "normal", 100.0), wset("p2", "b-prior", 2, "normal", 105.0), wset("c0", "b-cur", 0, "warmup", 50.0)]);
+    assert_eq!((&b["prefill"]["weightKg"], b["prefill"]["source"].as_str()), (&json!(100.0), Some("ghost")));
+}
+#[test]
+fn warmup_only_day_falls_back_to_the_day_before() {
+    let b = block(vec![wset("o0", "b-old", 0, "normal", 90.0), wset("p0", "b-prior", 0, "warmup", 40.0)]);
+    assert_eq!(b["prefill"]["weightKg"], 90.0);
+}
+
+// ── the workout opens with last time, whatever the coach suggested or the user once applied ──
+#[test]
+fn an_applied_coach_weight_never_replaces_last_time() {
+    let ev = json!({"id": "a", "createdAt": 50, "updatedAt": 50, "suggestionId": "s", "ruleId": "C15", "exerciseId": "e", "state": "applied", "payload": {"loadKg": 85.0}});
+    let b = block_ev(vec![wset("p1", "b-prior", 1, "normal", 100.0)], vec![ev]);
+    assert_eq!((&b["prefill"]["weightKg"], &b["ghost"][0]["weightKg"]), (&json!(100.0), &json!(100.0)));
+}
+
+// ── a private copy of a built-in lift keeps the original's last time until it has its own ──
+fn copy_block(name: &str, how: Value) -> Value {
+    let src = MemSource::from_json(&json!({
+        "sessions": [{"id": "s-prior", "startedAt": 3000, "endedAt": 4000, "createdAt": 2}, {"id": "s-cur", "startedAt": 5000, "createdAt": 3}],
+        "sessionExercises": [
+            {"id": "b-prior", "sessionId": "s-prior", "exerciseId": "seed", "orderIndex": 0, "createdAt": 2},
+            {"id": "b-cur", "sessionId": "s-cur", "exerciseId": "copy", "orderIndex": 0, "createdAt": 3}],
+        "exercises": [{"id": "seed", "name": "Face Pull", "exerciseType": "weight_reps", "instructions": ["Pull to the face."]}, {"id": "copy", "name": name, "exerciseType": "weight_reps", "instructions": how, "isCustom": true, "ownerId": "u"}],
+        "setLogs": [wset("p1", "b-prior", 0, "normal", 27.5)],
+    })).unwrap();
+    serde_json::to_value(&session::get(&src, &env(), "s-cur").unwrap().unwrap().blocks[0]).unwrap()
+}
+#[test]
+fn a_private_copy_shows_the_originals_last_time() {
+    let how = json!(["Pull to the face."]);
+    assert_eq!(copy_block("Face Pull", how.clone())["ghost"][0]["weightKg"], 27.5);
+    assert!(copy_block("My Curl", how)["ghost"].as_array().unwrap().is_empty());
+    // same name, but nothing shows it was copied: a hand-made lift stays its own (N1)
+    assert!(copy_block("Face Pull", Value::Null)["ghost"].as_array().unwrap().is_empty());
+}

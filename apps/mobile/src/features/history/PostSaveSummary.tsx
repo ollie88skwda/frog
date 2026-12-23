@@ -1,24 +1,27 @@
-import { Flame, Medal, Trophy, X } from "phosphor-react-native";
+import { Flame, Medal, ShareNetwork, Trophy } from "phosphor-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type Id } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, Card, IconButton, Text, useModalGate } from "../../ui";
-import { fmtDate, fmtDuration, fmtVolume } from "./format";
+import { plainWords } from "../words";
+import { Button, Card, ListName, Text, ToastHost, useModalGate } from "../../ui";
+import { fmtDate, fmtDuration, fmtVolume, fmtWeight, liftDone, nth } from "./format";
 import { SharePanel } from "./SharePanel";
 
 /** Shown once over the fresh history detail after a finish (`?summary=1`): ordinal, streak, then swipeable slides Session / vs plan / PR. */
 export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDismiss: () => void }) {
   const { c } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  const big = fontScale > 1.3;
   const gated = useModalGate(true);
   const { data: sum } = useEngine("session.summary", { sessionId });
   const { data: detail } = useEngine("history.detail", { sessionId });
   const { data: page } = useEngine("history.page", { limit: 1 });
   const { data: today } = useEngine("today.get", {});
   const [active, setActive] = useState(0);
+  const [share, setShare] = useState(false);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const unit = detail?.units.weight ?? "kg";
   const ordinal = page?.total ?? 1;
@@ -29,10 +32,10 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
   return (
     <Modal visible={gated} animationType="slide" onRequestClose={onDismiss}>
       <View testID="post-save-summary" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top, paddingBottom: bottom }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, minHeight: 56 }}>
+        <View style={{ justifyContent: "center", paddingHorizontal: 20, minHeight: 56 }}>
           <Text variant="heading">Nice work</Text>
-          <IconButton testID="summary-dismiss" icon={X} label="Dismiss" onPress={onDismiss} />
         </View>
+        <ToastHost inline style={{ marginHorizontal: 20, marginBottom: 8 }} />
         <ScrollView ref={scroller} horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ flex: 1 }}
           onMomentumScrollEnd={(e) => setActive(Math.round(e.nativeEvent.contentOffset.x / width))}>
           {slides.map((k) => (
@@ -40,15 +43,14 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
               {k === "session" ? (
                 <>
                   <Card style={{ alignItems: "center", gap: 4, paddingVertical: 24 }}>
-                    <Text variant="label" tone="accent">WORKOUT COMPLETE</Text>
-                    <Text variant="display" testID="summary-ordinal" style={{ fontSize: 56, lineHeight: 64 }}>#{ordinal}</Text>
-                    <Text>{title}</Text>
+                    <Text variant="title" style={{ textAlign: "center" }}>{title}</Text>
+                    <Text testID="summary-ordinal" tone="accent" weight="semibold" style={{ textAlign: "center" }}>Your {nth(ordinal)} workout</Text>
                     <Text variant="label" tone="secondary">{detail ? fmtDate(detail.session.startedAt) : ""}</Text>
                   </Card>
                   {sum ? (
-                    <View style={{ flexDirection: "row", gap: 8 }}>
+                    <View style={{ flexDirection: big ? "column" : "row", gap: 8 }}>
                       {[["Time", fmtDuration(sum.durationMs)], ["Sets", String(sum.setCount)], ["Volume", fmtVolume(sum.volumeKg, unit)]].map(([l, v]) => (
-                        <View key={l} accessible accessibilityLabel={`${l} ${v}`} style={{ flex: 1, padding: 12, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
+                        <View key={l} accessible accessibilityLabel={`${l} ${v}`} style={{ ...(big ? { flexDirection: "row", justifyContent: "space-between", alignItems: "center" } : { flex: 1 }), padding: 12, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
                           <Text variant="label" tone="secondary">{l}</Text>
                           <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{v}</Text>
                         </View>
@@ -62,16 +64,17 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
                     </View>
                   ) : null}
                   {sum?.routineUpdated ? <Text tone="secondary" testID="summary-routine-updated">Routine targets updated from this workout.</Text> : null}
-                  <SharePanel sessionId={sessionId} filename={`workout-${ordinal}`} testID="share-slide-hero" />
+                  {share ? <SharePanel sessionId={sessionId} filename={`workout-${ordinal}`} testID="share-slide-hero" auto />
+                    : <Button testID="summary-share" full kind="ghost" label="Share" icon={<ShareNetwork size={20} color={c.text} />} onPress={() => setShare(true)} />}
                 </>
               ) : k === "plan" ? (
                 <>
-                  <Text variant="heading" testID="summary-report">vs plan</Text>
-                  {sum!.vsPlan!.map((r) => (
-                    <View key={r.exerciseName} testID="summary-range-state" accessible style={{ padding: 16, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
-                      <Text variant="bodyStrong" numberOfLines={1}>{r.exerciseName}</Text>
+                  <Text variant="heading" testID="summary-report">Done against the plan</Text>
+                  {sum!.vsPlan!.map((r, i) => (
+                    <View key={detail?.blocks[i]?.id ?? r.exerciseName} testID="summary-range-state" accessible style={{ padding: 16, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
+                      <ListName>{r.exerciseName}</ListName>
                       <Text variant="label" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>
-                        {r.doneSets}{r.plannedSets != null ? ` of ${r.plannedSets}` : ""} sets{r.topLoadKg != null ? ` · top ${Math.round(r.topLoadKg * 10) / 10} kg` : ""}{r.plannedLoadKg != null ? ` · plan ${Math.round(r.plannedLoadKg * 10) / 10} kg` : ""}
+                        {liftDone(r.doneSets, (detail?.blocks[i]?.sets.length ?? 0) > 0, r.plannedSets)}{r.topLoadKg != null ? ` · top ${fmtWeight(r.topLoadKg, unit)}` : ""}{r.doneSets > 0 && r.plannedLoadKg != null ? ` · plan ${fmtWeight(r.plannedLoadKg, unit)}` : ""}
                       </Text>
                     </View>
                   ))}
@@ -85,10 +88,9 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
                   {sum!.prs.map((p, i) => (
                     <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, padding: 12, borderRadius: radius.md, backgroundColor: c.subtle }}>
                       <Medal size={24} color={c.accentText} weight="fill" />
-                      <Text style={{ flex: 1 }}>{p.exerciseName} · {p.label}</Text>
+                      <Text style={{ flex: 1 }}>{p.exerciseName} · {plainWords(p.label)}</Text>
                     </View>
                   ))}
-                  <SharePanel sessionId={sessionId} filename={`workout-${ordinal}-pr`} testID="share-slide-pr" />
                 </>
               )}
             </ScrollView>
@@ -103,7 +105,7 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
             ))}
           </View>
         ) : null}
-        <View style={{ paddingHorizontal: 20 }}><Button testID="summary-done" full kind="ink" label="Done" onPress={onDismiss} /></View>
+        <View style={{ paddingHorizontal: 20 }}><Button testID="summary-done" full kind="fern" label="Done" onPress={onDismiss} /></View>
       </View>
     </Modal>
   );

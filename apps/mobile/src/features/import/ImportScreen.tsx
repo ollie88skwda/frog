@@ -1,13 +1,13 @@
 "use no memo";
+import { count } from "../history/format";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { Keyboard, type ScrollView, TextInput, View } from "react-native";
 import { type ImportResult, useCall } from "../../engine";
 import { fontFamily, radius, useTheme } from "../../theme";
-import { Button, Card, Text } from "../../ui";
-import { Page } from "../plan/Page";
+import { Button, Card, Text, Page } from "../../ui";
 import { type CsvMapping, type FileParseResult, genericCsvToDraft, parseImportFile } from "./core/csv-formats";
 import type { ImportDraft, WeightUnit } from "./core/draft";
 import { detectInputKind, unsupportedMessage } from "./core/input-kind";
@@ -34,22 +34,32 @@ export function ImportScreen() {
   const [mapping, setMapping] = useState<CsvMapping>({});
   const [csvUnit, setCsvUnit] = useState<WeightUnit>(unit);
   const [error, setError] = useState<string | null>(null);
+  const [textError, setTextError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<ReviewSummary | null>(null);
   const [sleep, setSleep] = useState<{ map: Map<string, number>; applied: number | null } | null>(null);
 
-  function showDraft(d: ImportDraft) { setDraft(d); setError(null); }
+  function showDraft(d: ImportDraft) { setDraft(d); setError(null); setTextError(null); }
+
+  // The paste box and its button are the end of the page: show both above the keyboard.
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const typing = useRef(false);
+  useEffect(() => {
+    const s = Keyboard.addListener("keyboardDidShow", () => { if (typing.current) scroller.current?.scrollToEnd({ animated: true }); });
+    return () => s.remove();
+  }, []);
 
   function readText() {
     if (!text.trim()) return;
-    setFile(null); setSleep(null);
+    Keyboard.dismiss();
+    setFile(null); setSleep(null); setError(null); setTextError(null);
     const d = parseWorkoutText(text, { defaultUnit: unit });
-    if (d.sessions.length + d.routines.length === 0) { setError(NO_WORKOUT); return; }
+    if (d.sessions.length + d.routines.length === 0) { setTextError(NO_WORKOUT); return; }
     showDraft(d);
   }
 
   async function pickFile() {
-    setError(null); setSleep(null);
+    setError(null); setTextError(null); setSleep(null);
     setBusy(true);
     try {
       const r = await DocumentPicker.getDocumentAsync({
@@ -124,17 +134,18 @@ export function ImportScreen() {
     } catch (e) { setError(`Could not save sleep: ${e instanceof Error ? e.message : "unknown error"}`); }
   }
 
-  const goHistory = () => router.push("/(tabs)");
+  // back to the History already open, if there is one, so Back does not show it twice
+  const goHistory = () => router.dismissTo("/history");
 
   if (done) {
     const r: ImportResult = done.sessions;
     return (
-      <Page title="Import" testID="screen-import">
+      <Page fallback="/you" title="Import workouts" testID="screen-import">
         <Card><View testID="import-done" style={{ gap: 8 }}>
           <Text variant="heading">Imported</Text>
           <Text tone="secondary">
-            {`Imported ${r.sessionsImported} sessions (${r.setsImported} sets, ${r.exercisesCreated} new exercises)`}
-            {done.routines > 0 ? ` · ${done.routines} routines` : ""}
+            {`Imported ${count(r.sessionsImported, "workout")} (${count(r.setsImported, "set")}, ${count(r.exercisesCreated, "new exercise")})`}
+            {done.routines > 0 ? ` · ${count(done.routines, "routine")}` : ""}
             {r.sessionsSkipped > 0 ? ` · skipped ${r.sessionsSkipped} already in History` : ""}
           </Text>
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
@@ -152,45 +163,41 @@ export function ImportScreen() {
   ) : null;
   const errorEl = error ? <Text testID="import-error" tone="danger" variant="label">{error}</Text> : null;
 
+  // one Back returns to the file step and keeps the screen
   if (draft) {
     return (
-      <Page title="Import" testID="screen-import">
-        {mappingEl}
-        {errorEl}
-        <Review draft={draft} onDraftChange={setDraft} onCancel={() => { setDraft(null); setFile(null); }} onDone={setDone} />
-      </Page>
+      <Review draft={draft} top={<>{mappingEl}{errorEl}</>} onDraftChange={setDraft} onBack={() => { setDraft(null); setFile(null); }} onDone={setDone} />
     );
   }
 
   return (
-    <Page title="Import" testID="screen-import">
+    <Page fallback="/you" scrollRef={scroller} title="Import workouts" testID="screen-import">
       <Card style={{ gap: 12 }}>
-        <Text variant="heading">Paste text</Text>
-        <Text variant="label" tone="secondary">Paste a workout from any app or your notes. On iPhone, press and hold text in a screenshot and tap Copy (Live Text), then paste it here.</Text>
-        <TextInput
-          testID="import-text" accessibilityLabel="Workout text" multiline value={text} onChangeText={setText}
-          placeholder={"Push day\nNov 12, 2026\nBench Press\n1  100 kg x 8\n2  100 kg x 7"} placeholderTextColor={c.text2} autoCapitalize="none" autoCorrect={false}
-          style={{ minHeight: 160, textAlignVertical: "top", backgroundColor: c.bg, color: c.text, borderRadius: radius.md, padding: 12, fontSize: 14, fontFamily: fontFamily.regular }}
-        />
-        <Button label="Read text" full disabled={!text.trim()} onPress={readText} testID="import-read-text" />
-      </Card>
-      <Card style={{ gap: 12 }}>
-        <Text variant="heading">Files</Text>
-        <Text variant="label" tone="secondary">Pick a screenshot, PDF, spreadsheet (CSV, XLSX), JSON or text export (Hevy, Strong, Fitbod, JEFIT, Frog), or a Fitbit sleep file. It is read on this device and never uploaded.</Text>
-        <Button label="Choose a file" kind="ghost" full loading={busy} onPress={() => void pickFile()} testID="import-file-btn" />
+        <Text variant="label" tone="secondary">Hevy, Strong, Fitbod, JEFIT, Frog, screenshots, PDF, spreadsheets, Fitbit sleep</Text>
+        <Button label="Choose a file" kind="fern" full loading={busy} onPress={() => void pickFile()} testID="import-file-btn" />
       </Card>
       {errorEl}
       {mappingEl}
+      <Card style={{ gap: 12 }}>
+        <Text variant="heading">Paste text</Text>
+        <TextInput
+          testID="import-text" onFocus={() => { typing.current = true; }} onBlur={() => { typing.current = false; }} accessibilityLabel="Workout text" multiline value={text} onChangeText={setText}
+          placeholder={"Bench Press\n100 kg x 8"} placeholderTextColor={c.text2} autoCapitalize="none" autoCorrect={false}
+          style={{ minHeight: 112, textAlignVertical: "top", backgroundColor: c.bg, color: c.text, borderRadius: radius.md, padding: 12, fontSize: 14, fontFamily: fontFamily.regular }}
+        />
+        <Button label="Read text" kind="ghost" full disabled={!text.trim()} onPress={readText} testID="import-read-text" />
+        {textError ? <Text testID="import-error" tone="danger" variant="label" accessibilityRole="alert">{textError}</Text> : null}
+      </Card>
       {sleep ? (
         <Card style={{ gap: 8 }}>
           <View testID="import-sleep" style={{ gap: 8 }}>
             <Text variant="heading">Fitbit sleep</Text>
-            <Text tone="secondary">{sleep.applied == null ? `Found ${sleep.map.size} nights. Add them to your sleep condition?` : `Filled ${sleep.applied} days of sleep.`}</Text>
+            <Text tone="secondary">{sleep.applied == null ? `Found ${count(sleep.map.size, "night")}. Add them to your sleep condition?` : `Filled ${count(sleep.applied, "day")} of sleep.`}</Text>
             {sleep.applied == null ? <Button label="Apply sleep" onPress={applySleep} testID="import-sleep-apply" /> : null}
           </View>
         </Card>
       ) : null}
-      <Text variant="caption" tone="secondary">Files and text are read on this device. Nothing is sent or saved until you review and tap Import.</Text>
+      <Text variant="caption" tone="secondary">Read on this phone. Nothing is saved until you tap Import.</Text>
     </Page>
   );
 }

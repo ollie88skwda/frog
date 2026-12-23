@@ -1,152 +1,170 @@
+import { useRouter } from "expo-router";
+import { CaretRight } from "phosphor-react-native";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
-import { BarChart } from "../charts/BarChart";
+import { View } from "react-native";
 import { useEngine, type MonthlyReport, type YearReview } from "../../engine";
-import { radius, useTheme } from "../../theme";
-import { Card, Pill, Text } from "../../ui";
-import { HBars } from "../charts/HBars";
+import { useTheme } from "../../theme";
+import { Card, EmptyState, Page, Row, Segmented, Text } from "../../ui";
+import { ArrowRow } from "../charts/ArrowRow";
+import { BarChart } from "../charts/BarChart";
 import { BodyHeatMap } from "../charts/BodyHeatMap";
-import { fmtVolume, monthLabel } from "./format";
+import { HBars } from "../charts/HBars";
+import { fmtNum, fmtVolume, MONTHS, monthLabel } from "./format";
+import { neighbours, pickMonth } from "./logic";
 import { regionSetsOf } from "./sections";
 
-export function Slide({ title, testID, children }: { title: string; testID?: string; children: React.ReactNode }) {
+type U = "kg" | "lb";
+
+function Block({ title, testID, children }: { title?: string; testID?: string; children: React.ReactNode }) {
   return (
     <View testID={testID}>
       <Card style={{ gap: 12 }}>
-        <Text variant="label" tone="secondary" weight="semibold" style={{ textTransform: "uppercase", letterSpacing: 0.6 }}>{title}</Text>
+        {title ? <Text variant="heading" accessibilityRole="header">{title}</Text> : null}
         {children}
       </Card>
     </View>
   );
 }
-export function Big({ label, value }: { label: string; value: string }) {
-  return <View style={{ flex: 1, minWidth: "45%", gap: 2 }}><Text variant="numLg">{value}</Text><Text variant="label" tone="secondary">{label}</Text></View>;
+function Big({ label, value, testID }: { testID?: string; label: string; value: string }) {
+  return <View testID={testID} style={{ flexGrow: 1, minWidth: "45%", gap: 2 }}><Text variant="numLg">{value}</Text><Text variant="label" tone="secondary">{label}</Text></View>;
 }
-export function PickerRow<T extends string>({ items, value, onChange, tid }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; tid: string }) {
-  const { c } = useTheme();
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} testID={tid} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ marginHorizontal: -20, flexGrow: 0 }}>
-      {items.map((i) => (
-        <Pill key={i.key} testID={`${tid}-${i.key}`} label={i.label} on={value === i.key} onPress={() => onChange(i.key)} />
-      ))}
-    </ScrollView>
-  );
-}
+const Numbers = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>{children}</View>;
 
-/** Distinct year-months with finished sessions, newest first (excluding the current open month). */
-export function useActiveMonths(): { months: string[]; years: number[] } {
-  const page = useEngine("history.page", { limit: 500 }).data;
+/** Year-months with workouts, newest first. */
+function useActiveMonths(): { months: string[]; years: number[]; loaded: boolean } {
+  const page = useEngine("history.page", { limit: 2000 }).data;
   return useMemo(() => {
     const ms = new Set<string>();
     for (const r of page?.rows ?? []) { const d = new Date(r.startedAt); ms.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`); }
     const months = [...ms].sort().reverse();
-    return { months, years: [...new Set(months.map((m) => Number(m.slice(0, 4))))] };
+    return { months, years: [...new Set(months.map((m) => Number(m.slice(0, 4))))], loaded: page != null };
   }, [page]);
 }
 
-const dist = (cur: MonthlyReport["muscleSets"], prev: MonthlyReport["muscleSets"] | undefined) => {
+/** Reports: one screen for a month or a year. */
+export function ReportsScreen({ initial, month: asked }: { initial: "month" | "year"; month?: string }) {
+  const [tab, setTab] = useState(initial);
+  const [m, setM] = useState<string | null>(null);
+  const [y, setY] = useState<number | null>(null);
+  const { months, years, loaded } = useActiveMonths();
+  const units = useEngine("today.get", {}).data?.units.weight ?? "kg";
+  const now = new Date();
+  const month = m ?? pickMonth(asked, months, `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
+  const year = y ?? years[0];
+  const mn = month ? neighbours(months, month) : {};
+  const yn = year ? neighbours(years, year) : {};
+  return (
+    <Page fallback="/progress" title="Reports" testID={tab === "month" ? "screen-monthly" : "screen-year"} backID="reports-back">
+      {!loaded ? null : months.length === 0 ? (
+        <EmptyState title="No workouts yet" body="Finish a workout to see this month." />
+      ) : (
+        <>
+          <Segmented prefix="reports" value={tab} onChange={setTab} options={[{ value: "month", label: "Month" }, { value: "year", label: "Year" }]} />
+          {tab === "month" && month ? (
+            <>
+              <ArrowRow testID="monthly-picker" label={monthLabel(month)} prevLabel="Earlier month" nextLabel="Later month"
+                onPrev={mn.older ? () => setM(mn.older!) : undefined} onNext={mn.newer ? () => setM(mn.newer!) : undefined} />
+              <MonthlyBody month={month} units={units} />
+            </>
+          ) : null}
+          {tab === "year" && year ? (
+            <>
+              <ArrowRow testID="year-picker" label={String(year)} prevLabel="Earlier year" nextLabel="Later year"
+                onPrev={yn.older ? () => setY(yn.older!) : undefined} onNext={yn.newer ? () => setY(yn.newer!) : undefined} />
+              <YearBody year={year} units={units} />
+            </>
+          ) : null}
+        </>
+      )}
+    </Page>
+  );
+}
+
+const share = (cur: MonthlyReport["muscleSets"], prev: MonthlyReport["muscleSets"] | undefined, prevName: string) => {
   const a = regionSetsOf(cur), b = regionSetsOf(prev ?? []);
-  const ta = Object.values(a).reduce((x, y) => x + y, 0) || 1, tb = Object.values(b).reduce((x, y) => x + y, 0) || 1;
-  return (Object.keys(a) as (keyof typeof a)[]).filter((k) => a[k] > 0 || b[k] > 0).map((k) => ({ key: k, label: k[0]!.toUpperCase() + k.slice(1), v: (a[k] / ta) * 100, sub: prev ? `${Math.round((b[k] / tb) * 100)}% last month` : undefined }));
+  const ta = Object.values(a).reduce((x, y) => x + y, 0) || 1, tb = Object.values(b).reduce((x, y) => x + y, 0);
+  return (Object.keys(a) as (keyof typeof a)[]).filter((k) => a[k] > 0 || b[k] > 0).map((k) => ({ key: k, label: k[0]!.toUpperCase() + k.slice(1), v: (a[k] / ta) * 100, sub: tb ? `${prevName}: ${Math.round((b[k] / tb) * 100)}%` : undefined }));
 };
 
-export function MonthlyBody({ month, units }: { month: string; units: "kg" | "lb" }) {
+function MonthlyBody({ month, units }: { month: string; units: U }) {
+  const { c } = useTheme();
+  const router = useRouter();
   const r = useEngine("report.monthly", { month }).data;
   if (!r) return null;
   if (r.sessions === 0) return <Text testID="monthly-empty" tone="secondary">No workouts logged in {monthLabel(month)}.</Text>;
-  const days = new Set((r.trainingDays ?? []).map((d) => Number(d.slice(8))));
-  const first = new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1);
-  const dim = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const lead = (first.getDay() + 6) % 7;
-  const cells = [...Array(lead).fill(0), ...Array.from({ length: dim }, (_, i) => i + 1)];
+  const dates = [...new Set((r.trainingDays ?? []).map((d) => Number(d.slice(8))))].sort((a, b) => a - b);
+  const days = dates.length;
+  const prevName = MONTHS[(Number(month.slice(5)) + 10) % 12]!;
   return (
-    <View style={{ gap: 12 }}>
-      <Slide title="This month" testID="monthly-summary">
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-          <Big label="Workouts" value={String(r.sessions)} />
-          <Big label="Sets" value={String(r.sets)} />
+    <>
+      <Block testID="monthly-summary">
+        <Numbers>
+          <Big label="Workouts" value={fmtNum(r.sessions)} />
+          <Big label="Sets" value={fmtNum(r.sets)} />
           <Big label="Volume" value={fmtVolume(r.volumeKg, units)} />
-          <Big label="PRs" value={String(r.prCount)} />
-        </View>
-        {r.narrative.map((n) => <Text key={n} tone="secondary">{n}</Text>)}
-      </Slide>
+          <Big testID="monthly-pr-count" label="Records" value={fmtNum(r.prCount)} />
+        </Numbers>
+      </Block>
       {r.trend && r.trend.length > 1 ? <Trend trend={r.trend} units={units} /> : null}
-      <Slide title="Personal records" testID="monthly-prs">
-        <Text testID="monthly-pr-count" variant="heading">{r.prCount === 0 ? "No PRs this month." : `${r.prCount} new PR${r.prCount === 1 ? "" : "s"}`}</Text>
-      </Slide>
-      <Slide title="Training days" testID="monthly-calendar">
-        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-          {cells.map((d, i) => (
-            <View key={i} style={{ width: `${100 / 7}%`, aspectRatio: 1, padding: 3 }}>
-              {d ? <TrainCell day={d} on={days.has(d)} /> : null}
-            </View>
-          ))}
+      {days ? (
+        <View testID="monthly-calendar">
+          <Card padded={false} style={{ paddingHorizontal: 16 }}>
+            <Row title={`${days} training day${days === 1 ? "" : "s"}`} sub={`${monthLabel(month).split(" ")[0]} ${dates.join(", ")}`}
+              right={<CaretRight size={18} color={c.text2} />} onPress={() => router.push({ pathname: "/calendar", params: { month } })} />
+          </Card>
         </View>
-        <Text tone="secondary">{days.size} training day{days.size === 1 ? "" : "s"}</Text>
-      </Slide>
-      <Slide title="Muscle split vs prior month" testID="monthly-distribution">
-        {r.muscleSets.length ? <HBars testID="monthly-dist-chart" rows={dist(r.muscleSets, r.prevMuscleSets)} format={(v) => `${Math.round(v)}%`} /> : <Text tone="secondary">No muscle data this month.</Text>}
-      </Slide>
-      <Slide title="Top exercises" testID="monthly-top">
+      ) : null}
+      <Block title="Muscle split" testID="monthly-distribution">
+        {r.muscleSets.length ? <HBars testID="monthly-dist-chart" rows={share(r.muscleSets, r.prevMuscleSets, prevName)} format={(v) => `${Math.round(v)}%`} /> : <Text tone="secondary">No muscle data this month.</Text>}
+      </Block>
+      <Block title="Top exercises" testID="monthly-top">
         {r.topExercises.length ? <HBars rows={r.topExercises.map((e) => ({ key: e.exerciseId, label: e.name, v: e.sets }))} format={(v) => `${v} sets`} /> : <Text tone="secondary">No exercises logged this month.</Text>}
-      </Slide>
-    </View>
-  );
-}
-function Trend({ trend, units }: { trend: NonNullable<MonthlyReport["trend"]>; units: "kg" | "lb" }) {
-  const [m, setM] = useState<"sets" | "volume" | "time">("volume");
-  const val = (x: (typeof trend)[number]) => (m === "sets" ? x.sets : m === "time" ? x.durationMs : x.volumeKg);
-  const fmt = (v: number) => (m === "sets" ? `${Math.round(v)} sets` : m === "time" ? `${Math.round(v / 360_000) / 10} h` : fmtVolume(v, units));
-  return (
-    <Slide title="Monthly trend" testID="monthly-trend">
-      <PickerRow tid="monthly-metric" items={[{ key: "volume" as const, label: "Volume" }, { key: "sets" as const, label: "Sets" }, { key: "time" as const, label: "Time" }]} value={m} onChange={setM} />
-      <BarChart testID="monthly-trend-chart" label={`Monthly ${m}`} height={110} format={fmt} bars={trend.map((x) => ({ key: x.month, v: val(x), label: monthLabel(x.month) }))} />
-    </Slide>
-  );
-}
-function TrainCell({ day, on }: { day: number; on: boolean }) {
-  const { c } = useTheme();
-  return (
-    <View accessible accessibilityLabel={`Day ${day}${on ? ", trained" : ""}`} style={{ flex: 1, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.accent : c.hover }}>
-      <Text variant="caption" weight={on ? "bold" : "regular"} style={{ color: on ? c.onAccent : c.text2 }}>{day}</Text>
-    </View>
+      </Block>
+    </>
   );
 }
 
-export function YearBody({ year, units }: { year: number; units: "kg" | "lb" }) {
+function Trend({ trend, units }: { trend: NonNullable<MonthlyReport["trend"]>; units: U }) {
+  const [m, setM] = useState<"volume" | "sets" | "time">("volume");
+  const val = (x: (typeof trend)[number]) => (m === "sets" ? x.sets : m === "time" ? x.durationMs : x.volumeKg);
+  const fmt = (v: number) => (m === "sets" ? `${fmtNum(Math.round(v))} sets` : m === "time" ? `${fmtNum(v / 3_600_000)} h` : fmtVolume(v, units));
+  return (
+    <Block title="Month by month" testID="monthly-trend">
+      <Segmented prefix="monthly-metric" value={m} onChange={setM} options={[{ value: "volume", label: "Volume" }, { value: "sets", label: "Sets" }, { value: "time", label: "Time" }]} />
+      <BarChart testID="monthly-trend-chart" label={`Monthly ${m}`} height={110} format={fmt} bars={trend.map((x) => ({ key: x.month, v: val(x), label: monthLabel(x.month) }))} />
+    </Block>
+  );
+}
+
+function YearBody({ year, units }: { year: number; units: U }) {
   const r = useEngine("report.year", { year }).data as YearReview | undefined;
+  const stats = useEngine("stats.get", { weekOffset: 0 }).data;
   if (!r) return null;
   if (r.sessions === 0) return <Text testID="year-empty" tone="secondary">No workouts logged in {year}.</Text>;
-  const regions = regionSetsOf(r.regionSets ?? []);
-  const rows = (Object.keys(regions) as (keyof typeof regions)[]).filter((k) => regions[k] > 0).sort((a, b) => regions[b] - regions[a]).map((k) => ({ key: k, label: k[0]!.toUpperCase() + k.slice(1), v: regions[k] }));
   return (
-    <View style={{ gap: 12 }}>
-      <Slide title={`${year} in numbers`} testID="year-summary">
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-          <Big label="Workouts" value={String(r.sessions)} />
-          <Big label="Hours trained" value={String(Math.round(r.hoursTrained))} />
+    <>
+      <Block testID="year-summary">
+        <Numbers>
+          <Big label="Workouts" value={fmtNum(r.sessions)} />
+          <Big label="Hours trained" value={fmtNum(Math.round(r.hoursTrained))} />
           <Big label="Volume" value={fmtVolume(r.volumeKg, units)} />
-          <Big label="Sets" value={String(r.sets)} />
-          <Big label="PRs" value={String(r.prCount)} />
-        </View>
-      </Slide>
-      <Slide title="Most productive month" testID="year-top-month">
-        <Text variant="heading">{r.bestMonth ? monthLabel(r.bestMonth) : "No workouts this year."}</Text>
-      </Slide>
-      <Slide title="Top muscle regions" testID="year-regions">
-        {rows.length ? <>
-          <HBars testID="year-regions-chart" rows={rows} format={(v) => `${v} sets`} />
-          <BodyHeatMap regionSets={regions} />
-        </> : <Text tone="secondary">No muscle data this year.</Text>}
-      </Slide>
-      <Slide title="Top exercises" testID="year-exercises">
+          <Big label="Sets" value={fmtNum(r.sets)} />
+          <Big label="Records" value={fmtNum(r.prCount)} />
+          <Big testID="year-streak" label="Longest streak" value={`${r.streakWeeks} week${r.streakWeeks === 1 ? "" : "s"}`} />
+          {r.bestMonth ? <Big testID="year-top-month" label="Best month" value={MONTHS[Number(r.bestMonth.slice(5)) - 1]!} /> : null}
+        </Numbers>
+      </Block>
+      <Block title="Muscle regions" testID="year-regions">
+        {r.regionSets?.length ? <BodyHeatMap regionSets={regionSetsOf(r.regionSets)} /> : <Text tone="secondary">No muscle data this year.</Text>}
+      </Block>
+      <Block title="Top exercises" testID="year-exercises">
         {r.topExercises.length ? <HBars rows={r.topExercises.map((e) => ({ key: e.exerciseId, label: e.name, v: e.sets }))} format={(v) => `${v} sets`} /> : <Text tone="secondary">No exercises this year.</Text>}
-      </Slide>
-      <Slide title="Longest streak" testID="year-streak">
-        <Text variant="numLg">{r.streakWeeks} wk{r.streakWeeks === 1 ? "" : "s"}</Text>
-        <Text tone="secondary">Consecutive weeks with at least one session.</Text>
-      </Slide>
-    </View>
+      </Block>
+      {stats?.favorites.length ? (
+        <Block title="Most trained, all time" testID="stats-favorites">
+          <HBars rows={stats.favorites.map((f) => ({ key: f.exerciseId, label: f.name, v: f.sessions }))} format={(v) => `${v} workout${v === 1 ? "" : "s"}`} />
+        </Block>
+      ) : null}
+    </>
   );
 }
-

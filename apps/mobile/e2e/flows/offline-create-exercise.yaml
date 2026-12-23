@@ -4,6 +4,7 @@ appId: com.olivernguyen.frog
 ---
 - launchApp: {arguments: {FROG_E2E: '1', FROG_OFFLINE: '1'}, clearState: true}
 - tapOn: {id: tab-plan}
+- tapOn: {id: plan-segment-library}
 - tapOn: {id: exercise-create}
 - tapOn: {id: exercise-name}
 - inputText: 'Frog Test Curl'

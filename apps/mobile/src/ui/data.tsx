@@ -1,10 +1,10 @@
 // Native equivalents of apps/web/src/components/data (Row, SparkRow, StatTile, DeltaChip).
 import { ArrowDown, ArrowUp, Minus } from "phosphor-react-native";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import Svg, { Polyline } from "react-native-svg";
-import { radius, useTheme } from "../theme";
-import { Text } from "./Text";
+import { edge, radius, useTheme } from "../theme";
+import { Figure, ListName, Text } from "./Text";
 
 export type DeltaState = "noise" | "none" | "good" | "attn";
 export function deltaState(delta: number, noise: number, good: "up" | "down" | "none" = "up"): DeltaState {
@@ -26,7 +26,7 @@ export function DeltaChip({ delta, noise = 0, unit, goodDirection = "up", basis,
   const text = Number.isFinite(delta) ? (format?.(abs) ?? `${Math.round(abs * 10) / 10}`) : "–";
   const label = s === "none" ? `no data ${basis}` : `${delta > 0 ? "up" : delta < 0 ? "down" : "no change"} ${text}${unit ?? ""} ${basis}${s === "noise" ? ", within normal swing" : ""}`;
   return (
-    <View accessible accessibilityLabel={label} style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 24, paddingHorizontal: 6, borderRadius: radius.xs, backgroundColor: bg, alignSelf: "flex-start" }}>
+    <View accessible accessibilityLabel={label} style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 24, paddingHorizontal: 8, borderRadius: radius.xs, backgroundColor: bg, alignSelf: "flex-start" }}>
       <I size={13} color={fg} weight="bold" />
       <Text variant="caption" weight="semibold" style={{ color: fg, fontVariant: ["tabular-nums"] }}>{text}{unit}</Text>
     </View>
@@ -45,17 +45,20 @@ export function Spark({ points, width = 64, height = 28 }: { points: (number | n
 /** Plain list row, >=44pt; pressable when onPress is set. */
 export function Row({ title, sub, left, right, onPress, dense }: { title: string; sub?: string; left?: ReactNode; right?: ReactNode; onPress?: () => void; dense?: boolean }) {
   const { c } = useTheme();
+  // Large text: the numbers go under the name, so neither is squeezed.
+  const big = useWindowDimensions().fontScale > 1.35;
   const body = (
     <>
       {left}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="bodyStrong" numberOfLines={1}>{title}</Text>
-        {sub ? <Text variant="label" tone="secondary" numberOfLines={1}>{sub}</Text> : null}
+        <ListName>{title}</ListName>
+        {sub ? <Text variant="label" tone="secondary" weight="regular">{sub}</Text> : null}
+        {big && right ? <View style={{ alignSelf: "flex-start", paddingTop: 4 }}>{right}</View> : null}
       </View>
-      {right}
+      {big ? null : right}
     </>
   );
-  const st = { minHeight: dense ? 48 : 56, flexDirection: "row" as const, alignItems: "center" as const, gap: 12, paddingVertical: 8 };
+  const st = { minHeight: dense ? 48 : 56, flexDirection: "row" as const, alignItems: "center" as const, gap: 12, paddingVertical: 8, borderBottomWidth: edge, borderColor: c.border, marginBottom: -edge };
   return onPress
     ? <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => [st, pressed && { backgroundColor: c.hover }]}>{body}</Pressable>
     : <View style={st}>{body}</View>;
@@ -63,10 +66,11 @@ export function Row({ title, sub, left, right, onPress, dense }: { title: string
 
 export function SparkRow({ title, sub, points, value, delta, glyph, onPress }: { title: string; sub?: string; points?: (number | null)[]; value: ReactNode; delta?: ReactNode; glyph?: ReactNode; onPress?: () => void }) {
   return (
-    <Row title={title} sub={sub} left={glyph} onPress={onPress} dense right={
+    <Row title={title} sub={sub} onPress={onPress} dense right={
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        {points ? <Spark points={points} /> : null}
-        <View style={{ alignItems: "flex-end", minWidth: 64, gap: 2 }}>{typeof value === "string" ? <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{value}</Text> : value}{delta}</View>
+        {glyph}
+        {points && !glyph ? <Spark points={points} /> : null}
+        <View style={{ alignItems: "flex-end", minWidth: 64, gap: 2 }}>{typeof value === "string" ? <Figure>{value}</Figure> : value}{delta}</View>
       </View>
     } />
   );
@@ -88,7 +92,7 @@ export function StatTile({ label, value, unit, delta, basis, onPress, info }: { 
       {basis ? <Text variant="caption" tone="secondary">{basis}</Text> : <View />}
     </>
   );
-  const st = { flexGrow: 1, minHeight: 112, gap: 8, padding: 16, borderRadius: radius.lg, backgroundColor: c.surface, alignItems: "flex-start" as const, justifyContent: "space-between" as const };
+  const st = { flexGrow: 1, minHeight: 112, gap: 8, padding: 16, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.surface, alignItems: "flex-start" as const, justifyContent: "space-between" as const };
   return (
     <View style={{ flex: 1 }}>
       {onPress

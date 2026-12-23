@@ -247,18 +247,13 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
             "session" => {
                 let sid = s(a, "id")?;
                 let sm = session::summary(&v.src, env, sid).map_err(ve)?.ok_or_else(|| EngineError::not_found("sessions", sid))?;
-                let title = v.src.session(sid).and_then(|x| x.title.clone()).unwrap_or_else(|| "Workout".into());
-                Ok(json!({"kind": "session", "title": title, "lines": sm.prs.iter().map(|p| format!("{}: {}", p.exercise_name, p.hit.label)).collect::<Vec<_>>(),
-                    "stats": [{"label": "Sets", "value": sm.set_count.to_string()}, {"label": "Volume kg", "value": frog_domain::jsmath::num_to_string(sm.volume_kg.round())}, {"label": "Minutes", "value": (sm.duration_ms / 60_000).to_string()}]}))
+                j(super::share::session(&v.src, sid, &sm))
             }
             "records" => {
-                let r = progress::records_with(&v.prog, &v.src, env, Some(5)).map_err(ve)?;
-                Ok(json!({"kind": "records", "title": "Records", "lines": r.recent.iter().map(|x| x.exercise_name.clone()).collect::<Vec<_>>(), "stats": [{"label": "Records", "value": r.total.to_string()}]}))
+                let r = progress::records_with(&v.prog, &v.src, env, Some(usize::MAX)).map_err(ve)?;
+                j(super::share::records(&v.src, &r))
             }
-            _ => {
-                let bw = crate::views::common::latest_bodyweight(&v.src);
-                Ok(json!({"kind": "measures", "title": "Measures", "lines": [], "stats": bw.map(|b| vec![json!({"label": "Bodyweight kg", "value": frog_domain::jsmath::num_to_string(b)})]).unwrap_or_default()}))
-            }
+            _ => j(super::share::measures(&v.src)),
         }
     });
 
@@ -304,7 +299,17 @@ pub fn register(store: &Arc<Store>) -> Arc<ViewHub> {
     });
 
     // ── plain row reads ──
-    rows!(st, "exercise.get", |s_, a| Ok(s_.get_live("exercises", s(a, "id")?)?.map_or(Value::Null, Value::Object)));
+    // a built-in the user has their own copy of opens the copy (one lift, see MemSource::merge_copies)
+    reg!(st, hub, "exercise.get", |s_, a, v, _env| {
+        let id = s(a, "id")?;
+        let e = v.src.exercise(id);
+        let Some(mut r) = s_.get_live("exercises", e.map_or(id, |e| e.id.as_str()))? else { return Ok(Value::Null) };
+        if let Some(e) = e {
+            r.insert("notes".into(), json!(e.notes)); // may come from an older copy
+            r.insert("machineId".into(), json!(e.machine_id));
+        }
+        Ok(Value::Object(r))
+    });
     rows!(st, "exercise.favorites", |s_, _a| Ok(Value::Array(s_.find(&RowQuery::table("exercise_favorites"))?.into_iter().map(Value::Object).collect())));
     rows!(st, "exercise.prefs", |s_, _a| Ok(Value::Array(s_.find(&RowQuery::table("exercise_prefs"))?.into_iter().map(Value::Object).collect())));
     rows!(st, "machine.list", |s_, _a| {

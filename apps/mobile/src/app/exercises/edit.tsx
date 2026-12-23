@@ -1,8 +1,18 @@
 import { useLocalSearchParams } from "expo-router";
 import { ExerciseEditorScreen } from "../../features/library/ExerciseEditor";
 
-/** /exercises/edit            -> create; /exercises/edit?id=<id> -> edit; ?name=<x> prefills create. */
+/** /exercises/edit -> create; ?id=<id> -> edit; ?name=<x> prefills create; ?returnTo=routine goes back with it. */
 export default function Route() {
-  const { id, name } = useLocalSearchParams<{ id?: string; name?: string }>();
-  return <ExerciseEditorScreen id={id ?? null} presetName={name} />;
+  const { id, name, returnTo } = useLocalSearchParams<{
+    id?: string;
+    name?: string;
+    returnTo?: string;
+  }>();
+  return (
+    <ExerciseEditorScreen
+      id={id ?? null}
+      presetName={name}
+      returnTo={returnTo}
+    />
+  );
 }

@@ -1,207 +1,193 @@
 "use no memo";
 import { useRouter } from "expo-router";
-import { DotsThree } from "phosphor-react-native";
+import { CaretDown, CaretUp, DotsThree } from "phosphor-react-native";
 import { useState } from "react";
-import { View } from "react-native";
-import { useCall, useEngine, type SwapOption, type TrainerExercise, type TrainerReport, type TrainerRoutine } from "../../engine";
+import { Pressable, View } from "react-native";
+import { useCall, useEngine, type NewRoutineInput, type RoutineDetail, type SwapOption, type TrainerExercise, type TrainerRoutine } from "../../engine";
 import { useTheme } from "../../theme";
-import { Button, Dialog, EmptyState, IconButton, Sheet, Text, useToast } from "../../ui";
+import { Button, confirmDestructive, EmptyState, IconButton, ListName, MenuRow, NavGroup, NavItem, Page, Sheet, Text, useToast } from "../../ui";
+import { count } from "../history/format";
 import { fmtWeight, useWeightUnit } from "./format";
-import { Page } from "./Page";
-import { Block as Box, MenuRow, Pill, useAttempt } from "./parts";
-
-const Block = ({ testID, children }: { testID?: string; children: React.ReactNode }) => <View testID={testID}><Box>{children}</Box></View>;
-import { useStartRoutine } from "./RoutinesList";
+import { Block, Pill, useAttempt } from "./parts";
 import { ProgramSettingsSheet } from "./ProgramSettings";
+import { useStartFromPlan } from "./start";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const STATUS = { progressing: "Going up", maintaining: "Holding", no_data: "Too early" } as const;
 
-/** Trainer: next workout with Apply progression, per-exercise Replace, program settings, schedule. One header menu holds the secondary actions. */
+/** The routine as it is now, ready to send back to `routine.update` (a change, or its undo). */
+function inputOf(d: RoutineDetail): NewRoutineInput {
+  return {
+    name: d.routine.name, folderId: d.routine.folderId, description: d.routine.description,
+    exercises: d.exercises.map((e, i) => ({
+      exerciseId: e.exerciseId, orderIndex: i, supersetGroup: e.supersetGroup, restSec: e.restSec, note: e.note, repClass: e.repClass,
+      sets: e.sets.map((s) => ({ setNo: s.setNo, setType: s.setType, targetWeightKg: s.targetWeightKg, targetReps: s.targetReps, targetRepsMax: s.targetRepsMax, targetDurationSec: s.targetDurationSec, targetDistanceM: s.targetDistanceM, targetRirMin: s.targetRirMin, targetRirMax: s.targetRirMax, laterality: s.laterality })),
+    })),
+  };
+}
+
+type Replace = { routineId: string; ex: TrainerExercise; keep: boolean; alts: SwapOption[] };
+type Raise = { routineId: string; name: string; rows: string[] };
+
+/** My program: the next workout, the others, the schedule. Settings, editing, changing and removing live in the header menu. */
 export function TrainerScreen() {
   const router = useRouter();
   const call = useCall();
   const toast = useToast();
   const attempt = useAttempt();
-  const start = useStartRoutine();
+  const start = useStartFromPlan();
   const u = useWeightUnit();
   const t = useEngine("trainer.get", {}).data;
-  const prog = useEngine("progress.get", { segment: "overview", range: "12w" }).data;
   const [menu, setMenu] = useState(false);
-  const [rm, setRm] = useState(false);
-  const [regen, setRegen] = useState(false);
   const [settings, setSettings] = useState(false);
-  const [replace, setReplace] = useState<{ routineId: string; ex: TrainerExercise } | null>(null);
-  const [alts, setAlts] = useState<SwapOption[]>([]);
+  const [replace, setReplace] = useState<Replace | null>(null);
+  const [raise, setRaise] = useState<Raise | null>(null);
   const p = t?.program ?? null;
   const routines: TrainerRoutine[] = t?.routines ?? [];
   const next = t?.next ? routines.find((r) => r.routineId === t.next!.routineId) ?? null : null;
+  const others = routines.filter((r) => r.routineId !== next?.routineId);
+  // Only a program the builder made has answers to rebuild from.
+  const built = !!(p?.config as { answers?: unknown } | null)?.answers;
 
-  const applyProgression = (r: TrainerRoutine) => {
-    const res = attempt(() => call("trainer.applyProgression", { routineId: r.routineId }), "Couldn't apply.");
-    if (res) toast(res.changed ? `Updated ${res.changed} set${res.changed === 1 ? "" : "s"} in ${r.name}` : "Nothing to progress yet");
+  const previewRaise = (r: TrainerRoutine) => {
+    const d = attempt(() => call("routine.detail", { routineId: r.routineId }), "Couldn't read the routine.");
+    if (!d) return;
+    const rows: string[] = [];
+    for (const e of r.exercises.filter((x) => x.advance)) {
+      const sets = d.exercises.find((x) => x.id === e.routineExerciseId)?.sets ?? [];
+      sets.forEach((s, i) => {
+        const to = e.nextWeightKg[i];
+        if (to != null && to !== s.targetWeightKg) rows.push(`${e.name}, ${s.setType === "warmup" ? "warm-up" : `set ${sets.slice(0, i + 1).filter((x) => x.setType !== "warmup").length}`}: ${s.targetWeightKg == null ? "none" : fmtWeight(s.targetWeightKg, u)} → ${fmtWeight(to, u)}`);
+      });
+    }
+    if (rows.length) setRaise({ routineId: r.routineId, name: r.name, rows });
+    else toast("Nothing to change yet");
   };
-  const openReplace = (routineId: string, ex: TrainerExercise) => {
-    setAlts(attempt(() => call("trainer.alternatives", { routineExerciseId: ex.routineExerciseId })) ?? []);
-    setReplace({ routineId, ex });
-  };
-  const doReplace = (o: SwapOption, target = replace) => {
-    const r = target; setReplace(null);
+  const applyRaise = () => {
+    const r = raise; setRaise(null);
     if (!r) return;
-    attempt(() => {
+    const res = attempt(() => call("trainer.applyProgression", { routineId: r.routineId }), "Couldn't update.");
+    if (res) toast(`Updated ${count(res.changed, "set")} in ${r.name}`);
+  };
+  const openReplace = (routineId: string, ex: TrainerExercise, keep = false) =>
+    setReplace({ routineId, ex, keep, alts: attempt(() => call("trainer.alternatives", { routineExerciseId: ex.routineExerciseId })) ?? [] });
+  const doReplace = (o: SwapOption) => {
+    const r = replace; setReplace(null);
+    if (!r) return;
+    const undo = attempt(() => {
       const d = call("routine.detail", { routineId: r.routineId });
       if (!d) throw new Error("Routine not found.");
+      const before = inputOf(d);
       call("routine.update", {
         routineId: r.routineId,
         input: {
-          name: d.routine.name, folderId: d.routine.folderId, description: d.routine.description,
-          exercises: d.exercises.map((e, i) => ({
-            exerciseId: e.id === r.ex.routineExerciseId ? o.exerciseId : e.exerciseId, orderIndex: i, supersetGroup: e.supersetGroup, restSec: e.restSec, note: e.note,
-            sets: e.sets.map((s) => ({ setNo: s.setNo, setType: s.setType, targetWeightKg: e.id === r.ex.routineExerciseId ? null : s.targetWeightKg, targetReps: s.targetReps, targetRepsMax: s.targetRepsMax, targetDurationSec: s.targetDurationSec, targetDistanceM: s.targetDistanceM, targetRirMin: s.targetRirMin, targetRirMax: s.targetRirMax, laterality: s.laterality })),
-          })),
+          ...before,
+          // another exercise's weight says nothing about this one
+          exercises: before.exercises.map((e, i) => (d.exercises[i]!.id !== r.ex.routineExerciseId ? e : { ...e, exerciseId: o.exerciseId, sets: e.sets.map((s) => ({ ...s, targetWeightKg: null })) })),
         },
       });
+      return () => void attempt(() => call("routine.update", { routineId: r.routineId, input: before }), "Couldn't undo.");
     }, "Couldn't replace.");
-    toast(`Replaced with ${o.name}`);
+    if (undo) toast(`Replaced with ${o.name}`, undo);
   };
   const exclude = (routineId: string, ex: TrainerExercise) => {
-    attempt(() => call("exercise.setExcluded", { exerciseId: ex.exerciseId, excluded: true }));
-    const a = attempt(() => call("trainer.alternatives", { routineExerciseId: ex.routineExerciseId })) ?? [];
-    if (a[0]) doReplace(a[0], { routineId, ex }); else toast("Won't recommend it again");
+    if (!attempt(() => { call("exercise.setExcluded", { exerciseId: ex.exerciseId, excluded: true }); return true; }, "Couldn't save that.")) return;
+    toast("Frog won't suggest it again", () => { setReplace(null); attempt(() => call("exercise.setExcluded", { exerciseId: ex.exerciseId, excluded: false })); });
+    openReplace(routineId, ex, true);
   };
+  const remove = () => confirmDestructive({
+    title: "Remove this program?", message: "Your routines stay. Only the program is removed.", action: "Remove program",
+    onConfirm: () => { setMenu(false); if (p && attempt(() => { call("program.delete", { programId: p.id }); return true; }, "Couldn't remove it.")) { toast("Program removed"); router.back(); } },
+  });
 
-  const bw = prog && prog.segment === "overview" ? prog.bodyweight : [];
+  const card = (r: TrainerRoutine, primary: boolean) => (
+    <RoutineCard key={r.routineId} r={r} primary={primary} onOpen={() => router.push(`/routines/${r.routineId}`)} onStart={() => start(r.routineId)}
+      onRaise={() => previewRaise(r)} onReplace={(ex) => openReplace(r.routineId, ex)} onExclude={(ex) => exclude(r.routineId, ex)} />
+  );
+
   return (
-    <Page testID="screen-trainer" title="Trainer" right={p ? <IconButton testID="trainer-menu" icon={DotsThree} label="Program options" onPress={() => setMenu(true)} /> : undefined}>
+    <Page fallback="/plan" testID="screen-trainer" title="My program" right={p ? <IconButton testID="trainer-menu" icon={DotsThree} label="More options for My program" onPress={() => setMenu(true)} /> : undefined}>
       {!p || !t ? (
-        <EmptyState title="No program yet" body="Build one and the trainer plans your next workout." action="Build my program" onAction={() => router.push("/programs/build")} />
+        <EmptyState title="No program yet" body="Build one and Frog plans your next workout." action="Build my program" onAction={() => router.push("/programs/build")} />
       ) : (
         <>
-          <View style={{ gap: 2 }}>
-            <Text variant="caption" tone="secondary">ACTIVE PROGRAM</Text>
-            <Text variant="heading">{t.folder?.name ?? "Your program"}</Text>
-          </View>
-          {next ? <RoutineCard r={next} u={u} primary onStart={() => start(next.routineId)} onApply={() => applyProgression(next)} onReplace={(ex) => openReplace(next.routineId, ex)} onExclude={(ex) => exclude(next.routineId, ex)} /> : <Text tone="secondary">No workout queued.</Text>}
-          {routines.filter((r) => r.routineId !== next?.routineId).length ? <Text variant="heading">Other workouts</Text> : null}
-          {routines.filter((r) => r.routineId !== next?.routineId).map((r) => (
-            <RoutineCard key={r.routineId} r={r} u={u} onStart={() => start(r.routineId)} onApply={() => applyProgression(r)} onReplace={(ex) => openReplace(r.routineId, ex)} onExclude={(ex) => exclude(r.routineId, ex)} />
-          ))}
+          <Text variant="heading">{t.folder?.name ?? "Your program"}</Text>
+          {next ? card(next, true) : <Text tone="secondary">No workout queued.</Text>}
+          {others.length ? <Text variant="heading">Other workouts</Text> : null}
+          {others.map((r) => card(r, false))}
           {t.schedule.length ? (
             <>
               <Text variant="heading">Schedule</Text>
               {t.schedule.map((s) => (
                 <View key={s.weekday} style={{ flexDirection: "row", gap: 12, minHeight: 44, alignItems: "center" }}>
-                  <Text variant="bodyStrong" style={{ width: 48 }}>{WD[s.weekday]}</Text>
+                  <Text variant="bodyStrong" style={{ minWidth: 48 }}>{WD[s.weekday]}</Text>
                   <Text style={{ flex: 1 }}>{s.label}</Text>
                 </View>
               ))}
             </>
-          ) : <Text tone="secondary">Flexible: train when you can, the trainer picks the neglected session.</Text>}
-          {t.report ? <ProgressReport r={t.report} u={u} /> : null}
-          {bw.length > 1 ? (
-            <Block testID="trainer-bodyweight">
-              <Text variant="caption" tone="secondary">BODYWEIGHT</Text>
-              <Text variant="heading">{fmtWeight(bw[bw.length - 1]!.v, u)}</Text>
-              <Text variant="label" tone="secondary">{bw[bw.length - 1]!.v - bw[0]!.v >= 0 ? "+" : ""}{fmtWeight(Math.abs(bw[bw.length - 1]!.v - bw[0]!.v), u)} over {bw.length} weigh-ins</Text>
-            </Block>
+          ) : <Text tone="secondary">No fixed days. Train when you can.</Text>}
+          {t.report ? (
+            <Text testID="progress-report" tone="secondary">
+              Since this program started: {count(t.report.totals.workouts, "workout")}, {Math.round(t.report.totals.durationMs / 3_600_000)} h, {fmtWeight(t.report.totals.volumeKg, u)} lifted, {count(Math.round(t.report.totals.sets), "set")}.
+            </Text>
           ) : null}
-          {prog && prog.segment === "overview" && prog.muscleSets.length ? (
-            <Block testID="trainer-sets-region">
-              <Text variant="caption" tone="secondary">SETS THIS WEEK</Text>
-              {prog.muscleSets.slice(0, 6).map((m) => (
-                <View key={m.muscle} style={{ flexDirection: "row", gap: 8, alignItems: "center", minHeight: 28 }}>
-                  <Text variant="label" style={{ width: 100 }} numberOfLines={1}>{m.label}</Text>
-                  <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: "#8883" }}><View style={{ width: `${Math.min(1, m.sets / 20) * 100}%`, height: 6, borderRadius: 3, backgroundColor: m.band === "ok" ? "#3a8" : "#888" }} /></View>
-                  <Text variant="label" tone="secondary" style={{ width: 32, textAlign: "right" }}>{m.sets}</Text>
-                </View>
-              ))}
-            </Block>
-          ) : null}
+          <NavGroup><NavItem testID="trainer-progress" title="See progress" onPress={() => router.push("/progress")} /></NavGroup>
         </>
       )}
-      <Sheet visible={menu} onClose={() => setMenu(false)} title="Program">
-        <MenuRow testID="trainer-settings" label="Program settings" sub="Schedule, goal, equipment, time" onPress={() => { setMenu(false); setTimeout(() => setSettings(true), 350); }} />
-        <MenuRow testID="trainer-edit" label="Edit program" sub="Slots, sets, deload" onPress={() => { setMenu(false); router.push({ pathname: "/programs/build", params: { edit: "1" } }); }} />
-        <MenuRow testID="trainer-rebuild" label="Regenerate program" sub="Rebuild from new answers" onPress={() => { setMenu(false); setRegen(true); }} />
-        <MenuRow testID="trainer-remove" label="Remove this program" danger onPress={() => { setMenu(false); setRm(true); }} />
+      <Sheet visible={menu} onClose={() => setMenu(false)} title="My program">
+        {built ? <MenuRow testID="trainer-settings" label="Program settings" sub="Schedule, goal, time. Workouts stay as they are" onPress={() => { setMenu(false); setTimeout(() => setSettings(true), 350); }} /> : null}
+        {built ? <MenuRow testID="trainer-edit" label="Edit program" sub="Rebuilds this program's workouts" onPress={() => { setMenu(false); router.push({ pathname: "/programs/build", params: { edit: "1" } }); }} /> : null}
+        <MenuRow testID="trainer-change" label="Change program" onPress={() => { setMenu(false); router.push({ pathname: "/plan", params: { s: "programs" } }); }} />
+        <MenuRow testID="trainer-remove" label="Remove program" danger onPress={remove} />
       </Sheet>
-      {p ? <ProgramSettingsSheet visible={settings} program={p} onClose={() => setSettings(false)} /> : null}
-      <Sheet visible={!!replace} onClose={() => setReplace(null)} title={replace ? `Replace ${replace.ex.name}` : undefined}>
-        {alts.length === 0 ? <Text tone="secondary">No alternatives found.</Text> : alts.map((o) => <MenuRow key={o.exerciseId} testID={`replace-${o.exerciseId}`} label={o.name} sub={o.equipment ?? undefined} onPress={() => doReplace(o)} />)}
+      {p && built ? <ProgramSettingsSheet visible={settings} program={p} onClose={() => setSettings(false)} /> : null}
+      <Sheet scroll visible={!!replace} onClose={() => setReplace(null)} title={replace ? (replace.keep ? "Swap it out too?" : `Replace ${replace.ex.name}`) : undefined}>
+        {replace?.keep ? <MenuRow testID="replace-keep" label="Keep it here" onPress={() => setReplace(null)} /> : null}
+        {replace && replace.alts.length === 0 ? <Text tone="secondary">No other exercise fits your equipment.</Text> : replace?.alts.map((o) => <MenuRow key={o.exerciseId} testID={`replace-${o.exerciseId}`} label={o.name} sub={o.equipment ?? undefined} onPress={() => doReplace(o)} />)}
       </Sheet>
-      <Dialog visible={regen} onClose={() => setRegen(false)} title="Regenerate program?" body="Rebuild this program's workouts from new answers. Current routines are replaced." confirm="Continue" onConfirm={() => router.push({ pathname: "/programs/build", params: { edit: "1" } })} />
-      <Dialog visible={rm} onClose={() => setRm(false)} title="Remove this program?" body="Your routines stay. Only the program link is removed." confirm="Remove" danger
-        onConfirm={() => { if (p && attempt(() => call("program.delete", { programId: p.id }))) { toast("Program removed"); router.back(); } }} />
+      <Sheet scroll visible={!!raise} onClose={() => setRaise(null)} title="Update routine targets" footer={<Button testID="apply-progression-confirm" full label="Update targets" onPress={applyRaise} />}>
+        {raise?.rows.map((row) => <Text key={row} style={{ fontVariant: ["tabular-nums"] }}>{row}</Text>)}
+      </Sheet>
     </Page>
   );
 }
 
-function RoutineCard({ r, u, primary, onStart, onApply, onReplace, onExclude }: { r: TrainerRoutine; u: "kg" | "lb"; primary?: boolean; onStart: () => void; onApply: () => void; onReplace: (e: TrainerExercise) => void; onExclude: (e: TrainerExercise) => void }) {
-  const [open, setOpen] = useState<TrainerExercise | null>(null);
-  return (
-    <Block testID={primary ? "next-workout-card" : `trainer-routine-${r.routineId}`}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          {primary ? <Text variant="caption" tone="accent" weight="semibold">NEXT WORKOUT</Text> : null}
-          <Text variant="bodyStrong" numberOfLines={1}>{r.name}</Text>
-          <Text variant="label" tone="secondary">{r.exercises.length} exercises · ~{r.estMinutes} min</Text>
-        </View>
-        <Button testID={primary ? "trainer-start-next" : `trainer-start-${r.routineId}`} label="Start" kind={primary ? "fern" : "ghost"} onPress={onStart} />
-      </View>
-      {r.exercises.map((e) => (
-        <View key={e.routineExerciseId} style={{ flexDirection: "row", alignItems: "center", minHeight: 48 }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1}>{e.name}</Text>
-            <Text variant="label" tone="secondary">{e.sets} × {e.reps}{e.advance && e.nextWeightKg.find((x) => x != null) != null ? ` · next ${fmtWeight(e.nextWeightKg.find((x) => x != null), u)}` : ""}</Text>
-          </View>
-          {e.advance ? <Pill label="Progress" tone="accent" /> : null}
-          <IconButton testID={`trainer-ex-menu-${e.routineExerciseId}`} icon={DotsThree} label={`${e.name} options`} onPress={() => setOpen(e)} />
-        </View>
-      ))}
-      {r.canProgress ? <Button testID={`apply-progression-${r.routineId}`} label="Apply progression" kind="ghost" onPress={onApply} /> : null}
-      <Sheet visible={!!open} onClose={() => setOpen(null)} title={open?.name}>
-        <MenuRow testID="trainer-ex-replace" label="Replace exercise" onPress={() => { const e = open!; setOpen(null); setTimeout(() => onReplace(e), 350); }} />
-        <MenuRow testID="trainer-ex-exclude" label="Don't recommend again" onPress={() => { const e = open!; setOpen(null); onExclude(e); }} />
-      </Sheet>
-    </Block>
-  );
-}
-
-function ProgressReport({ r, u }: { r: TrainerReport; u: "kg" | "lb" }) {
+function RoutineCard({ r, primary, onOpen, onStart, onRaise, onReplace, onExclude }: { r: TrainerRoutine; primary: boolean; onOpen: () => void; onStart: () => void; onRaise: () => void; onReplace: (e: TrainerExercise) => void; onExclude: (e: TrainerExercise) => void }) {
   const { c } = useTheme();
-  const maxS = Math.max(1, ...r.consistency.map((w) => w.sessions));
-  const stat = (label: string, value: string) => (
-    <View key={label} style={{ flex: 1, minWidth: 120, gap: 2 }}><Text variant="caption" tone="secondary">{label.toUpperCase()}</Text><Text variant="bodyStrong">{value}</Text></View>
-  );
-  const flagTone = (s: string) => (s === "progressing" ? "accent" : s === "maintaining" ? "neutral" : "attn") as "accent" | "neutral" | "attn";
+  const [menu, setMenu] = useState<TrainerExercise | null>(null);
+  const [shown, setShown] = useState(primary);
+  const Caret = shown ? CaretUp : CaretDown;
   return (
-    <Block testID="progress-report">
-      <Text variant="caption" tone="secondary">PROGRESS REPORT</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-        {stat("Workouts", String(r.totals.workouts))}
-        {stat("Time", `${Math.round(r.totals.durationMs / 3_600_000)}h`)}
-        {stat("Volume", fmtWeight(r.totals.volumeKg, u))}
-        {stat("Sets", String(Math.round(r.totals.sets)))}
-      </View>
-      <Text variant="label" tone="secondary">Weekly consistency (8 weeks)</Text>
-      <View testID="consistency-bars" accessibilityLabel={`Sessions per week, last 8 weeks: ${r.consistency.map((w) => w.sessions).join(", ")}`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 4, height: 56 }}>
-        {r.consistency.map((w, i) => <View key={i} style={{ flex: 1, height: Math.max(4, (w.sessions / maxS) * 52), borderRadius: 3, backgroundColor: w.sessions ? c.accent : c.hover }} />)}
-      </View>
-      {r.regionSets.length ? (<>
-        <Text variant="label" tone="secondary">Sets per region, last 7 days (aim 10-20)</Text>
-        {r.regionSets.map((x) => (
-          <View key={x.region} testID={`trainer-region-${x.region}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 }}>
-            <Text variant="label" style={{ width: 84 }} numberOfLines={1}>{x.label}</Text>
-            <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: c.hover }}><View style={{ width: `${Math.min(1, x.sets / 20) * 100}%`, height: 6, borderRadius: 3, backgroundColor: x.sets >= 10 && x.sets <= 20 ? c.accent : c.field }} /></View>
-            <Text variant="label" tone="secondary" style={{ width: 36, textAlign: "right", fontVariant: ["tabular-nums"] }}>{Math.round(x.sets * 10) / 10}</Text>
+    <View testID={primary ? "next-workout-card" : `trainer-routine-${r.routineId}`}>
+      <Block>
+        <Pressable testID={`trainer-open-${r.routineId}`} accessibilityRole="button" accessibilityLabel={`Open ${r.name}`} onPress={onOpen} style={{ minHeight: 48, justifyContent: "center", gap: 4 }}>
+          {primary ? <Text variant="label" tone="accent">Next workout</Text> : null}
+          <ListName>{r.name}</ListName>
+          <Text variant="label" tone="secondary" weight="regular">{count(r.exercises.length, "exercise")} · about {r.estMinutes} min</Text>
+        </Pressable>
+        {primary ? null : (
+          <Pressable testID={`trainer-more-${r.routineId}`} accessibilityRole="button" accessibilityState={{ expanded: shown }} onPress={() => setShown((v) => !v)} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text variant="label">{shown ? "Hide exercises" : "See exercises"}</Text>
+            <Caret size={18} color={c.text2} />
+          </Pressable>
+        )}
+        {shown ? r.exercises.map((e) => (
+          <View key={e.routineExerciseId} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 56 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <ListName variant="body">{e.name}</ListName>
+              <Text variant="label" tone="secondary" weight="regular">{e.sets} × {e.reps} · {STATUS[e.status]}</Text>
+              {e.advance ? <Pill label="Ready to go up" tone="accent" /> : null}
+            </View>
+            <IconButton testID={`trainer-ex-menu-${e.routineExerciseId}`} icon={DotsThree} label={`More options for ${e.name}`} onPress={() => setMenu(e)} />
           </View>
-        ))}
-      </>) : null}
-      {r.exerciseFlags.length ? (<>
-        <Text variant="label" tone="secondary">Exercise progression</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {r.exerciseFlags.map((f) => <Pill key={f.exerciseId} label={`${f.name} · ${f.status === "no_data" ? "no data" : f.status}`} tone={flagTone(f.status)} />)}
-        </View>
-      </>) : null}
-    </Block>
+        )) : null}
+        {shown && r.canProgress ? <Button testID={`apply-progression-${r.routineId}`} label="Update routine targets" kind="ghost" full onPress={onRaise} /> : null}
+        <Button testID={primary ? "trainer-start-next" : `trainer-start-${r.routineId}`} label="Start" accessibilityLabel={`Start ${r.name}`} kind={primary ? "fern" : "ghost"} full onPress={onStart} />
+      </Block>
+      <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.name}>
+        <MenuRow testID="trainer-ex-replace" label="Replace exercise" onPress={() => { const e = menu!; setMenu(null); setTimeout(() => onReplace(e), 350); }} />
+        <MenuRow testID="trainer-ex-exclude" label="Don't recommend again" onPress={() => { const e = menu!; setMenu(null); onExclude(e); }} />
+      </Sheet>
+    </View>
   );
 }

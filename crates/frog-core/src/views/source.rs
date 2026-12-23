@@ -190,6 +190,10 @@ pub trait ViewSource {
     fn exercise_any(&self, id: &str) -> Option<&Exercise> {
         self.exercise(id)
     }
+    /// True when this exercise is the user's own copy standing in for the built-in it was made from.
+    fn stands_in(&self, _id: &str) -> bool {
+        false
+    }
     fn block(&self, id: &str) -> Option<&SessionExercise> {
         self.session_exercises().iter().find(|b| b.id == id)
     }
@@ -253,6 +257,8 @@ pub struct MemSource {
     pub measurements: Vec<Measurement>,
     pub coach_events: Vec<CoachEvent>,
     pub session_media: Vec<SessionMedia>,
+    /// Exercise id -> the id that represents the same lift (see `merge_copies`). Only ids that differ are listed.
+    pub aliases: HashMap<String, String>,
     // indexes (positions into the vecs)
     ix_session: HashMap<String, usize>,
     ix_exercise: HashMap<String, usize>,
@@ -267,6 +273,108 @@ pub struct MemSource {
     // change log for `changes_since`: (version after the write, change); versions <= `log_floor` are unknown.
     log: Vec<(u64, Change)>,
     log_floor: u64,
+}
+
+impl Exercise {
+    /// Owned by the user: made by hand, or a private copy of a built-in.
+    pub fn is_copy(&self) -> bool {
+        self.is_custom && self.owner_id.is_some()
+    }
+    /// Everything `exercise.fork` copies that sides, setup notes and the machine leave alone, in one comparable form
+    /// (a sync round trip may turn 1 into 1.0 and an empty list into null).
+    fn make(&self) -> String {
+        let list = |v: &Option<Vec<String>>| v.iter().flatten().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect::<Vec<_>>();
+        let mut muscles: Vec<String> = self.muscle_targets.iter().flatten().enumerate().map(|(i, t)| {
+            let role = t["role"].as_str().unwrap_or(if i == 0 { "primary" } else { "secondary" });
+            format!("{:?}", (t["muscle"].as_str(), role, t["tier"].as_str(), t["weight"].as_f64()))
+        }).collect();
+        muscles.sort();
+        format!("{:?}", (
+            (&self.name, &self.exercise_type, &self.equipment, muscles, list(&self.joint_actions), &self.mechanic, &self.movement_pattern),
+            (&self.image_url, list(&self.image_urls), list(&self.instructions), &self.media_path),
+        ))
+    }
+    /// Carries something nobody types into the exercise form, so an equal row can only be a copy.
+    fn traceable(&self) -> bool {
+        let some = |v: &Option<Vec<String>>| v.as_ref().is_some_and(|x| !x.is_empty());
+        self.image_url.is_some() || some(&self.image_urls) || self.media_path.is_some() || some(&self.instructions)
+            || (!self.is_custom && self.mechanic.is_some() && some(&self.joint_actions))
+    }
+}
+
+/// The id `exercise.fork` gives the nth private copy of `source`. It can be worked out again from the original, so the id
+/// itself proves where the row came from, without a stored link. The owner is part of it: ids are unique across accounts.
+pub fn copy_id(owner: &str, source: &str, n: u32) -> String {
+    // FNV-1a, 128 bit: small, and the same on every phone and version (std's hasher promises neither)
+    let mut h: u128 = 0x6c62272e07bb014262b821756295c58d;
+    for b in format!("frog-copy\0{owner}\0{source}\0{n}").bytes() {
+        h = (h ^ b as u128).wrapping_mul(0x0000000001000000000000000000013b);
+    }
+    let x = format!("{h:032x}");
+    // version 8 (custom), RFC 9562 variant
+    format!("{}-{}-8{}-a{}-{}", &x[0..8], &x[8..12], &x[13..16], &x[17..20], &x[20..32])
+}
+/// How many copies of one lift `exercise.fork` numbers; later ones get a random id.
+pub const COPY_IDS: u32 = 8;
+
+/// Exercise id -> the id that stands for the same lift; only ids that differ are listed.
+///
+/// Two proofs that a row is a copy: its id is the one `exercise.fork` derives from the original (1.1 (21) on), or, for
+/// older copies, every field equals an original that carries something nobody types.
+///
+/// Built-in lifts are read-only, so changing sides, setup notes or the machine makes a private copy. The copy and the
+/// built-in are one lift to the user. A lift made by hand is not, even with the same name: nothing stored says where a
+/// row came from, so only a row equal to the built-in in every other field counts as its copy. When in doubt they stay
+/// apart: a split history does less harm than two lifts mixed together.
+pub fn copy_aliases(live: &[Exercise], gone: &[Exercise]) -> HashMap<String, String> {
+    let mine: Vec<&Exercise> = live.iter().chain(gone).filter(|e| e.is_copy()).collect();
+    let names: std::collections::HashSet<&str> = mine.iter().map(|e| e.name.as_str()).collect();
+    let ids: std::collections::HashSet<&str> = mine.iter().map(|e| e.id.as_str()).collect();
+    let owner = mine.iter().find_map(|e| e.owner_id.as_deref()).unwrap_or_default();
+    let mut groups: HashMap<String, (Vec<&Exercise>, Vec<&Exercise>)> = HashMap::new();
+    // copy id -> the group key of its original
+    let mut linked: HashMap<String, String> = HashMap::new();
+    for e in live.iter().filter(|e| e.owner_id.is_none() && names.contains(e.name.as_str())) {
+        let copies: Vec<String> = (0..COPY_IDS).map(|n| copy_id(owner, &e.id, n)).filter(|id| ids.contains(id.as_str())).collect();
+        if !e.traceable() && copies.is_empty() {
+            continue;
+        }
+        // a lift that could have been typed by hand only takes copies with a linked id
+        let key = if e.traceable() { e.make() } else { format!("{}|{}", e.id, e.make()) };
+        linked.extend(copies.into_iter().map(|id| (id, key.clone())));
+        groups.entry(key).or_default().0.push(e);
+    }
+    // A linked copy he turned into another lift (name, type, equipment, muscles) is no longer the same one.
+    let key_of = |e: &Exercise| match linked.get(&e.id) {
+        Some(k) if groups_match(k, e) => k.clone(),
+        _ => e.make(),
+    };
+    let mut map = HashMap::new();
+    if groups.is_empty() {
+        return map;
+    }
+    for e in live.iter().filter(|e| e.is_copy()) {
+        if let Some(g) = groups.get_mut(&key_of(e)) {
+            g.1.push(e);
+        }
+    }
+    for (originals, copies) in groups.values() {
+        if let Some(n) = copies.iter().max_by_key(|e| (e.created_at, &e.id)) {
+            map.extend(originals.iter().chain(copies).filter(|e| e.id != n.id).map(|e| (e.id.clone(), n.id.clone())));
+        }
+    }
+    // a deleted copy's workouts go where the lift lives now
+    for e in gone.iter().filter(|e| e.is_copy()) {
+        if let Some((originals, copies)) = groups.get(&key_of(e)) {
+            let to = copies.iter().max_by_key(|e| (e.created_at, &e.id)).unwrap_or(&originals[0]);
+            map.insert(e.id.clone(), to.id.clone());
+        }
+    }
+    map
+}
+
+fn groups_match(key: &str, e: &Exercise) -> bool {
+    key == e.make() || key.split_once('|').is_some_and(|(_, make)| make == e.make())
 }
 
 impl MemSource {
@@ -312,8 +420,78 @@ impl MemSource {
         m.routine_exercises.retain(|r| r.deleted_at.is_none());
         m.routine_sets.retain(|r| r.deleted_at.is_none());
         m.measurements.retain(|r| r.deleted_at.is_none());
+        m.merge_copies();
+        m.canon_rows();
         m.reindex();
         Ok(m)
+    }
+
+    /// Reads a built-in and the user's copies of it as one lift (see `copy_aliases`): the newest live copy stands in, and
+    /// shows the newest setup note and machine any of the copies has. Stored rows are never touched. Returns true when
+    /// the mapping changed.
+    pub fn merge_copies(&mut self) -> bool {
+        let map = copy_aliases(&self.exercises, &self.gone_exercises);
+        let mut by_stand: HashMap<&str, Vec<&Exercise>> = HashMap::new();
+        for e in self.exercises.iter().filter(|e| e.is_copy()) {
+            by_stand.entry(map.get(&e.id).map_or(e.id.as_str(), |s| s.as_str())).or_default().push(e);
+        }
+        let mut show: HashMap<String, (Option<String>, Option<String>)> = HashMap::new();
+        for (id, mut copies) in by_stand.into_iter().filter(|(_, c)| c.len() > 1) {
+            copies.sort_by(|a, b| (b.created_at, &b.id).cmp(&(a.created_at, &a.id)));
+            let note = copies.iter().find_map(|e| e.notes.clone().filter(|n| !n.trim().is_empty()));
+            show.insert(id.to_string(), (note, copies.iter().find_map(|e| e.machine_id.clone())));
+        }
+        for e in &mut self.exercises {
+            if let Some((note, machine)) = show.remove(&e.id) {
+                e.notes = note;
+                e.machine_id = machine;
+            }
+        }
+        let changed = map != self.aliases;
+        self.aliases = map;
+        self.exercises.retain(|e| !self.aliases.contains_key(&e.id));
+        changed
+    }
+    fn canon<'a>(&'a self, id: &'a str) -> &'a str {
+        self.aliases.get(id).map_or(id, |s| s.as_str())
+    }
+    /// Points loaded rows at the lift that represents their exercise. Idempotent.
+    pub fn canon_rows(&mut self) {
+        if self.aliases.is_empty() {
+            return;
+        }
+        let al = std::mem::take(&mut self.aliases);
+        let fix = |id: &mut String| match al.get(id) {
+            Some(to) => {
+                *id = to.clone();
+                true
+            }
+            None => false,
+        };
+        self.session_exercises.iter_mut().for_each(|b| { fix(&mut b.exercise_id); });
+        self.routine_exercises.iter_mut().for_each(|b| { fix(&mut b.exercise_id); });
+        for e in &mut self.coach_events {
+            // the suggestion id names the exercise too, so an answered suggestion stays answered
+            if let Some(id) = &mut e.exercise_id {
+                let old = id.clone();
+                if fix(id) {
+                    e.suggestion_id = e.suggestion_id.replace(&old, id);
+                }
+            }
+        }
+        for m in &mut self.metrics {
+            m.exercise_ids.iter_mut().flatten().for_each(|id| { fix(id); });
+        }
+        // one favourite/preference per lift: its own row wins, else the most recent one on the original
+        let mut fav: Vec<(bool, ExerciseFavorite)> = std::mem::take(&mut self.favorites).into_iter().map(|mut f| (fix(&mut f.exercise_id), f)).collect();
+        fav.sort_by_key(|(moved, f)| (*moved, -f.updated_at));
+        let mut seen = std::collections::HashSet::new();
+        self.favorites = fav.into_iter().map(|(_, f)| f).filter(|f| seen.insert(f.exercise_id.clone())).collect();
+        let mut pref: Vec<(bool, ExercisePref)> = std::mem::take(&mut self.exercise_prefs).into_iter().map(|mut f| (fix(&mut f.exercise_id), f)).collect();
+        pref.sort_by_key(|(moved, f)| (*moved, -f.updated_at));
+        let mut seen = std::collections::HashSet::new();
+        self.exercise_prefs = pref.into_iter().map(|(_, f)| f).filter(|f| seen.insert(f.exercise_id.clone())).collect();
+        self.aliases = al;
     }
 
     /// Rebuild indexes; call after mutating the public vecs (and bump `version`).
@@ -438,7 +616,10 @@ impl MemSource {
         self.note(Change::Session { session_id: id.to_string() });
     }
     /// Insert or replace a block row.
-    pub fn upsert_block(&mut self, r: SessionExercise) {
+    pub fn upsert_block(&mut self, mut r: SessionExercise) {
+        if let Some(to) = self.aliases.get(&r.exercise_id) {
+            r.exercise_id = to.clone();
+        }
         let (block_id, session_id) = (r.id.clone(), r.session_id.clone());
         match self.ix_block.get(&block_id).copied() {
             Some(i) => {
@@ -550,7 +731,10 @@ impl ViewSource for MemSource {
         self.ix_session.get(id).and_then(|&i| self.sessions.get(i))
     }
     fn exercise(&self, id: &str) -> Option<&Exercise> {
-        self.ix_exercise.get(id).and_then(|&i| self.exercises.get(i))
+        self.ix_exercise.get(self.canon(id)).and_then(|&i| self.exercises.get(i))
+    }
+    fn stands_in(&self, id: &str) -> bool {
+        self.aliases.values().any(|v| v == id)
     }
     fn exercise_any(&self, id: &str) -> Option<&Exercise> {
         self.exercise(id).or_else(|| self.ix_gone.get(id).and_then(|&i| self.gone_exercises.get(i)))

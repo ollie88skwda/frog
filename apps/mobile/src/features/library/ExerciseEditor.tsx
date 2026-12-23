@@ -1,17 +1,19 @@
 "use no memo";
 import { useRouter } from "expo-router";
-import { X } from "phosphor-react-native";
+import { CaretDown, CaretUp, X } from "phosphor-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useCall, useEngine, useEngineInstance, type MuscleTarget, type NewExerciseInput } from "../../engine";
-import { Button, Chip, IconButton, Text, TextField, useToast } from "../../ui";
+import { Button, Chip, IconButton, MenuRow, NavGroup, NavItem, Page, Segmented, Sheet, Text, TextField, useToast, useUnsavedGuard } from "../../ui";
 import { useEffect } from "react";
-import { Page } from "../plan/Page";
 import { Block, NumField, useAttempt } from "../plan/parts";
 import { MachineAttachSheet } from "../machines/MachineAttach";
 import { useMediaUrl } from "../media/useMediaUrl";
+import { useTheme } from "../../theme";
+import { created } from "./created";
+import { askBeforeSplit } from "./sides";
 import { EQUIPMENT, EXERCISE_TYPES, MUSCLES, muscleLabel } from "./taxonomy";
 import { num } from "../plan/format";
 
@@ -19,7 +21,8 @@ import { num } from "../plan/format";
  * Create / edit a custom exercise. M6: created locally (works offline) as a PRIVATE row (ownerId = me);
  * publishing later is online-only via exercise.publish and is not offered here.
  */
-export function ExerciseEditorScreen({ id, presetName }: { id: string | null; presetName?: string }) {
+export function ExerciseEditorScreen({ id, presetName, returnTo }: { id: string | null; presetName?: string; /** "routine": go back there with the new exercise */ returnTo?: string }) {
+  const { c } = useTheme();
   const router = useRouter();
   const call = useCall();
   const toast = useToast();
@@ -45,6 +48,8 @@ export function ExerciseEditorScreen({ id, presetName }: { id: string | null; pr
   const [clearMedia, setClearMedia] = useState(false);
   const [mediaErr, setMediaErr] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState(false);
+  const [more, setMore] = useState(false);
+  const [muscles, setMuscles] = useState<"primary" | "secondary" | null>(null);
   const [tiers, setTiers] = useState<Record<string, "S" | "A" | "B" | "C" | null>>({});
   const savedUrl = useMediaUrl(existing?.mediaPath);
   const machines = useEngine("machine.list", {}).data ?? [];
@@ -62,6 +67,11 @@ export function ExerciseEditorScreen({ id, presetName }: { id: string | null; pr
     setInstructions(existing.instructions?.join("\n") ?? ""); setMachineId(existing.machineId);
   }, [existing]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const form = JSON.stringify([name, type, equipment, primary, secondary, unilateral, repsMin, repsMax, rest, notes, aliases, instructions, machineId, tiers, pending?.uri ?? null, clearMedia]);
+  const [clean, setClean] = useState<string | null>(null);
+  if (seeded && clean == null) setClean(form);
+  const guard = useUnsavedGuard(clean != null && form !== clean);
+
   const toggle = (list: string[], set: (l: string[]) => void, other: string[], setOther: (l: string[]) => void, k: string) => {
     set(list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
     if (other.includes(k)) setOther(other.filter((x) => x !== k));
@@ -75,6 +85,13 @@ export function ExerciseEditorScreen({ id, presetName }: { id: string | null; pr
       if ((a.fileSize ?? 0) > 50 * 1024 * 1024) { setMediaErr(`That file is ${Math.round((a.fileSize ?? 0) / 1048576)} MB. The limit is 50 MB. Trim it and try again.`); return; }
       setPending({ uri: a.uri, kind: a.type === "video" ? "video" : "image" }); setClearMedia(false);
     } catch { setMediaErr("Couldn't read that file. Pick a photo or a video clip."); }
+  };
+  /** Asks here, not on Save, so Cancel leaves "Both together" showing. */
+  const pickSides = (v: string) => {
+    const one = v === "one";
+    if (one === unilateral) return;
+    if (id && one) askBeforeSplit(call, id, "unilateral", () => setUnilateral(true), true);
+    else setUnilateral(one);
   };
   const save = async () => {
     if (!name.trim()) { setErr("Name is required."); return; }
@@ -94,31 +111,36 @@ export function ExerciseEditorScreen({ id, presetName }: { id: string | null; pr
       if (clearMedia && id && !pending) call("media.clear", { target: "exercise", id });
       if (pending) await eng.callAsync("media.put", { target: "exercise", id: r, fileUri: pending.uri, kind: pending.kind });
     } catch { toast("Saved, but the demo upload failed. Edit the exercise to try again."); }
-    toast(id ? "Saved" : "Exercise created (private to you)");
-    if (id) router.back(); else router.replace(`/exercises/${r}`);
+    toast(id ? "Saved" : "Exercise added");
+    guard.allow();
+    if (!id && returnTo === "routine") { router.back(); created(r); }
+    else if (id) router.back(); else router.replace(`/exercises/${r}`);
   };
   const m = machines.find((x) => x.id === machineId);
   return (
-    <Page testID="screen-exercise-editor" title={id ? "Edit exercise" : "New exercise"}
-      footer={<Button testID="exercise-save" label={id ? "Save" : "Add exercise"} kind="ink" full onPress={save} />}>
+    <Page fallback="/plan" testID="screen-exercise-editor" title={id ? "Edit exercise" : "New exercise"}
+      footer={<Button testID="exercise-save" label={id ? "Save" : "Add exercise"} kind="fern" full onPress={save} />}>
       <TextField testID="exercise-name" label="Name" value={name} onChangeText={setName} autoFocus={!id} returnKeyType="done" error={err ?? undefined} />
-      <Text variant="label" tone="secondary" weight="semibold">Type</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{EXERCISE_TYPES.map((t) => <Chip key={t.key} label={t.label} selected={type === t.key} onPress={() => setType(t.key)} />)}</View>
       <Text variant="label" tone="secondary" weight="semibold">Equipment</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{EQUIPMENT.map((t) => <Chip key={t.key} label={t.label} selected={equipment === t.key} onPress={() => setEquipment(equipment === t.key ? null : t.key)} />)}</View>
-      <Text variant="label" tone="secondary" weight="semibold">Main muscles</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{MUSCLES.map((t) => <Chip key={t.key} label={t.label} selected={primary.includes(t.key)} onPress={() => toggle(primary, setPrimary, secondary, setSecondary, t.key)} />)}</View>
-      <Text variant="label" tone="secondary" weight="semibold">Also works</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{MUSCLES.map((t) => <Chip key={t.key} label={t.label} selected={secondary.includes(t.key)} onPress={() => toggle(secondary, setSecondary, primary, setPrimary, t.key)} />)}</View>
+      <NavGroup>
+        <NavItem testID="exercise-muscles-primary" title="Main muscles" sub={primary.map(muscleLabel).join(", ") || "None yet"} onPress={() => setMuscles("primary")} />
+        <NavItem testID="exercise-muscles-secondary" title="Also works" sub={secondary.map(muscleLabel).join(", ") || "None yet"} onPress={() => setMuscles("secondary")} />
+      </NavGroup>
+      <Text variant="label" tone="secondary" weight="semibold">Type</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{EXERCISE_TYPES.map((t) => <Chip key={t.key} label={t.label} selected={type === t.key} onPress={() => setType(t.key)} />)}</View>
       <Block>
         <Text variant="bodyStrong">Defaults</Text>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <NumField testID="exercise-reps-min" label="Reps min" value={repsMin} onChange={setRepsMin} keyboard="number-pad" />
-          <NumField testID="exercise-reps-max" label="Reps max" value={repsMax} onChange={setRepsMax} keyboard="number-pad" />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <NumField testID="exercise-reps-min" label="Reps from" value={repsMin} onChange={setRepsMin} keyboard="number-pad" />
+          <NumField testID="exercise-reps-max" label="Reps to" value={repsMax} onChange={setRepsMax} keyboard="number-pad" />
           <NumField testID="exercise-rest" label="Rest (sec)" value={rest} onChange={setRest} keyboard="number-pad" />
         </View>
-        <Chip label={unilateral ? "Unilateral by default" : "Bilateral by default"} selected={unilateral} onPress={() => setUnilateral(!unilateral)} />
+        <Text variant="label" tone="secondary">Sides</Text>
+        <Segmented prefix="exercise-sides" value={unilateral ? "one" : "both"} onChange={pickSides} options={[{ value: "both", label: "Both together" }, { value: "one", label: "One side at a time" }]} />
       </Block>
+      <Button testID="exercise-more-fields" label={more ? "Less" : "More: photo, machine, notes"} kind="ghost" icon={more ? <CaretUp size={18} color={c.text} /> : <CaretDown size={18} color={c.text} />} onPress={() => setMore((m) => !m)} />
+      {more ? <>
       <Block>
         <Text variant="bodyStrong">Demo photo or video</Text>
         {pending ? <Text testID="exercise-media-pending" tone="secondary">{pending.kind === "video" ? "Video" : "Photo"} ready. It uploads when you save.</Text>
@@ -129,7 +151,7 @@ export function ExerciseEditorScreen({ id, presetName }: { id: string | null; pr
           <Button testID="exercise-media-pick" label={pending || existing?.mediaPath ? "Replace" : "Add photo or video"} kind="ghost" onPress={pickMedia} />
           {pending || (!clearMedia && existing?.mediaPath) ? <Button testID="exercise-media-remove" label="Remove" kind="ghost" onPress={() => { setPending(null); setClearMedia(true); }} /> : null}
         </View>
-        <Text variant="label" tone="secondary">Photos are resized. Videos up to 50 MB. Needs a connection to upload.</Text>
+        <Text variant="label" tone="secondary">Videos up to 50 MB. Uploading needs a connection.</Text>
       </Block>
       <Block>
         <Text variant="bodyStrong">Machine</Text>
@@ -139,11 +161,12 @@ export function ExerciseEditorScreen({ id, presetName }: { id: string | null; pr
         </View>
         <Button testID="exercise-machine-attach" label={m ? "Change machine" : "Attach machine"} kind="ghost" onPress={() => setMachineSheet(true)} />
       </Block>
+      <TextField testID="exercise-aliases" label="Other names (comma separated)" value={aliases} onChangeText={setAliases} autoCapitalize="none" />
+      <TextField testID="exercise-instructions" label="How to (one step per line)" value={instructions} onChangeText={setInstructions} multiline style={{ minHeight: 96, textAlignVertical: "top" }} />
+      <TextField testID="exercise-notes" label="Notes" value={notes} onChangeText={setNotes} multiline style={{ minHeight: 72, textAlignVertical: "top" }} />
       {id && primary.length + secondary.length > 0 ? (
         <Block>
-          <Pressable testID="exercise-advanced-toggle" accessibilityRole="button" accessibilityState={{ expanded: advanced }} onPress={() => setAdvanced((a) => !a)} style={{ minHeight: 44, justifyContent: "center" }}>
-            <Text variant="bodyStrong">Advanced: quality per muscle {advanced ? "▲" : "▼"}</Text>
-          </Pressable>
+          <Button testID="exercise-advanced-toggle" label="Quality per muscle" kind="ghost" icon={advanced ? <CaretUp size={18} color={c.text} /> : <CaretDown size={18} color={c.text} />} onPress={() => setAdvanced((a) => !a)} />
           {advanced ? [...primary, ...secondary].map((mu) => (
             <View key={mu} style={{ gap: 4 }}>
               <Text variant="label" tone="secondary">{muscleLabel(mu)}</Text>
@@ -155,10 +178,17 @@ export function ExerciseEditorScreen({ id, presetName }: { id: string | null; pr
           )) : null}
         </Block>
       ) : null}
-      <TextField testID="exercise-aliases" label="Other names (comma separated)" value={aliases} onChangeText={setAliases} autoCapitalize="none" />
-      <TextField testID="exercise-instructions" label="How to (one step per line)" value={instructions} onChangeText={setInstructions} multiline style={{ minHeight: 96, textAlignVertical: "top" }} />
-      <TextField testID="exercise-notes" label="Notes" value={notes} onChangeText={setNotes} multiline style={{ minHeight: 72, textAlignVertical: "top" }} />
-      {!id ? <Text variant="label" tone="secondary" testID="exercise-editor-not-shared">Private to you. It works offline and syncs to your other devices. Publishing for others needs a connection and comes later.</Text> : null}
+      </> : null}
+      {!id ? <Text variant="label" tone="secondary" testID="exercise-editor-not-shared">Only you can see it.</Text> : null}
+      <Sheet scroll visible={!!muscles} onClose={() => setMuscles(null)} title={muscles === "secondary" ? "Also works" : "Main muscles"}>
+        <NavGroup>
+          {MUSCLES.map((t) => {
+            const main = muscles !== "secondary";
+            return <MenuRow key={t.key} testID={`muscle-${t.key}`} label={t.label} selected={(main ? primary : secondary).includes(t.key)}
+              onPress={() => (main ? toggle(primary, setPrimary, secondary, setSecondary, t.key) : toggle(secondary, setSecondary, primary, setPrimary, t.key))} />;
+          })}
+        </NavGroup>
+      </Sheet>
       <MachineAttachSheet visible={machineSheet} title="Attach a machine" currentId={machineId} onClose={() => setMachineSheet(false)} onAttach={(mm) => { setMachineId(mm?.id ?? null); setMachineSheet(false); }} />
     </Page>
   );

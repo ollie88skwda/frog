@@ -6,6 +6,7 @@ import { writeWidgetPlan } from "../../engine/native";
 import type { SessionView } from "../../engine/types";
 import { buildWidgetPlan, idleWidgetPlan } from "../../native/intents/plan";
 import { PREF, getPref } from "../settings/device-prefs";
+import { restReminderSeconds } from "./logic";
 
 const TAG = "frog-session";
 export function useKeepAwakePref(on: boolean) {
@@ -21,9 +22,13 @@ export async function cancelRestReminder() {
   const id = restNotif; restNotif = null;
   if (id) { try { await Notifications.cancelScheduledNotificationAsync(id); } catch {} }
 }
-/** Local notification when rest is over; seconds comes from the Settings pref (0 = off). Never prompts: permission is asked in Settings. */
-export async function scheduleRestReminder(exercise: string) {
-  const sec = Number(getPref(PREF.restReminderSec) ?? "0");
+/** Picking a time for one exercise is the moment to ask, or the choice would do nothing. */
+export async function askRestPermission() {
+  try { return (await Notifications.requestPermissionsAsync()).granted; } catch { return false; }
+}
+/** Local notification when rest is over: the exercise's own time, else the Settings one (0 = off). Never prompts. */
+export async function scheduleRestReminder(exercise: string, exerciseSec?: number | null) {
+  const sec = restReminderSeconds(exerciseSec, Number(getPref(PREF.restReminderSec) ?? "0"));
   await cancelRestReminder();
   if (!(sec > 0)) return;
   try {

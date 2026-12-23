@@ -1,5 +1,5 @@
 import { Pressable, View } from "react-native";
-import { radius, useTheme } from "../theme";
+import { edge, radius, useTheme } from "../theme";
 import { Glass, glassOn } from "./Glass";
 import { Text } from "./Text";
 
@@ -21,7 +21,7 @@ export function Chip({ label, selected, onPress, icon }: { label: string; select
   const { c } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!selected }} accessibilityLabel={label} onPress={onPress}
-      style={{ minHeight: 44, minWidth: 44, paddingHorizontal: 14, borderRadius: radius.sm, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: selected ? (glassOn ? "transparent" : c.accentSoft) : c.secondary }}>
+      style={{ minHeight: 44, minWidth: 44, paddingHorizontal: 16, borderRadius: radius.sm, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: edge, borderColor: selected ? c.accentText : c.border, backgroundColor: selected ? (glassOn ? "transparent" : c.accentSoft) : c.secondary }}>
       {selected ? <ChipGlass /> : null}
       {icon}
       <Text variant="label" tone={selected ? "accent" : "primary"}>{label}</Text>
@@ -34,7 +34,7 @@ export function Pill({ label, on, onPress, testID }: { label: string; on: boolea
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minHeight: 44, minWidth: 52, paddingHorizontal: 14, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: on ? (glassOn ? "transparent" : c.accentSoft) : c.secondary }}>
+      style={{ minHeight: 44, minWidth: 52, paddingHorizontal: 16, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", borderWidth: edge, borderColor: on ? c.accentText : c.border, backgroundColor: on ? (glassOn ? "transparent" : c.accentSoft) : c.secondary }}>
       {on ? <ChipGlass /> : null}
       <Text variant="label" tone={on ? "accent" : "primary"}>{label}</Text>
     </Pressable>

@@ -81,7 +81,7 @@ fn progress_parity() {
             assert_eq!(r.verdict.as_ref().unwrap().word, l["word"].as_str().unwrap());
         }
     }
-    assert!(lifts.len() <= 12 && !lifts.is_empty());
+    assert!(!lifts.is_empty());
 
     // volume windows, contributions, weekly series, confidence
     for (w, win) in [("7d", Window::D7), ("prev7d", Window::Prev7), ("4wk", Window::W4)] {

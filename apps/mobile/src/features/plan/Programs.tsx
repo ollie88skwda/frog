@@ -1,12 +1,11 @@
 "use no memo";
 import { useRouter } from "expo-router";
 import { Info } from "phosphor-react-native";
-import { useState, type ReactElement } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useEngine } from "../../engine";
-import { TAB_BAR_CLEAR, useTheme } from "../../theme";
-import { Button, Card, Dialog, EmptyState, IconButton, SectionHeader, Text } from "../../ui";
-import { Page } from "./Page";
+import { TAB_BAR_CLEAR, useTheme, edge, radius } from "../../theme";
+import { Button, Card, Dialog, EmptyState, IconButton, NavGroup, NavItem, Page, SectionHeader, Text } from "../../ui";
 import { CATALOG, TEMPLATES, type Template } from "./programData";
 import { Pill } from "./parts";
 
@@ -16,43 +15,36 @@ export function scheduleLabel(s: Template["schedule"]) {
   return `${[...s.days].sort().map((d) => WD[d]).join(", ")} · ${s.days.length}×/wk`;
 }
 
-export function ProgramsList({ header, pad }: { header: ReactElement; pad: { paddingTop: number; paddingHorizontal: number } }) {
+export function ProgramsList() {
   const { c } = useTheme();
   const router = useRouter();
   const [more, setMore] = useState(false);
   const [info, setInfo] = useState<Template | null>(null);
   const prog = useEngine("program.active", {}).data ?? null;
+  const folder = (useEngine("routine.folders", {}).data ?? []).find((f) => f.id === prog?.folderId);
   const tpl = prog ? TEMPLATES.find((t) => t.id === (prog.config as { templateId?: string } | null)?.templateId) : undefined;
   return (
     <>
-      <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ ...pad, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 12 }}>
-        {header}
+      <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 12 }}>
         {prog ? (
-          <Card style={{ gap: 4 }}>
-            <Text variant="caption" tone="secondary">Your program</Text>
-            <Text variant="bodyStrong">{tpl?.name ?? "Your program"}</Text>
-            {tpl ? <Text variant="label" tone="secondary">{scheduleLabel(tpl.schedule)}</Text> : null}
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button testID="program-edit" label="Edit" kind="ghost" onPress={() => router.push({ pathname: "/programs/build", params: { edit: "1" } })} />
-              <Button testID="program-trainer" label="Trainer" kind="ghost" onPress={() => router.push("/trainer")} />
-            </View>
-          </Card>
-        ) : null}
+          <NavGroup>
+            <NavItem testID="program-current" title="My program" sub={[folder?.name ?? tpl?.name, tpl ? scheduleLabel(tpl.schedule) : null].filter(Boolean).join(" · ") || undefined} onPress={() => router.push("/trainer")} />
+          </NavGroup>
+        ) : <Button testID="plan-build-btn" label="Build my program" kind="fern" full onPress={() => router.push("/programs/build")} />}
         <SectionHeader title="Templates" />
         {TEMPLATES.map((t) => (
-          <View key={t.id} style={{ flexDirection: "row", alignItems: "stretch", backgroundColor: c.surface, borderRadius: 12 }}>
+          <View key={t.id} style={{ flexDirection: "row", alignItems: "stretch", backgroundColor: c.surface, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border }}>
             <Pressable testID={`program-row-${t.id}`} accessibilityRole="button" accessibilityLabel={`${t.name}. ${t.short}`} onPress={() => router.push({ pathname: "/programs/build", params: { template: t.id } })} style={{ flex: 1, padding: 16, gap: 2, minHeight: 72 }}>
               <Text variant="bodyStrong">{t.name}</Text>
               <Text variant="label" tone="secondary">{t.short}</Text>
               <Text variant="caption" tone="secondary">{scheduleLabel(t.schedule).split(" · ")[1]} · {t.minutes[0]}-{t.minutes[1]} min{t.weeks ? ` · ${t.weeks} weeks` : ""}</Text>
             </Pressable>
-            <View style={{ justifyContent: "center" }}><IconButton icon={Info} label={`About ${t.name}`} onPress={() => setInfo(t)} /></View>
+            <View style={{ justifyContent: "center", paddingRight: 12 }}><IconButton icon={Info} label={`About ${t.name}`} onPress={() => setInfo(t)} /></View>
           </View>
         ))}
-        <Button testID="more-templates" label={`More templates (${CATALOG.length})`} kind="ghost" full onPress={() => setMore((m) => !m)} />
+        <Button testID="more-templates" label={more ? "Fewer templates" : `More templates (${CATALOG.length})`} kind="ghost" full onPress={() => setMore((m) => !m)} />
         {more ? (
           <View style={{ gap: 8 }}>
-            <Text variant="label" tone="secondary">Older split programs. No weekly set meter.</Text>
             {CATALOG.map((p) => (
               <Card key={p.key} onPress={() => router.push(`/programs/${p.key}`)} label={p.name} style={{ gap: 4 }}>
                 <View testID={`program-row-${p.key}`} style={{ gap: 4 }}>
@@ -78,14 +70,14 @@ export function ProgramDetailScreen({ programKey }: { programKey: string }) {
   const p = CATALOG.find((x) => x.key === programKey);
   const router = useRouter();
   return (
-    <Page testID="screen-program-detail" title={p?.name ?? "Program"}>
+    <Page fallback="/plan" testID="screen-program-detail" title={p?.name ?? "Program"}>
       {p ? (
         <>
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
             <Pill label={p.level} /><Pill label={p.goal} /><Pill label={p.equipment} /><Pill label={`${p.days}×/week`} /><Pill label={`${p.minutes} min`} />
           </View>
           <Text>{p.description}</Text>
-          <Text tone="secondary">Frog builds this from your own library, so the routines use exercises you have. Prefer a guided plan? Build from a template instead.</Text>
+          <Text tone="secondary">Saving this program isn’t on the phone yet. You can build your own from a template.</Text>
           <Button testID="program-use-template" label="Build from a template" kind="fern" onPress={() => router.replace("/programs/build")} />
         </>
       ) : <EmptyState title="Program not found" />}

@@ -1,9 +1,11 @@
 "use no memo";
-import { useMemo, useState } from "react";
+import { count } from "../history/format";
+import { type ReactNode, useMemo, useState } from "react";
+import { CheckSquare, Square } from "phosphor-react-native";
 import { Pressable, View } from "react-native";
 import { type ExerciseListItem, type ImportedSession as EngineSession, type ImportResult, useCall } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, Card, Chip, Segmented, Text } from "../../ui";
+import { Button, Card, Page, Segmented, Text, useUnsavedGuard } from "../../ui";
 import { draftStats, draftToImportedSessions, type ImportDraft, type ImportDraftSession, setDraftUnit, type WeightUnit } from "./core/draft";
 import { isConfidentMatch, matchExerciseName } from "./core/match-exercise";
 
@@ -12,11 +14,12 @@ export type ReviewSummary = { sessions: ImportResult; routines: number };
 const norm = (s: string) => s.toLowerCase().trim();
 const dateText = (ms: number | null) => (ms == null ? "No date (saved as today)" : new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }));
 
-export function Review({ draft, onDraftChange, onCancel, onDone }: {
-  draft: ImportDraft; onDraftChange: (d: ImportDraft) => void; onCancel: () => void; onDone: (s: ReviewSummary) => void;
+export function Review({ draft, top, onDraftChange, onBack, onDone }: {
+  draft: ImportDraft; top?: ReactNode; onDraftChange: (d: ImportDraft) => void; onBack: () => void; onDone: (s: ReviewSummary) => void;
 }) {
   const { c } = useTheme();
   const call = useCall();
+  useUnsavedGuard(true); // the edge swipe asks before dropping what was read; header Back only returns to the file step
   const exercises = useMemo<ExerciseListItem[]>(() => { try { return call("exercise.list", {}); } catch { return []; } }, []);
   const [off, setOff] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -34,7 +37,9 @@ export function Review({ draft, onDraftChange, onCancel, onDone }: {
     return m;
   }, [draft.sessions, draft.routines, exercises]);
 
-  const included = (s: ImportDraftSession) => !off.has(s.id);
+  // Nothing was read under it, so importing it would only leave an empty workout in History.
+  const empty = (s: ImportDraftSession) => !s.exercises.some((e) => e.sets.length > 0);
+  const included = (s: ImportDraftSession) => !off.has(s.id) && !empty(s);
   const chosen = draft.sessions.filter(included);
   const stats = draftStats({ ...draft, sessions: chosen });
   const names = new Set<string>();
@@ -76,15 +81,18 @@ export function Review({ draft, onDraftChange, onCancel, onDone }: {
   }
 
   return (
+    <Page fallback="/you" title="Import workouts" testID="screen-import" onBack={() => (busy ? undefined : onBack())}
+      footer={<Button full label={busy ? "Importing…" : `Import ${count(chosen.length, "workout")}`} disabled={busy || total === 0 || chosen.length === 0} onPress={confirm} testID="review-confirm" />}>
+    {top}
     <View testID="import-review" style={{ gap: 12 }}>
       <Card style={{ gap: 8 }}>
         <Text variant="heading">Review before importing</Text>
-        <Text tone="secondary" testID="review-counts">{`${stats.sessions} sessions · ${stats.sets} sets · ${matchedN} matched · ${newN} new exercises`}</Text>
+        <Text tone="secondary" testID="review-counts">{`${count(stats.sessions, "workout")} · ${count(stats.sets, "set")} · ${matchedN} matched · ${count(newN, "new exercise")}`}</Text>
         <Text variant="label" tone="secondary">Nothing is saved until you tap Import. New exercises are added to your library.</Text>
         {draft.unitDetected ? (
           <Text variant="label" tone="secondary">{`Weights in ${draft.unit} · read from ${draft.source === "text" ? "text" : "file"}`}</Text>
         ) : (
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: 8 }}>
             <Text variant="label" tone="secondary">Weights are in (guessed)</Text>
             <Segmented value={draft.unit} onChange={(u: WeightUnit) => onDraftChange(setDraftUnit(draft, u))} options={[{ value: "kg", label: "kg" }, { value: "lb", label: "lb" }]} />
           </View>
@@ -95,13 +103,13 @@ export function Review({ draft, onDraftChange, onCancel, onDone }: {
       {draft.sessions.map((s) => {
         const on = included(s);
         return (
-          <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Include ${s.title || dateText(s.startedAt)}`}
+          <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: empty(s) }} disabled={empty(s)} accessibilityLabel={`Include ${s.title || dateText(s.startedAt)}`}
             onPress={() => toggle(s.id)} testID="review-session-include"
-            style={{ minHeight: 56, padding: 12, borderRadius: radius.lg, backgroundColor: c.subtle, opacity: on ? 1 : 0.55, gap: 4 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Chip label={on ? "Included" : "Skipped"} selected={on} onPress={() => toggle(s.id)} />
+            style={{ minHeight: 56, padding: 12, borderRadius: radius.lg, backgroundColor: c.subtle, opacity: on || empty(s) ? 1 : 0.55, gap: 4 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              {on ? <CheckSquare size={24} color={c.accentText} weight="fill" /> : <Square size={24} color={c.text2} />}
               <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong" numberOfLines={1}>{s.title || dateText(s.startedAt)}</Text>
+                <Text variant="bodyStrong" numberOfLines={2}>{s.title || dateText(s.startedAt)}</Text>
                 {s.title ? <Text variant="label" tone="secondary">{dateText(s.startedAt)}</Text> : null}
               </View>
             </View>
@@ -109,25 +117,30 @@ export function Review({ draft, onDraftChange, onCancel, onDone }: {
               const m = matched.get(norm(e.rawName));
               return (
                 <Text key={e.id} variant="label" tone="secondary" numberOfLines={1}>
-                  {`${e.rawName} · ${e.sets.length} sets · `}
+                  {`${e.rawName} · ${count(e.sets.length, "set")} · `}
                   <Text variant="label" tone={m ? "accent" : "attn"}>{m ? "Matched" : "New"}</Text>
                 </Text>
               );
             })}
-            {s.flags.length > 0 ? <Text variant="label" tone="attn">{s.flags.join(" · ")}</Text> : null}
+            {empty(s) ? <Text testID="review-no-sets" variant="label" tone="attn">No sets found, so this will not be imported. Put each set on its own line, like 100 kg x 8.</Text> : null}
+            {!empty(s) && s.flags.length > 0 ? <Text variant="label" tone="attn">{s.flags.join(" · ")}</Text> : null}
           </Pressable>
         );
       })}
 
       {draft.routines.length > 0 ? <Text variant="label" tone="attn">{`${draft.routines.length} routine(s) found in the text are not imported on this version.`}</Text> : null}
-      {draft.unparsed.length > 0 ? <Text variant="label" tone="secondary">{`${draft.unparsed.length} lines not used`}</Text> : null}
+      {draft.unparsed.length > 0 ? (
+        <Card style={{ gap: 4 }}>
+          <Text testID="review-unparsed" variant="bodyStrong">{`Couldn't read ${count(draft.unparsed.length, "line")}`}</Text>
+          <Text variant="label" tone="attn">{draft.unparsed.length === 1 ? "It will not be imported." : "They will not be imported."}</Text>
+          {/* biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, and the same line can be in it twice */}
+          {draft.unparsed.map((l, i) => <Text key={i} tone="secondary">{l}</Text>)}
+        </Card>
+      ) : null}
       {draft.sessions.length === 0 ? <Text tone="secondary">Nothing readable in there. Try the paste box with one workout, or check the file.</Text> : null}
       {error ? <Text testID="review-error" tone="danger" variant="label">{error}</Text> : null}
 
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <Button label="Start over" kind="ghost" onPress={onCancel} disabled={busy} />
-        <Button label={busy ? "Importing…" : `Import ${chosen.length} session${chosen.length === 1 ? "" : "s"}`} kind="fern" disabled={busy || total === 0 || chosen.length === 0} onPress={confirm} testID="review-confirm" style={{ flex: 1 }} />
-      </View>
     </View>
+    </Page>
   );
 }

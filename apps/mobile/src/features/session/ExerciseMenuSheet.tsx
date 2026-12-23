@@ -1,45 +1,75 @@
 import { useSetupNote } from "./useSetupNote";
-import { ScrollView, View } from "react-native";
-import { ArrowsClockwise, ArrowsLeftRight, Barbell, Calculator, ClockCounterClockwise, Fire, Hourglass, LinkSimple, ListPlus, Note, Scales, Timer, Trash, Wrench } from "phosphor-react-native";
+import { Pressable, View } from "react-native";
+import { ArrowsClockwise, Calculator, ClockCounterClockwise, Fire, Hourglass, Note, Sliders, Timer, Trash, Wrench } from "phosphor-react-native";
 import type { SessionBlockView, SessionView } from "../../engine";
-import { Sheet } from "../../ui";
+import { radius, useTheme } from "../../theme";
+import { Chip, NavGroup, Sheet, Text, TextScaleCap, MenuRow } from "../../ui";
 import { PREF, usePref } from "../settings/device-prefs";
-import { Row } from "./sheetParts";
+import { Label, Wrap } from "./sheetParts";
+import { fmtClock } from "./units";
 
-export type ExerciseMenuAction = "setup" | "machine" | "warmup" | "plates" | "sides" | "firstSide" | "superset" | "rest" | "unit" | "swap" | "later" | "history" | "remove";
+export type ExerciseMenuAction = "setup" | "machine" | "warmup" | "plates" | "more" | "rest" | "swap" | "later" | "history" | "remove";
 
-export function ExerciseMenuSheet({ visible, block, view, onClose, onAction }: { visible: boolean; block: SessionBlockView; view: SessionView; onClose: () => void; onAction: (k: ExerciseMenuAction) => void }) {
-  const unit = block.exercise.weightUnit ?? view.units.weight;
-  const [firstPref] = usePref(PREF.firstSide, "left");
+export function ExerciseMenuSheet({ visible, block, onClose, onAction }: { visible: boolean; block: SessionBlockView; onClose: () => void; onAction: (k: ExerciseMenuAction) => void }) {
+  const { c } = useTheme();
   const setup = useSetupNote(block.exercise.id);
   const row = (k: ExerciseMenuAction, icon: typeof Note, label: string, value?: string, danger?: boolean) => (
-    <Row key={k} testID={`session-menu-${k}`} icon={icon} label={label} value={value} danger={danger} onPress={() => onAction(k)} />
+    <MenuRow testID={`session-menu-${k}`} icon={icon} label={label} value={value} danger={danger} onPress={() => onAction(k)} />
+  );
+  const tile = (k: ExerciseMenuAction, I: typeof Note, label: string) => (
+    <Pressable key={k} testID={`session-menu-${k}`} accessibilityRole="button" accessibilityLabel={label} onPress={() => onAction(k)}
+      style={({ pressed }) => ({ flexGrow: 1, flexBasis: 64, minHeight: 72, padding: 4, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: pressed ? c.active : c.secondary })}>
+      <I size={24} color={c.text} />
+      <TextScaleCap value={1.1}><Text variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text></TextScaleCap>
+    </Pressable>
   );
   return (
-    <Sheet visible={visible} onClose={onClose} title={block.exercise.name}>
-      <ScrollView testID="session-menu" showsVerticalScrollIndicator={false}>
-        <View style={{ gap: 8 }}>
-          <View style={{ gap: 4 }}>
-            {row("setup", Note, "Setup notes", setup ? (setup.length > 24 ? `${setup.slice(0, 24)}…` : setup) : "Add")}
-            {row("machine", Wrench, "Machine", block.machine?.name ?? "None")}
-            {row("warmup", Fire, "Warm-up sets")}
-            {row("plates", Calculator, "Plate calculator")}
-          </View>
-          <View style={{ gap: 4 }}>
-            {row("sides", ArrowsLeftRight, "Sides", block.exercise.laterality === "unilateral" ? "Per side" : "Both")}
-            {block.exercise.laterality === "unilateral" ? row("firstSide", ArrowsLeftRight, "Start with", firstPref === "right" ? "Right" : "Left") : null}
-            {row("superset", LinkSimple, "Superset with next", block.supersetGroup != null ? "On" : "Off")}
-            {row("rest", Timer, "Rest timer", block.restSec ? `${block.restSec}s` : "Auto")}
-            {row("unit", Scales, "Weight unit", unit)}
-          </View>
-          <View style={{ gap: 4 }}>
-            {row("swap", ArrowsClockwise, "Swap exercise")}
-            {row("later", Hourglass, "Do this later")}
-            {row("history", ClockCounterClockwise, "History and records")}
-          </View>
-          <View>{row("remove", Trash, "Remove exercise", undefined, true)}</View>
+    <Sheet visible={visible} onClose={onClose} title="Exercise options" scroll>
+      <View testID="session-menu-sheet" style={{ gap: 12 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {tile("swap", ArrowsClockwise, "Swap")}
+          {tile("warmup", Fire, "Warm-up")}
+          {tile("plates", Calculator, "Plates")}
+          {tile("history", ClockCounterClockwise, "History")}
         </View>
-      </ScrollView>
+        <NavGroup>
+          {row("setup", Note, "Setup note", setup ? setup : "Add")}
+          {row("machine", Wrench, "Machine", block.machine?.name ?? "None")}
+          {row("rest", Timer, "Rest reminder", block.restSec ? fmtClock(block.restSec) : "Default")}
+          {row("more", Sliders, "More settings")}
+        </NavGroup>
+        <View style={{ marginTop: 12 }}>
+          <NavGroup>
+            {row("later", Hourglass, "Do this exercise last")}
+            {row("remove", Trash, "Remove from this workout", undefined, true)}
+          </NavGroup>
+        </View>
+      </View>
+    </Sheet>
+  );
+}
+
+/** The settings that rarely change. */
+export function MoreSettingsSheet({ visible, block, view, onClose, onSides, onUnit, onSuperset }: {
+  visible: boolean; block: SessionBlockView; view: SessionView; onClose: () => void;
+  onSides: (perSide: boolean) => void; onUnit: (unit: "lb" | "kg") => void; onSuperset: (on: boolean) => void;
+}) {
+  const unit = block.exercise.weightUnit ?? view.units.weight;
+  const [firstPref, setFirstPref] = usePref(PREF.firstSide, "left");
+  const perSide = block.exercise.laterality === "unilateral";
+  const paired = block.supersetGroup != null;
+  const pick = (testID: string, title: string, options: [string, boolean, () => void][]) => (
+    <View testID={testID} style={{ gap: 8 }}>
+      <Label>{title}</Label>
+      <Wrap>{options.map(([label, on, press]) => <Chip key={label} label={label} selected={on} onPress={() => { if (!on) press(); }} />)}</Wrap>
+    </View>
+  );
+  return (
+    <Sheet visible={visible} onClose={onClose} title="More settings" scroll>
+      {pick("session-menu-sides", "Sides", [["Both together", !perSide, () => onSides(false)], ["One side at a time", perSide, () => onSides(true)]])}
+      {perSide ? pick("session-menu-firstSide", "Start with", [["Left", firstPref !== "right", () => setFirstPref("left")], ["Right", firstPref === "right", () => setFirstPref("right")]]) : null}
+      {pick("session-menu-unit", "Weight unit", [["lb", unit === "lb", () => onUnit("lb")], ["kg", unit === "kg", () => onUnit("kg")]])}
+      {pick("session-menu-superset", "Superset with next exercise", [["Off", !paired, () => onSuperset(false)], ["On", paired, () => onSuperset(true)]])}
     </Sheet>
   );
 }

@@ -5,12 +5,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCall, type EngineError, type LoggedSet, type SessionBlockView, type SessionView, type SetLogResult } from "../../engine";
 import { Logger, type FieldKey, type LoggerState, type LoggerValues } from "../logger";
+import { setPatch } from "../history/logic";
 import { loadDrafts, saveDrafts, type Draft, type Drafts } from "./draft";
-import { compareToLast } from "./routineDiff";
-import { Button, Sheet, TextField } from "../../ui";
-import { baseValues, fieldsOf, groupSets, mToDist, nextSide, planRir, rirOf, setInput, valuesOfSet, validate, workDone, type WarmSet } from "./model";
+import { Sheet, TextField, TextScaleCap } from "../../ui";
+import { baseValues, fieldsOf, groupSets, nextSide, planRir, rirOf, setInput, setTitle, valuesOfSet, validate, workDone, type WarmSet } from "./model";
 import { mark, markLogStart } from "./perf";
-import { blockUnit, kgToUnit } from "./units";
+import { blockUnit } from "./units";
 import { PREF, usePref } from "../settings/device-prefs";
 
 export type Logged = { result: SetLogResult; setId: string; warm: boolean; side: "left" | "right" | null; text: string };
@@ -19,8 +19,11 @@ export type Logged = { result: SetLogResult; setId: string; warm: boolean; side:
  * Owns the unlogged values (draft), so dragging the ruler re-renders only this subtree, never the page.
  * Log mode: values = engine prefill + draft. Edit mode: values = the tapped set; Save = set.update.
  */
-export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, onLogged, onSaved, onDeleted, onExitEdit, onTouch, onError, onMenu, apply, getRestSec, onNow, topSet }: {
-  onNow: () => void; topSet: boolean;
+export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, onLogged, onSaved, onDeleted, onExitEdit, onTouch, onError, onMenu, apply, getRestSec, extra, onWeight }: {
+  /** every planned set is in: logging more is the quiet choice, the next lift the loud one. */
+  extra?: boolean;
+  /** the weight now on the ruler, for Plates and Warm-up. */
+  onWeight?: (blockId: string, weight: number | null) => void;
   view: SessionView; block: SessionBlockView; edit: LoggedSet | null; warmHead: WarmSet | null; bottomInset: number; compact: boolean;
   onLogged: (l: Logged) => void; onSaved: () => void; onDeleted: (set: LoggedSet) => void; onExitEdit: () => void; onTouch: () => void;
   onError: (e: { message: string; retry: () => void } | null) => void; onMenu: (s: LoggedSet) => void;
@@ -42,14 +45,18 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   const warm = edit ? edit.setType === "warmup" : !!warmHead;
   const fields = useMemo(() => fieldsOf(blk.exercise.exerciseType, warm), [blk.exercise.exerciseType, warm]);
   const setNo = edit ? edit.setNo : sideNo ?? blk.prefill.setNo;
-  const key = `${blk.id}:${edit?.id ?? "log"}:${warmHead ? `w${warmHead.weightKg}` : setNo}:${side ?? ""}`;
-  const base = useMemo(() => (edit ? valuesOfSet(edit, unit, du) : baseValues(blk, unit, du, warmHead, side)), [key, unit, du]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = `${blk.id}:${blk.exercise.name}:${edit?.id ?? "log"}:${warmHead ? `w${warmHead.weightKg}` : setNo}:${side ?? ""}`;
+  // Read fresh each render: correcting set 1 must reach the open set 2. What he typed himself is the draft, on top.
+  const base = edit ? valuesOfSet(edit, unit, du) : baseValues(blk, unit, du, warmHead, side);
 
   const drafts = useRef<Drafts>(loadDrafts(view.session.id));
-  const dkey = `${blk.id}:${setNo}:${side ?? ""}${warmHead ? ":w" : ""}`;
+  // the name: what he typed for one lift must not turn up under the lift he swaps it for
+  const dkey = `${blk.id}:${blk.exercise.name}:${setNo}:${side ?? ""}${warmHead ? ":w" : ""}`;
   const [slot, setSlot] = useState<{ key: string; v: Draft }>(() => ({ key, v: edit ? {} : drafts.current[dkey] ?? {} }));
   if (slot.key !== key) setSlot({ key, v: edit ? {} : drafts.current[dkey] ?? {} });
   const values: LoggerValues = { ...base, ...(slot.key === key ? slot.v : {}) };
+
+  useEffect(() => { if (!edit && !warmHead) onWeight?.(blk.id, values.weight ?? null); }, [blk.id, values.weight, !!edit, !!warmHead]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [state, setState] = useState<LoggerState>("open");
   const [selected, setSelected] = useState<FieldKey>("weight");
@@ -110,7 +117,7 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
         mark("log-to-state", performance.now() - t0);
       } catch (e) {
         const m = (e as EngineError)?.message ?? "Couldn't save the set.";
-        onError({ message: `Set ${setNo + 1} not saved. ${m}`, retry: attempt });
+        onError({ message: `${setTitle(blk, { setNo, setType: warm ? "warmup" : "normal" })} not saved. ${m}`, retry: attempt });
       }
     };
     attempt();
@@ -118,45 +125,38 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   const save = () => {
     if (!edit) return;
     try {
-      const input = setInput(values, fields, unit, du, { warm, side: edit.side, plannedRir: [edit.plannedRirMin, edit.plannedRirMax] });
-      call("set.update", { setId: edit.id, patch: { weightKg: input.weightKg, reps: input.reps, durationSec: input.durationSec, distanceM: input.distanceM, rir: input.rir, rirMin: input.rir, rirMax: input.rir } });
+      const patch = setPatch(edit, values, unit, du);
+      if (Object.keys(patch).length) call("set.update", { setId: edit.id, patch });
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       onSaved();
     } catch (e) { setError((e as EngineError)?.message ?? "Couldn't save the change."); }
   };
 
   const w = warm;
-  const setLabel = edit ? `Edit set ${edit.setNo + 1}${edit.side ? ` · ${edit.side === "left" ? "L" : "R"}` : ""}` : w ? `Warm-up ${groupSets(blk.sets).filter((g) => g.warm).length + 1}` : `Set ${workDone(blk) + (side != null && side !== firstSide ? 0 : 1)}`;
-  const rirP = (() => { const p = planRir(blk, workDone(blk)); return p ? p : null; })();
-  const workNo = workDone(blk) + (side != null && side !== firstSide ? 0 : 1);
-  const ghost = warm || edit ? null : blk.ghost[Math.max(0, Math.min(workNo - 1, blk.ghost.length - 1))] ?? null;
-  const cmp = (cur: number | null | undefined, last: number | null | undefined, u: string) => compareToLast(cur ?? null, last ?? null, u);
-  const compare = warm || edit ? undefined : {
-    weight: cmp(values.weight, kgToUnit(ghost?.weightKg ?? null, unit), unit), reps: cmp(values.reps, ghost?.reps, ""),
-    time: cmp(values.time, ghost?.durationSec, "s"), distance: cmp(values.distance, mToDist(ghost?.distanceM ?? null, du), du),
-  };
+  const setLabel = edit ? `Fix ${setTitle(blk, edit).toLowerCase()}${edit.side ? ` · ${edit.side}` : ""}` : w ? `Warm-up ${groupSets(blk.sets).filter((g) => g.warm).length + 1}` : `Set ${workDone(blk) + (side != null && side !== firstSide ? 0 : 1)}`;
+  const last = edit || w ? undefined : blk.ghost[Math.min(workDone(blk), blk.ghost.length - 1)];
+  const ghost = last ? valuesOfSet(side === "right" && last.otherSide ? { ...last, ...last.otherSide } : last, unit, du) : undefined;
   return (
     <>
+    <TextScaleCap value={1.2}>
     <Logger
-      setNumber={edit ? edit.setNo + 1 : workNo} topSet={topSet && !edit} note={edit ? edit.note ?? "" : note} compare={compare}
-      onNow={onNow} onNote={() => (edit ? onMenu(edit) : setNoteOpen(true))}
+      ghost={ghost} extra={extra && !edit} note={edit ? edit.note ?? "" : note} onNote={() => setNoteOpen(true)}
       exercise={blk.exercise.name} setLabel={setLabel} side={side === "left" ? "Left" : side === "right" ? "Right" : undefined}
       kind={w ? "warmup" : fields.includes("time") && !fields.includes("reps") ? "timed" : fields.includes("distance") ? "distance" : "work"}
-      fields={fields} values={values} unit={unit} distanceUnit={du} rirSource={edit ? null : blk.prefill.rirSource ?? null} rirPlan={rirP}
+      fields={fields} values={values} unit={unit} distanceUnit={du}
       mode={edit ? "edit" : "log"} state={state} selected={selected} error={error} draft={hasDraft}
       onState={(s) => { setState(s); if (s === "peek" && edit) onExitEdit(); }}
       onSelect={(f) => { onTouch(); setSelected(f); }}
       onAdjust={put}
-      onRir={(n) => put("rir", n)}
       onLog={log}
       onMenu={edit ? () => onMenu(edit) : undefined}
       onDelete={edit ? () => onDeleted(edit) : undefined}
       bottomInset={bottomInset} compact={compact}
     />
+    </TextScaleCap>
     <Sheet visible={noteOpen} onClose={() => setNoteOpen(false)} title={`Note for ${setLabel.toLowerCase()}`}>
       <View style={{ gap: 12 }}>
-        <TextField testID="session-set-note-input" label="NOTE" value={note} onChangeText={putNote} autoFocus returnKeyType="done" onSubmitEditing={() => setNoteOpen(false)} />
-        <Button testID="session-set-note-done" label="Done" kind="fern" full onPress={() => setNoteOpen(false)} />
+        <TextField testID="session-set-note-input" label="Note" value={note} onChangeText={putNote} autoFocus returnKeyType="done" onSubmitEditing={() => setNoteOpen(false)} />
       </View>
     </Sheet>
     </>

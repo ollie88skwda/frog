@@ -27,6 +27,8 @@ export type EngineErrorCode =
   | "UNIQUE_CONFLICT"
   | "READONLY_ROW" // seed/published exercise edit etc. (use exercise.fork)
   | "TYPE_LOCKED" // exerciseType change after sets exist
+  | "SESSION_OPEN" // another workout is open; detail.openSessionId is the one to continue
+  | "END_REQUIRED" // finishing a workout logged for an earlier day: pass endedAt
   | "OFFLINE_ONLY" // online-only op attempted while offline
   | "NETWORK" // transport failure
   | "SERVER_REJECTED" // server returned a final rejection
@@ -386,6 +388,7 @@ export type RoutineExerciseInput = {
   supersetGroup?: number | null;
   restSec?: number | null;
   note?: string | null;
+  repClass?: string | null;
   sets: RoutineSetInput[];
 };
 export type NewRoutineInput = { name: string; folderId?: Id | null; description?: string | null; exercises: RoutineExerciseInput[] };
@@ -505,6 +508,8 @@ export type SessionView = {
   workMs: number;
   /** warm-up default etc. */
   liveRecords: boolean;
+  /** Open workout entered for an earlier day: `session.finish` / `session.end` need `endedAt`. Absent = false. */
+  finishNeedsEndedAt?: boolean;
 };
 
 export type SetLogResult = {
@@ -628,7 +633,7 @@ export type Finding = {
 };
 export type FindingsView = { findings: Finding[]; recommendations: { id: string; text: string; findingId: string }[]; minSessions: number; sessionCount: number };
 
-export type RecordRow = { exerciseId: Id; exerciseName: string; kind: "e1rm" | "weight" | "reps" | "volume"; valueKg: number | null; reps: number | null; at: Ms; sessionId: Id };
+export type RecordRow = { exerciseId: Id; exerciseName: string; kind: "e1rm" | "weight" | "reps" | "volume" | "session-volume" | "session-reps" | "time" | "distance" | "pace"; valueKg: number | null; reps: number | null; at: Ms; sessionId: Id };
 export type RecordsView = { records: RecordRow[]; recent: RecordRow[]; total: number };
 
 export type MonthlyReport = { month: string; sessions: number; sets: number; volumeKg: number; prCount: number; topExercises: { exerciseId: Id; name: string; sets: number }[]; muscleSets: { muscle: string; sets: number }[]; narrative: string[];
@@ -767,14 +772,17 @@ export interface EngineMethods {
   "share.card": M<{ kind: ShareCard["kind"]; id?: Id }, ShareCard>;
 
   // sessions / sets
-  "session.start": M<{ title?: string | null; startedAt?: Ms; conditionValues?: Record<string, Json> }, Session>;
-  "session.startFromRoutine": M<{ routineId: Id; conditionValues?: Record<string, Json> }, Session>;
+  /** Refused with SESSION_OPEN while another workout is open (same `id` replays succeed); a future `startedAt` is INVALID_ARGS. */
+  "session.start": M<{ id?: Id; title?: string | null; startedAt?: Ms; conditionValues?: Record<string, Json> }, Session>;
+  "session.startFromRoutine": M<{ id?: Id; routineId: Id; conditionValues?: Record<string, Json> }, Session>;
   "session.update": M<{ sessionId: Id; patch: SessionPatch }, void>;
   "session.end": M<{ sessionId: Id; endedAt?: Ms }, void>;
   "session.finish": M<{ sessionId: Id; input?: SessionFinishInput }, PostSaveSummary>;
   "session.delete": M<{ sessionId: Id }, void>;
   "session.addExercise": M<{ sessionId: Id; exerciseId: Id; id?: Id }, Id>;
   "session.updateBlock": M<{ sessionExerciseId: Id; patch: BlockPatch }, void>;
+  /** Logged sets stay under the old lift; the new one then gets its own block right after it. */
+  "session.swapExercise": M<{ sessionExerciseId: Id; exerciseId: Id; into?: Id }, { sessionExerciseId: Id; keptSets: number; keptWarmups: number }>;
   "session.reorderBlocks": M<{ sessionId: Id; ids: Id[] }, void>;
   "warmup.plan": M<{ workingWeightKg: number; role?: "first_heavy" | "later_main" | "isolation"; equipment?: string | null; method?: { pct: number; reps: number }[] | null }, { weightKg: number; reps: number }[]>;
   "voice.parse": M<{ text: string; defaultUnit: "kg" | "lb" }, { name: string; weightDisplay: number | null; unit: "kg" | "lb"; unitExplicit: boolean; reps: number | null } | null>;
@@ -783,6 +791,8 @@ export interface EngineMethods {
   "set.log": M<{ sessionExerciseId: Id; set: NewSetInput; id: Id; setNo: number }, SetLogResult>;
   "set.update": M<{ setId: Id; patch: Partial<NewSetInput> }, void>;
   "set.delete": M<{ setId: Id }, void>;
+  /** Undo of set.delete: the same row comes back with every field. */
+  "set.restore": M<{ setId: Id }, void>;
   "import.sessions": M<{ sessions: ImportedSession[] }, ImportResult>;
   "condition.applySleep": M<{ sleepHoursByDate: Record<LocalDate, number> }, number>;
 

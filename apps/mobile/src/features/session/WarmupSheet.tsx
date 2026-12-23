@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
-import { useCall, type SessionBlockView, type SessionView, type WeightUnit } from "../../engine";
+import { useCall, type WeightUnit } from "../../engine";
 import { Button, Sheet, Text, TextField, useToast } from "../../ui";
 import { radius, useTheme } from "../../theme";
 import { getWarmupMethod, useWarmupMethod } from "../settings/device-prefs";
@@ -9,15 +9,13 @@ import { errMsg } from "./sheetParts";
 
 type Ramp = { weightKg: number; reps: number }[];
 
-export function WarmupSheet({ visible, block, view, unit, onClose, onApply }: { visible: boolean; block: SessionBlockView; view: SessionView; unit: WeightUnit; onClose: () => void; onApply: (sets: Ramp) => void }) {
+export function WarmupSheet({ visible, startKg, unit, queued, onClose, onApply }: { visible: boolean; /** the weight now on the ruler */ startKg: number | null; unit: WeightUnit; queued: number; onClose: () => void; onApply: (sets: Ramp) => void }) {
   const { c } = useTheme();
   const call = useCall();
   const toast = useToast();
   const { isCustom } = useWarmupMethod();
-  void view;
-  const startKg = block.prefill.weightKg ?? block.ghost[0]?.weightKg ?? block.planned[0]?.weightKg ?? block.snapshot.plannedLoadKg ?? null;
   const [text, setText] = useState("");
-  useEffect(() => { if (visible) setText(startKg != null ? fmtNum(kgToUnit(startKg, unit)) : ""); }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) setText(startKg != null ? String(kgToUnit(startKg, unit)) : ""); }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = parseFloat(text.replace(",", "."));
   const workKg = Number.isFinite(n) && n > 0 ? unitToKg(n, unit) : null;
 
@@ -31,19 +29,20 @@ export function WarmupSheet({ visible, block, view, unit, onClose, onApply }: { 
   }, [workKg, isCustom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Warm-up sets">
+    <Sheet visible={visible} onClose={onClose} title="Warm-up sets" scroll
+      footer={<Button testID="warmup-apply" kind="fern" full disabled={!ramp.length} label={ramp.length ? `Add ${ramp.length} warm-up ${ramp.length === 1 ? "set" : "sets"}` : "Add warm-up sets"} onPress={() => { onApply(ramp); onClose(); }} />}>
       <View testID="session-warmup" style={{ gap: 12 }}>
         <TextField testID="warmup-weight" label={`Working weight (${unit})`} value={text} onChangeText={setText} keyboardType="decimal-pad" />
         <View style={{ gap: 4 }}>
           {ramp.map((s, i) => (
-            <View key={i} style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: c.subtle, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <View key={i} style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: radius.md, backgroundColor: c.subtle, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text>{fmtNum(kgToUnit(s.weightKg, unit))} {unit} × {fmtNum(s.reps)}</Text>
               <Text variant="label" tone="secondary">{workKg ? `${Math.round((s.weightKg / workKg) * 100)}%` : ""}</Text>
             </View>
           ))}
           {!ramp.length ? <Text tone="secondary">{workKg == null ? "Enter a working weight." : "No warm-up needed for this weight."}</Text> : null}
         </View>
-        <Button testID="warmup-apply" kind="fern" full disabled={!ramp.length} label={`Add ${ramp.length} warm-up ${ramp.length === 1 ? "set" : "sets"}`} onPress={() => { onApply(ramp); onClose(); }} />
+        {queued ? <Button testID="warmup-remove" kind="ghost" full label={`Remove ${queued} waiting warm-up ${queued === 1 ? "set" : "sets"}`} onPress={() => { onApply([]); onClose(); }} /> : null}
       </View>
     </Sheet>
   );

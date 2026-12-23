@@ -1,6 +1,6 @@
-import { RecordsShare } from "../../features/share/RecordsShare";
-import { SubPage } from "../../features/settings/ui";
+import { Redirect } from "expo-router";
 
+/** Old link: sharing records now lives on the Records screen. */
 export default function RecordsRoute() {
-  return <SubPage title="Records" testID="screen-records"><RecordsShare /></SubPage>;
+  return <Redirect href="/records" />;
 }

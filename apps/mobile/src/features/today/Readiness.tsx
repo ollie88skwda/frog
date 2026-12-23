@@ -1,11 +1,11 @@
-import { Minus, Plus } from "phosphor-react-native";
+
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { ConditionDef, Json } from "../../engine/types";
+import { checkin, type ReadinessValues } from "./checkin";
 import { radius, useTheme } from "../../theme";
 import { InfoTip } from "../lessons/InfoTip";
-import { Button, Card, IconButton, Text, TextField } from "../../ui";
-
-export type ReadinessValues = Record<string, Json>;
+import { Button, NavGroup, NavItem, Sheet, Text, TextField, Stepper, useToast } from "../../ui";
 
 /** Step and bounds per condition: hours by 0.5, mg by 50, scales 1-10 by 1, others by 1. */
 const isSleep = (d: ConditionDef) => d.unit === "h" || /sleep/i.test(d.name);
@@ -16,21 +16,12 @@ function stepOf(d: ConditionDef) {
   return { step: 1, min: 0, max: 9999, start: 0 };
 }
 
-function Stepper({ def, value, onChange }: { def: ConditionDef; value: number | undefined; onChange: (v: number | undefined) => void }) {
+const show = (d: ConditionDef, v: Json) => typeof v === "boolean" ? (v ? "yes" : "no") : d.type === "scale" ? `${v} / 10` : `${v}${isSleep(d) ? " h" : d.unit ? ` ${d.unit}` : ""}`;
+
+function Amount({ def, value, onChange }: { def: ConditionDef; value: number | undefined; onChange: (v: number | undefined) => void }) {
   const s = stepOf(def);
   const nudge = (d: number) => onChange(Math.min(s.max, Math.max(s.min, (value ?? s.start) + d * s.step)));
-  const text = value == null ? "–" : def.type === "scale" ? `${value} / 10` : `${value}${isSleep(def) ? " h" : def.unit ? ` ${def.unit}` : ""}`;
-  const key = def.name.toLowerCase().replace(/\W+/g, "-");
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52 }}>
-      <Text numberOfLines={1} style={{ flexShrink: 1 }}>{def.name}</Text>
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <IconButton testID={`readiness-${key}-less`} icon={Minus} label={`Less ${def.name}`} onPress={() => nudge(-1)} />
-        <Text testID={`readiness-${key}`} variant="bodyStrong" accessibilityLabel={value == null ? `${def.name} not set` : `${def.name} ${text}`} accessibilityValue={{ text: text }} style={{ minWidth: 76, textAlign: "center", fontVariant: ["tabular-nums"] }}>{text}</Text>
-        <IconButton testID={`readiness-${key}-more`} icon={Plus} label={`More ${def.name}`} onPress={() => nudge(1)} />
-      </View>
-    </View>
-  );
+  return <Stepper testID={`readiness-${def.name.toLowerCase().replace(/\W+/g, "-")}`} label={def.name} value={value == null ? "–" : show(def, value)} onMinus={() => nudge(-1)} onPlus={() => nudge(1)} />;
 }
 
 function Check({ def, value, onChange }: { def: ConditionDef; value: boolean | undefined; onChange: (v: boolean) => void }) {
@@ -46,31 +37,27 @@ function Check({ def, value, onChange }: { def: ConditionDef; value: boolean | u
   );
 }
 
-/** Today's check-in (conditions on Today): written onto the session at start. Optional; untouched writes nothing. */
-export function Readiness({ defs, values, onChange, skipped, onSkip }: {
-  defs: ConditionDef[]; values: ReadinessValues; onChange: (v: ReadinessValues) => void; skipped: boolean; onSkip: () => void;
-}) {
+/** Today's check-in: one row that opens the fields. Written onto the session at start. Optional; untouched writes nothing. */
+export function Readiness({ defs, values, onChange }: { defs: ConditionDef[]; values: ReadinessValues; onChange: (v: ReadinessValues) => void }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
   const tracked = defs.filter((d) => d.tracked);
   if (tracked.length === 0) return null;
   const set = (id: string, v: Json | undefined) => { const n = { ...values }; if (v === undefined) delete n[id]; else n[id] = v; onChange(n); };
-  if (skipped) {
-    return (
-      <View testID="today-readiness"><Card style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text tone="secondary">Check-in skipped</Text>
-        <Button testID="readiness-add" label="Add" kind="ghost" onPress={onSkip} />
-      </Card></View>
-    );
-  }
+  // Undo brings back what was cleared, under anything typed since
+  const clear = () => { const was = values; onChange({}); toast("Check-in cleared", () => onChange({ ...was, ...checkin() })); };
+  const filled = tracked.filter((d) => values[d.metricId] != null).map((d) => `${d.name} ${show(d, values[d.metricId]!)}`).join(", ");
   return (
-    <View testID="today-readiness" accessibilityLabel="Readiness check-in"><Card>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ flexDirection: "row", alignItems: "center" }}><Text variant="heading">Readiness</Text><InfoTip id="readiness" /></View>
-        <Button testID="readiness-skip" label="Skip" kind="ghost" onPress={onSkip} />
-      </View>
-      {tracked.map((d) =>
-        d.type === "checkbox" ? <Check key={d.metricId} def={d} value={values[d.metricId] as boolean | undefined} onChange={(v) => set(d.metricId, v)} />
-        : d.type === "text" ? <TextField key={d.metricId} label={d.name} value={(values[d.metricId] as string | undefined) ?? ""} onChangeText={(t) => set(d.metricId, t === "" ? undefined : t)} />
-        : <Stepper key={d.metricId} def={d} value={values[d.metricId] as number | undefined} onChange={(v) => set(d.metricId, v)} />)}
-    </Card></View>
+    <>
+      <NavGroup><NavItem testID="today-readiness" title="Check-in" sub={filled || tracked.map((d) => d.name.replace(/ \(.*\)$/, "")).join(", ")} onPress={() => setOpen(true)} /></NavGroup>
+      <Sheet scroll visible={open} onClose={() => setOpen(false)} title="Check-in" footer={<Button testID="readiness-done" full label="Done" onPress={() => setOpen(false)} />}>
+        <View style={{ flexDirection: "row", alignItems: "center" }}><Text tone="secondary" style={{ flex: 1 }}>Saved with the workout you start next.</Text><InfoTip id="readiness" /></View>
+        {filled ? <View style={{ alignSelf: "flex-end" }}><Button testID="readiness-clear" kind="ghost" label="Clear" onPress={clear} /></View> : null}
+        {tracked.map((d) =>
+          d.type === "checkbox" ? <Check key={d.metricId} def={d} value={values[d.metricId] as boolean | undefined} onChange={(v) => set(d.metricId, v)} />
+          : d.type === "text" ? <TextField key={d.metricId} label={d.name} value={(values[d.metricId] as string | undefined) ?? ""} onChangeText={(t) => set(d.metricId, t === "" ? undefined : t)} />
+          : <Amount key={d.metricId} def={d} value={values[d.metricId] as number | undefined} onChange={(v) => set(d.metricId, v)} />)}
+      </Sheet>
+    </>
   );
 }

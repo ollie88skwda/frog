@@ -172,8 +172,8 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
     let sessions = src.sessions();
     let u = units(src);
 
-    // active session: newest unfinished (sessions:active, by_owner_ended desc)
-    let active = sessions.iter().filter(|s| s.ended_at.is_none()).max_by_key(|s| (s.created_at, s.started_at));
+    // active session: newest-started unfinished, the same pick as session.active
+    let active = sessions.iter().filter(|s| s.ended_at.is_none()).max_by_key(|s| (s.started_at, s.created_at, s.id.as_str()));
     let active_session = active.map(|s| {
         let blocks = src.blocks_of_session(&s.id);
         let set_count = blocks.iter().map(|b| src.sets_of_block(&b.id).len() as i64).sum();
@@ -221,24 +221,20 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
                 let working: Vec<&RoutineSet> = src.routine_sets_of(&re.id).into_iter().filter(|s| s.set_type != "warmup").collect();
                 sec += working.len() as f64 * (re.rest_sec.unwrap_or(90.0) + 45.0);
                 let first = working.first();
-                let mut row = PrescriptionRow {
+                let row = PrescriptionRow {
                     exercise_id: re.exercise_id.clone(),
                     exercise_name: src.exercise_any(&re.exercise_id).map(|e| e.name.clone()).unwrap_or_default(),
                     sets: Some(working.len() as f64),
                     reps: fmt_reps(first.and_then(|f| f.target_reps), first.and_then(|f| f.target_reps_max)),
                     rir: fmt_rir(first.and_then(|f| f.target_rir_min), first.and_then(|f| f.target_rir_max)),
-                    load_kg: first.and_then(|f| f.target_weight_kg), rule_id: None, is_deload: false,
+                    // what they did last time; their own target only with no history; never a coach projection (Oliver, 2026-12-22)
+                    load_kg: {
+                        let scope = src.user_prefs().and_then(|p| p.previous_values_scope.as_deref()).filter(|s| *s == "routine").map(|_| r.id.as_str());
+                        let last = super::session::working_ghost(src, &re.exercise_id, "", scope);
+                        if last.is_empty() { first.and_then(|f| f.target_weight_kg) } else { last[0].weight_kg }
+                    },
+                    rule_id: None, is_deload: false,
                 };
-                if coach_on {
-                    if let Some(p) = coach.per_exercise.iter().find(|(id, _)| *id == re.exercise_id).and_then(|(_, s)| s.prescription.as_ref()) {
-                        if p.load_kg.is_some() { row.load_kg = p.load_kg; }
-                        if let Some(rp) = p.reps { row.reps = fmt_reps(Some(rp[0]), Some(rp[1])); }
-                        if let Some(rr) = p.rir { row.rir = fmt_rir(Some(rr[0]), Some(rr[1])); }
-                        if p.sets.is_some() { row.sets = p.sets; }
-                        row.rule_id = p.rule_id.and_then(|r| serde_json::to_value(r).ok()).and_then(|v| v.as_str().map(String::from));
-                        row.is_deload = p.delta == ct::PrescriptionDelta::Deload;
-                    }
-                }
                 rows.push(row);
             }
             let est = ((frog_domain::jsmath::round(sec / 60.0 / 5.0)) * 5.0).max(5.0) as i64;
@@ -254,9 +250,11 @@ pub fn get(src: &dyn ViewSource, hist: &HistoryIndex, cache: &TodayCache, env: &
         let mut v: Vec<&ct::CoachSuggestion> = Vec::new();
         if let Some(b) = coach.banner.as_ref() { v.push(b); }
         for s in coach.suggestions.iter().filter(|s| surf(s)) { if !v.iter().any(|x| x.id == s.id) { v.push(s); } }
-        v.into_iter().map(|s| CoachCard {
+        // an answered suggestion stays gone (dismissals are already filtered by the coach itself)
+        let applied = |id: &str| src.coach_events().iter().filter(|e| e.suggestion_id == id && matches!(e.state.as_str(), "applied" | "undone")).max_by_key(|e| e.created_at).is_some_and(|e| e.state == "applied");
+        v.into_iter().filter(|s| !applied(&s.id)).map(|s| CoachCard {
             id: s.id.clone(), rule_id: serde_json::to_value(s.rule_id).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default(),
-            title: s.message.clone(), body: s.why.first().map(|w| w.text.clone()).unwrap_or_default(),
+            title: frog_domain::coach::phone_text::text_without_weight(s), body: frog_domain::coach::phone_text::why_without_weight(s),
             exercise_id: s.exercise_id.clone(), evidence: Some(s.tier_note.clone()),
         }).collect()
     } else { vec![] };
