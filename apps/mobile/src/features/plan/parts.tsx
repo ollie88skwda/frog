@@ -26,7 +26,7 @@ export function NumField({ label, value, onChange, placeholder, testID, flex = 1
   const [focus, setFocus] = useState(false);
   return (
     <View style={{ flex, minWidth: 84, gap: 2 }}>
-      <Text variant="caption" tone="secondary" numberOfLines={1}>{label}</Text>
+      <Text variant="caption" tone="secondary">{label}</Text>
       <TextInput
         testID={testID} accessibilityLabel={label} value={value} onChangeText={onChange} placeholder={placeholder ?? "–"} placeholderTextColor={c.text2}
         keyboardType={keyboard} selectTextOnFocus onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} selectionColor={c.accentText}

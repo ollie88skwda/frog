@@ -213,7 +213,7 @@ export function RoutineEditScreen({ id, folder: inFolder }: { id: string | null;
             <Text testID="routine-unparsed" variant="bodyStrong" style={{ flex: 1 }}>Couldn't read {unparsed.length} line{unparsed.length === 1 ? "" : "s"}</Text>
             <IconButton icon={X} label="Dismiss unreadable lines" onPress={() => setUnparsed([])} />
           </View>
-          {unparsed.map((l, i) => <Text key={i} tone="secondary" numberOfLines={1}>{l}</Text>)}
+          {unparsed.map((l, i) => <Text key={i} tone="secondary">{l}</Text>)}
         </Block>
       ) : null}
       {overflow ? (

@@ -177,7 +177,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
                     {g.items.map((x) => (
                       <View key={x.slot} testID={`slot-${x.slot}`} style={{ flexDirection: "row", alignItems: "center", minHeight: 56 }}>
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text variant="bodyStrong" numberOfLines={1} tone={x.exerciseName ? "primary" : "attn"}>{x.exerciseName ?? "No exercise matches your equipment"}</Text>
+                          <Text variant="bodyStrong" tone={x.exerciseName ? "primary" : "attn"}>{x.exerciseName ?? "No exercise matches your equipment"}</Text>
                           <Text variant="label" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{rx(x)}</Text>
                         </View>
                         <IconButton testID={`slot-menu-${x.slot}`} icon={DotsThree} label={`Options for ${x.exerciseName ?? x.slot}`} onPress={() => setSlotMenu({ session: s.id, slot: x })} />
@@ -329,7 +329,7 @@ function WeeklyRail({ p, open, onToggle }: { p: Extract<ProgramPreview, { kind: 
         <View style={{ paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}>
           {p.weekly.map((r) => (
             <View key={r.muscle} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 }}>
-              <Text variant="label" style={{ width: 108 }} numberOfLines={1}>{r.label}</Text>
+              <Text variant="label" style={{ width: 108 }}>{r.label}</Text>
               <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: c.hover }}><View style={{ width: `${Math.min(1, r.total / 20) * 100}%`, height: 6, borderRadius: 3, backgroundColor: r.total >= 10 && r.total <= 20 ? c.accent : c.field }} /></View>
               <Text variant="label" tone="secondary" style={{ width: 36, textAlign: "right", fontVariant: ["tabular-nums"] }}>{Math.round(r.total * 10) / 10}</Text>
             </View>

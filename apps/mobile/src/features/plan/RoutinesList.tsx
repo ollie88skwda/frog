@@ -80,7 +80,7 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
             {folders.length > 1 ? (
               <View>
                 <Text variant="label" tone="secondary" weight="semibold" style={{ minHeight: 32 }}>Folders</Text>
-                <DragList testPrefix="reorder-folder" items={folders.map((f) => ({ key: f.id, f }))} render={(it) => <Text variant="bodyStrong" style={{ paddingLeft: 12 }} numberOfLines={1}>{it.f.name}</Text>}
+                <DragList testPrefix="reorder-folder" items={folders.map((f) => ({ key: f.id, f }))} render={(it) => <Text variant="bodyStrong" style={{ paddingLeft: 12, flex: 1 }} numberOfLines={2}>{it.f.name}</Text>}
                   onReorder={(ids) => attempt(() => call("routine.reorderFolders", { ids }))} />
               </View>
             ) : null}
@@ -91,7 +91,7 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
                 <View key={g.id ?? "none"}>
                   <Text variant="label" tone="secondary" weight="semibold" style={{ minHeight: 32 }}>{g.name}</Text>
                   <DragList testPrefix={`reorder-routine-${g.id ?? "none"}`} items={list.map((r) => ({ key: r.routine.id, r }))}
-                    render={(it) => <Text variant="bodyStrong" style={{ paddingLeft: 12 }} numberOfLines={1}>{it.r.routine.name}</Text>}
+                    render={(it) => <Text variant="bodyStrong" style={{ paddingLeft: 12, flex: 1 }} numberOfLines={2}>{it.r.routine.name}</Text>}
                     onReorder={(ids) => attempt(() => call("routine.reorder", { ids }))} />
                 </View>
               );
@@ -100,7 +100,7 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
         ) : null}
         {!reorder && routines.length === 0 && folders.length === 0 ? (
           <>
-          <EmptyState title="No routines yet" body="Build one to start each workout with your lifts ready." action="Build a routine" onAction={() => router.push("/routines/new")} />
+          <EmptyState title="No routines yet" body="Build one to start each workout with your exercises ready." action="Build a routine" onAction={() => router.push("/routines/new")} />
           <ImportLink />
           </>
         ) : null}

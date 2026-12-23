@@ -36,7 +36,7 @@ export function ReportPromo({ now }: { now: number }) {
         <View key={p.id} testID={p.id} style={{ flexDirection: "row", alignItems: "center", backgroundColor: c.accentSoft, borderRadius: radius.lg, paddingLeft: 16 }}>
           <Pressable accessibilityRole="button" accessibilityLabel={p.label} onPress={() => router.push(p.to as never)} style={{ flex: 1, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12 }}>
             {p.icon}
-            <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>{p.label}</Text>
+            <Text variant="bodyStrong" style={{ flex: 1 }}>{p.label}</Text>
           </Pressable>
           <Pressable testID={`${p.id}-dismiss`} accessibilityRole="button" accessibilityLabel="Dismiss" onPress={() => { setPref(p.key, "1"); force((n) => n + 1); }} style={{ width: 48, height: 56, alignItems: "center", justifyContent: "center" }}>
             <X size={20} color={c.text2} />
