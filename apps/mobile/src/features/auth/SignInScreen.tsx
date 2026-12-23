@@ -8,7 +8,7 @@ import * as WebBrowser from "expo-web-browser";
 import { AppleAuthenticationButton, AppleAuthenticationButtonStyle, AppleAuthenticationButtonType } from "expo-apple-authentication";
 import { GoogleLogo } from "phosphor-react-native";
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { radius, useTheme } from "../../theme";
 import { Button, Text, TextField } from "../../ui";
@@ -31,7 +31,7 @@ function providers(clerk: unknown): { google: boolean; apple: boolean } {
 
 export function SignInScreen() {
   const { c, mode: scheme } = useTheme();
-  const passwordRef = useRef<{ focus(): void }>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
   const { top, bottom } = useSafeAreaInsets();
   const { t } = useVoice();
   const clerk = useClerk();
@@ -154,7 +154,7 @@ export function SignInScreen() {
           <TextField testID="auth-code" label="6-digit code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={8} autoFocus />
         )}
         {showPassword ? (
-          <TextField testID="auth-password" {...({ ref: passwordRef } as object)} label={step === "reset" || mode === "signUp" ? "New password (8 or more)" : "Password"} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false}
+          <TextField testID="auth-password" ref={passwordRef} label={step === "reset" || mode === "signUp" ? "New password (8 or more)" : "Password"} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false}
             autoComplete={mode === "signIn" ? "current-password" : "new-password"} textContentType={mode === "signIn" ? "password" : "newPassword"} returnKeyType="go" onSubmitEditing={canSubmit ? onSubmit : undefined} />
         ) : null}
 

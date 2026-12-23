@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { TextInput, View, type TextInputProps } from "react-native";
+import { useState, type Ref } from "react";
+import { TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
 import { fontFamily, useTheme } from "../theme";
 import { Text } from "./Text";
 
 /** The one place a line is allowed: the field underline (WCAG 1.4.11 contrast). */
-export function TextField({ label, error, ...p }: TextInputProps & { label: string; error?: string }) {
+export function TextField({ label, error, ...p }: TextInputProps & { label: string; error?: string; ref?: Ref<TextInputInstance> }) {
   const { c } = useTheme();
   const [focus, setFocus] = useState(false);
   return (

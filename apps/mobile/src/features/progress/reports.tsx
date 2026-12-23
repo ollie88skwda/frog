@@ -1,14 +1,17 @@
+import { useRouter } from "expo-router";
+import { CaretRight } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useEngine, type MonthlyReport, type YearReview } from "../../engine";
-import { Card, EmptyState, Page, Segmented, Text } from "../../ui";
+import { useTheme } from "../../theme";
+import { Card, EmptyState, Page, Row, Segmented, Text } from "../../ui";
 import { ArrowRow } from "../charts/ArrowRow";
 import { BarChart } from "../charts/BarChart";
 import { BodyHeatMap } from "../charts/BodyHeatMap";
 import { HBars } from "../charts/HBars";
-import { fmtNum, fmtVolume, MONTHS, monthLabel, shortDate } from "./format";
+import { fmtNum, fmtVolume, MONTHS, monthLabel } from "./format";
 import { neighbours, pickMonth } from "./logic";
-import { regionSetsOf, useProgress } from "./sections";
+import { regionSetsOf } from "./sections";
 
 type U = "kg" | "lb";
 
@@ -71,25 +74,9 @@ export function ReportsScreen({ initial, month: asked }: { initial: "month" | "y
               <YearBody year={year} units={units} />
             </>
           ) : null}
-          <Consistency />
         </>
       )}
     </Page>
-  );
-}
-
-/** Workouts per week over the last 12 weeks (was on Statistics). */
-function Consistency() {
-  const s = useEngine("stats.get", { weekOffset: 0 }).data;
-  const week = useProgress("overview", "12w").data?.tiles.find((t) => t.id === "sessions_7d");
-  if (!s || !s.consistency.length) return null;
-  const avg = s.consistency.reduce((a, w) => a + w.sessions, 0) / s.consistency.length;
-  return (
-    <Block title="Workouts per week" testID="stats-consistency">
-      {week ? <Text tone="secondary" testID="workouts-7d">{`${week.value} workout${week.value === "1" ? "" : "s"} in the last 7 days${week.delta == null ? "" : `, ${fmtNum(Number(week.value) - week.delta)} the 7 days before`}`}</Text> : null}
-      <BarChart testID="consistency-bars" label="Workouts per week" height={100} summary={{ value: `${fmtNum(avg)} a week`, label: `Last ${s.consistency.length} weeks` }}
-        bars={s.consistency.map((w) => ({ key: String(w.weekStart), v: w.sessions, label: `Week of ${shortDate(w.weekStart)}` }))} format={(v) => `${v} workout${v === 1 ? "" : "s"}`} />
-    </Block>
   );
 }
 
@@ -100,6 +87,8 @@ const share = (cur: MonthlyReport["muscleSets"], prev: MonthlyReport["muscleSets
 };
 
 function MonthlyBody({ month, units }: { month: string; units: U }) {
+  const { c } = useTheme();
+  const router = useRouter();
   const r = useEngine("report.monthly", { month }).data;
   if (!r) return null;
   if (r.sessions === 0) return <Text testID="monthly-empty" tone="secondary">No workouts logged in {monthLabel(month)}.</Text>;
@@ -118,9 +107,12 @@ function MonthlyBody({ month, units }: { month: string; units: U }) {
       </Block>
       {r.trend && r.trend.length > 1 ? <Trend trend={r.trend} units={units} /> : null}
       {days ? (
-        <Block title={`${days} training day${days === 1 ? "" : "s"}`} testID="monthly-calendar">
-          <Text tone="secondary">{`${monthLabel(month).split(" ")[0]} ${dates.join(", ")}`}</Text>
-        </Block>
+        <View testID="monthly-calendar">
+          <Card padded={false} style={{ paddingHorizontal: 16 }}>
+            <Row title={`${days} training day${days === 1 ? "" : "s"}`} sub={`${monthLabel(month).split(" ")[0]} ${dates.join(", ")}`}
+              right={<CaretRight size={18} color={c.text2} />} onPress={() => router.push({ pathname: "/calendar", params: { month } })} />
+          </Card>
+        </View>
       ) : null}
       <Block title="Muscle split" testID="monthly-distribution">
         {r.muscleSets.length ? <HBars testID="monthly-dist-chart" rows={share(r.muscleSets, r.prevMuscleSets, prevName)} format={(v) => `${Math.round(v)}%`} /> : <Text tone="secondary">No muscle data this month.</Text>}
