@@ -37,7 +37,9 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
     return m;
   }, [draft.sessions, draft.routines, exercises]);
 
-  const included = (s: ImportDraftSession) => !off.has(s.id);
+  // Nothing was read under it, so importing it would only leave an empty workout in History.
+  const empty = (s: ImportDraftSession) => !s.exercises.some((e) => e.sets.length > 0);
+  const included = (s: ImportDraftSession) => !off.has(s.id) && !empty(s);
   const chosen = draft.sessions.filter(included);
   const stats = draftStats({ ...draft, sessions: chosen });
   const names = new Set<string>();
@@ -101,9 +103,9 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
       {draft.sessions.map((s) => {
         const on = included(s);
         return (
-          <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Include ${s.title || dateText(s.startedAt)}`}
+          <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: empty(s) }} disabled={empty(s)} accessibilityLabel={`Include ${s.title || dateText(s.startedAt)}`}
             onPress={() => toggle(s.id)} testID="review-session-include"
-            style={{ minHeight: 56, padding: 12, borderRadius: radius.lg, backgroundColor: c.subtle, opacity: on ? 1 : 0.55, gap: 4 }}>
+            style={{ minHeight: 56, padding: 12, borderRadius: radius.lg, backgroundColor: c.subtle, opacity: on || empty(s) ? 1 : 0.55, gap: 4 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               {on ? <CheckSquare size={24} color={c.accentText} weight="fill" /> : <Square size={24} color={c.text2} />}
               <View style={{ flex: 1 }}>
@@ -120,13 +122,14 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
                 </Text>
               );
             })}
-            {s.flags.length > 0 ? <Text variant="label" tone="attn">{s.flags.join(" · ")}</Text> : null}
+            {empty(s) ? <Text testID="review-no-sets" variant="label" tone="attn">No sets found, so this will not be imported. Put each set on its own line, like 100 kg x 8.</Text> : null}
+            {!empty(s) && s.flags.length > 0 ? <Text variant="label" tone="attn">{s.flags.join(" · ")}</Text> : null}
           </Pressable>
         );
       })}
 
       {draft.routines.length > 0 ? <Text variant="label" tone="attn">{`${draft.routines.length} routine(s) found in the text are not imported on this version.`}</Text> : null}
-      {draft.unparsed.length > 0 ? <Text variant="label" tone="secondary">{`${draft.unparsed.length} lines not used`}</Text> : null}
+      {draft.unparsed.length > 0 ? <Text variant="label" tone="secondary">{`${count(draft.unparsed.length, "line")} not used`}</Text> : null}
       {draft.sessions.length === 0 ? <Text tone="secondary">Nothing readable in there. Try the paste box with one workout, or check the file.</Text> : null}
       {error ? <Text testID="review-error" tone="danger" variant="label">{error}</Text> : null}
 

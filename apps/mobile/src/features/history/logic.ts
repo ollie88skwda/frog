@@ -49,6 +49,12 @@ export function wrapTitle(title: string, max = 18): string[] {
   return cut > 0 ? [title.slice(0, cut), clip(title.slice(cut + 1))] : [`${title.slice(0, max - 1)}-`, clip(title.slice(max - 1))];
 }
 
+/** Font size at which the longest title line fits `width`. Capitals are wider than small letters. */
+export function titleSize(lines: string[], width: number, max = 104): number {
+  const ems = Math.max(...lines.map((l) => [...l].reduce((n, ch) => n + (/[A-Z—…]/.test(ch) ? 0.78 : 0.56), 0)), 1);
+  return Math.min(max, Math.floor(width / ems));
+}
+
 /** A share card line that fits the image: the name is shortened, never the number after it. */
 export function fitLine(line: string, max = 40): string {
   if (line.length <= max) return line;

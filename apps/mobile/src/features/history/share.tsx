@@ -6,7 +6,7 @@ import Svg, { G, Path, Rect, Text as SvgText } from "react-native-svg";
 import type { ShareCard } from "../../engine/types";
 import { day, fontFamily, night } from "../../theme";
 import { FROG_BODY, FROG_GLINT, FROG_H, FROG_INK, FROG_TRANSFORM, FROG_W } from "./frog-mark";
-import { fitLine, wrapTitle } from "./logic";
+import { fitLine, titleSize, wrapTitle } from "./logic";
 
 export type Ground = "day" | "night" | "fern";
 export const GROUNDS: { value: Ground; label: string }[] = [{ value: "day", label: "Paper" }, { value: "night", label: "Night" }, { value: "fern", label: "Fern" }];
@@ -36,7 +36,7 @@ export function ShareCardSvg({ card, ground, width, svgRef }: { card: ShareCard;
       </G>
       <SvgText x={204} y={124} fontSize={44} fontFamily={fontFamily.semibold} fill={k.fg}>Frog</SvgText>
       {title.map((t, i) => (
-        <SvgText key={t} x={72} y={330 - (title.length - 1 - i) * 110} fontSize={104} fontFamily={fontFamily.bold} fill={k.fg}>{t}</SvgText>
+        <SvgText key={t} x={72} y={330 - (title.length - 1 - i) * 110} fontSize={titleSize(title, W - 144)} fontFamily={fontFamily.bold} fill={k.fg}>{t}</SvgText>
       ))}
       {stats.map((s, i) => {
         const x = 72 + (i % 2) * 480, y = 420 + Math.floor(i / 2) * 210;

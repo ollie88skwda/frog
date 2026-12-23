@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { fmtDuration, localDateKey, noonOf, setLine } from "./format";
-import { canLogOn, fitLine, movedTimes, retroStart, rowTarget, setPatch, monthParam, wrapTitle } from "./logic";
+import { canLogOn, fitLine, movedTimes, retroStart, rowTarget, setPatch, monthParam, titleSize, wrapTitle } from "./logic";
 
 const H = 3_600_000, D = 24 * H;
 const now = new Date(2026, 11, 23, 9, 0).getTime();
@@ -54,6 +54,11 @@ test("a long share title wraps to two lines instead of being cut", () => {
   expect(wrapTitle("Legs")).toEqual(["Legs"]);
   expect(wrapTitle("Upper Body Hypertrophy")).toEqual(["Upper Body", "Hypertrophy"]);
   expect(wrapTitle("Upper Body Hypertrophy and Arms Day").length).toBe(2);
+});
+test("a share title shrinks to stay inside the card", () => {
+  expect(titleSize(["Legs"], 936)).toBe(104);
+  // At 104 this one was drawn about 978 wide, past the 936 the card allows.
+  expect(titleSize(["Lower B — Deadlift"], 936)).toBeLessThan(Math.floor((104 * 936) / 978));
 });
 test("a long share line keeps its number", () => {
   expect(fitLine("Squat · 140 kg")).toBe("Squat · 140 kg");
