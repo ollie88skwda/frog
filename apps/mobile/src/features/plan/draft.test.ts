@@ -2,7 +2,7 @@
 import { expect, mock, test } from "bun:test";
 
 mock.module("../../engine", () => ({ useEngine: () => ({}) }));
-const { draftFromDetail, newSet, toInput } = await import("./draft");
+const { draftFromDetail, newSet, suggestName, toInput } = await import("./draft");
 
 const set = (id: string, setNo: number, x: object = {}) => ({
   id,
@@ -103,4 +103,8 @@ test("an edited field saves what was typed, the fields beside it stay as stored"
   });
   expect(e.sets[1]).toMatchObject({ setNo: 1, targetWeightKg: 45.359 });
   expect(e).toMatchObject({ restSec: 180, supersetGroup: 2, repClass: "main" });
+});
+test("an unnamed routine is named after its lifts", () => {
+  const n = (...names: string[]) => suggestName(names.map((name) => ({ name })));
+  expect([n("Squat"), n("Squat", "Row"), n("Squat", "Row", "Dip", "Curl"), n()]).toEqual(["Squat", "Squat and Row", "Squat, Row and 2 more", "New routine"]);
 });

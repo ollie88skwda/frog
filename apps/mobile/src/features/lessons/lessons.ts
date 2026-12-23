@@ -3,10 +3,10 @@ export type Lesson = { title: string; body: string[]; citations?: string[] };
 
 export const LESSONS = {
   rir: {
-    title: "Reps left",
+    title: "Reps to spare",
     body: [
-      "Reps you could still do. 0 = failure: max stimulus, most fatigue.",
-      "1–2 reps left: similar gains, less fatigue.",
+      "How many more reps you could have done when you stopped. 0 = failure: max stimulus, most fatigue.",
+      "1–2 to spare: similar gains, less fatigue.",
       "Beginner? Go near failure to learn what failure feels like. Intermediate+? Stay at 1–2.",
     ],
   },

@@ -6,6 +6,6 @@ test("shared engine text reads in plain words", () => {
   expect(plainWords("Best session volume")).toBe("Best workout volume");
   expect(plainWords("log 2 more session(s) for a trend")).toBe("log 2 more workouts for a trend");
   expect(plainWords("No new best e1RM in the last 6 of 12 comparable sessions")).toBe("No new best estimated max in the last 6 of 12 comparable workouts");
-  expect(plainWords("your RIR is far from the plan")).toBe("your reps left is far from the plan");
+  expect(plainWords("your RIR is far from the plan")).toBe("your reps to spare is far from the plan");
   expect(plainWords("Obsession Press")).toBe("Obsession Press");
 });

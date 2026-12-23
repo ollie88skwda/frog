@@ -44,10 +44,10 @@ export function useProgress<S extends "overview" | "strength" | "lab">(segment: 
 
 /** Where each tile drills to, and the web's explanation behind its "i" (web progress/sections.tsx). */
 const TILE: Record<string, { go?: string; info: string[] }> = {
-  hard_sets_7d: { go: "volume", info: ["Sets that were close to your limit, plus sets with no reps left logged, compared with the 7 days before. Warm-ups never count."] },
+  hard_sets_7d: { go: "volume", info: ["Sets that were close to your limit, plus sets with no reps to spare logged, compared with the 7 days before. Warm-ups never count."] },
   sessions_7d: { info: ["Workouts logged in the last 7 days, compared with the 7 before."] },
   lifts_progressing: { go: "strength", info: ["A best guess per lift, with a confidence percentage that rises as you log more workouts with each lift."] },
-  rir_logged: { go: "effort", info: ["How many of your sets have reps left filled in."] },
+  rir_logged: { go: "effort", info: ["How many of your sets have reps to spare filled in."] },
   bodyweight: { go: "body", info: ["Mean of your weigh-ins in the last 7 days, with the weekly rate of change. The average needs 4 weigh-ins."] },
   streak_weeks: { go: "lab", info: ["Consecutive weeks (Sunday start) with at least one workout."] },
 };
@@ -157,7 +157,7 @@ export function Volume({ range }: { range: ProgressRange }) {
         </Card>
       )}
       <Sheet visible={note} onClose={() => setNote(false)} title="Sets not fully counted">
-        {data.notCounted && data.notCounted.noRirSets > 0 ? <Text>{Math.round(data.notCounted.noRirSets)} sets had no reps left filled in, so they count as hard.</Text> : null}
+        {data.notCounted && data.notCounted.noRirSets > 0 ? <Text>{Math.round(data.notCounted.noRirSets)} sets had no reps to spare filled in, so they count as hard.</Text> : null}
         {data.notCounted && data.notCounted.unmapped > 0 ? <Text>{Math.round(data.notCounted.unmapped)} sets on exercises with no muscle map are not shown.</Text> : null}
         <Button label="Close" kind="ghost" onPress={() => setNote(false)} />
       </Sheet>
@@ -179,8 +179,8 @@ export function Effort({ range }: { range: ProgressRange }) {
   if (!data) return null;
   return (
     <View style={{ gap: 12 }}>
-      <Text tone="secondary" testID="effort-coverage">{data.coverage == null ? "No sets in this time." : `You filled in reps left on ${Math.round(data.coverage * 100)}% of ${data.n} sets. Below: the last set of each recent workout, oldest first.`}</Text>
-      {data.lifts.length === 0 ? <EmptyState title="Nothing to show" body="Fill in Reps left when you log a set and it shows here." /> : (
+      <Text tone="secondary" testID="effort-coverage">{data.coverage == null ? "No sets in this time." : `You filled in reps to spare on ${Math.round(data.coverage * 100)}% of ${data.n} sets. Below: the last set of each recent workout, oldest first.`}</Text>
+      {data.lifts.length === 0 ? <EmptyState title="Nothing to show" body="Fill in To spare when you log a set and it shows here." /> : (
         <Card padded={false} style={{ paddingHorizontal: 16 }}>
           {data.lifts.map((l) => (
             <Row key={l.exerciseId} title={l.name} right={
@@ -188,7 +188,7 @@ export function Effort({ range }: { range: ProgressRange }) {
           ))}
         </Card>
       )}
-      <Text variant="caption" tone="secondary">Reps left is your own guess, give or take 1. "–" means not logged.</Text>
+      <Text variant="caption" tone="secondary">Reps to spare is your own guess, give or take 1. "–" means not logged.</Text>
     </View>
   );
 }
@@ -204,12 +204,12 @@ export function Body({ units }: { units: Units }) {
   const last = bw[bw.length - 1]?.v ?? null;
   return (
     <View style={{ gap: 12 }}>
-      <Card>
+      {bw.length > 1 ? <Card>
         <Text variant="label" tone="secondary" style={{ marginBottom: 8 }}>Bodyweight</Text>
         <LineChart testID="progress-chart-2" label="Bodyweight" points={bw.map((p) => ({ t: p.t, v: units.weight === "lb" ? p.v * 2.20462262 : p.v }))} format={(v) => `${Math.round(v * 10) / 10} ${units.weight}`} />
-      </Card>
+      </Card> : null}
       <Card padded={false} style={{ paddingHorizontal: 16 }}>
-        <SparkRow title="Bodyweight" sub={bw.length < 2 ? "need 2 entries" : `${bw.length} entries`} points={values(bw).slice(-20)} value={last == null ? "–" : `${fmtWeight(last, units.weight, 0.1)} ${units.weight}`} />
+        {bw.length > 1 ? null : <SparkRow title="Bodyweight" sub="need 2 entries" points={values(bw)} value={last == null ? "–" : `${fmtWeight(last, units.weight, 0.1)} ${units.weight}`} />}
         {([["waistCm", "Waist"], ["chestCm", "Chest"], ["bicepLCm", "Biceps"], ["thighLCm", "Thigh"]] as const).map(([k, label]) => {
           const pts = girth(k);
           return <SparkRow key={k} title={label} sub={pts.length < 2 ? "need 2 entries" : `${pts.length} entries`} points={pts.slice(-20)} value={pts.length ? `${units.measurement === "in" ? Math.round((pts[pts.length - 1]! / 2.54) * 10) / 10 : pts[pts.length - 1]} ${units.measurement}` : "–"} />;

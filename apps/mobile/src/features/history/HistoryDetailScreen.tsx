@@ -10,7 +10,7 @@ import { useCall, useEngine, useEngineInstance, type EngineError, type HistoryDe
 import { radius, useTheme } from "../../theme";
 import { Button, Card, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast, ListName } from "../../ui";
 import { ExercisePicker } from "../library/Picker";
-import { displayWeight, fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, unitLabel } from "./format";
+import { displayWeight, fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, unitLabel, setsDone } from "./format";
 import { useMediaUrl } from "../media/useMediaUrl";
 import { openSession } from "./nav";
 import { repsLeft } from "../session/model";
@@ -139,27 +139,16 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
 
       <Photos d={d} edit={edit} />
 
-      {d.vsPlan && d.vsPlan.length > 0 ? (
-        <Card>
-          <Text variant="heading">Done against the plan</Text>
-          {d.vsPlan.map((r) => (
-            <Text key={r.exerciseName} variant="label" tone="secondary" style={{ fontVariant: ["tabular-nums"], minHeight: 28 }}>
-              {r.exerciseName}: {r.doneSets}{r.plannedSets != null ? ` of ${r.plannedSets}` : ""} sets{r.topLoadKg != null ? ` · top ${displayWeight(r.topLoadKg, u)}\u00a0${unitLabel(u)}` : ""}
-            </Text>
-          ))}
-        </Card>
-      ) : null}
-
       <View style={{ gap: 12 }}>
-        {d.blocks.map((b) => (
+        {d.blocks.map((b, bi) => (
           <Card key={b.id} padded={false}>
             <View style={{ padding: 16, paddingBottom: 8, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <ListName variant="heading" style={{ flex: 1 }}>{b.exercise.name}</ListName>
               {edit ? <IconButton testID={`block-remove-${b.id}`} icon={Trash} label={`Remove ${b.exercise.name}`} onPress={() => setRmBlock(b.id)} />
-                : <Text variant="label" tone="secondary">{workCount(b.sets)} {workCount(b.sets) === 1 ? "set" : "sets"}</Text>}
+                : <Text variant="label" tone="secondary">{b.sets.length === 0 ? "Skipped" : setsDone(workCount(b.sets), d.vsPlan?.[bi]?.plannedSets)}</Text>}
             </View>
             {b.prs.length > 0 ? <Text variant="label" tone="accent" style={{ paddingHorizontal: 16 }}>{b.prs.map((p) => plainWords(p.label)).join(" · ")}</Text> : null}
-            {b.sets.length === 0 ? <Text tone="secondary" style={{ padding: 16 }}>No sets logged.</Text> : b.sets.map((set) => { const n = [...new Set(b.sets.filter((x) => x.setType !== "warmup").map((x) => x.setNo))].sort((a, z) => a - z).indexOf(set.setNo) + 1; return (
+            {b.sets.map((set) => { const n = [...new Set(b.sets.filter((x) => x.setType !== "warmup").map((x) => x.setNo))].sort((a, z) => a - z).indexOf(set.setNo) + 1; return (
               <Pressable key={set.id} testID={edit ? `set-edit-${set.id}` : undefined} disabled={!edit} onPress={() => setSetSheet({ set, n })} accessibilityRole={edit ? "button" : undefined}
                 accessibilityLabel={`${set.setType === "warmup" ? "Warm-up" : `Set ${n}`}${set.side ? ` ${set.side}` : ""}, ${setLine(set, u)}${set.rir != null ? `, ${repsLeft(set.rir)}` : ""}${edit ? ". Edit" : ""}`}
                 style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, backgroundColor: edit && pressed ? c.hover : "transparent" })}>

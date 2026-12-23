@@ -83,7 +83,7 @@ private struct RirRow: View {
   var body: some View {
     let p = Pal(scheme: cs)
     HStack(spacing: 8) {
-      Text(rir.map { "Reps left \($0)" } ?? "Reps left –").font(.system(size: 17, weight: .bold)).monospacedDigit().foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.8)
+      Text(rir.map { "\($0) to spare" } ?? "To spare –").font(.system(size: 17, weight: .bold)).monospacedDigit().foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.8)
         .accessibilityIdentifier("widget-rir")
       Spacer(minLength: 4)
       StepButton(field: "rir", direction: -1)
@@ -272,7 +272,7 @@ struct WorkoutWidgetView: View {
           .accessibilityIdentifier("widget-exercise")
         Text(c.value).font(.system(size: 28, weight: .bold)).monospacedDigit().foregroundStyle(p.text).minimumScaleFactor(0.6).lineLimit(1)
           .accessibilityIdentifier("widget-weight-reps")
-        if let r = c.rir { Text("\(r) left").font(.system(size: 17, weight: .bold)).monospacedDigit().foregroundStyle(p.text2).accessibilityIdentifier("widget-rir") }
+        if let r = c.rir { Text("\(r) to spare").font(.system(size: 17, weight: .bold)).monospacedDigit().foregroundStyle(p.text2).accessibilityIdentifier("widget-rir") }
         Spacer(minLength: 0)
         LogButton(title: "Log", height: 44)
       }
@@ -286,7 +286,7 @@ struct WorkoutWidgetView: View {
       HStack(spacing: 6) {
         VStack(alignment: .leading, spacing: 0) {
           Text(c.exercise).font(.system(size: 13, weight: .bold)).lineLimit(1).accessibilityIdentifier("widget-exercise")
-          Text(c.rir.map { "\(c.value) · \($0) left" } ?? c.value).font(.system(size: 15, weight: .semibold)).monospacedDigit().accessibilityIdentifier("widget-weight-reps")
+          Text(c.rir.map { "\(c.value) · \($0) to spare" } ?? c.value).font(.system(size: 15, weight: .semibold)).monospacedDigit().accessibilityIdentifier("widget-weight-reps")
         }
         Spacer(minLength: 0)
         if c.supported {

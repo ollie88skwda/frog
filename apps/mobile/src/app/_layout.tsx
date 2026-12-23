@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { BootGate, FrogProviders } from "../boot";
+import { BootWait } from "../features/auth/BootWait";
 import { AccountMismatch, SignedOutPlaceholder } from "../features/auth/SignedOutPlaceholder";
 import { savedMode } from "../features/settings/device-prefs";
 import { ThemeProvider, useAppFonts, useTheme } from "../theme";
@@ -43,7 +44,7 @@ export default function Root() {
           {/* B2: FrogProviders boots the engine synchronously; Clerk loads in parallel and never gates tabs when local data exists. */}
           <FrogProviders>
             <ToastProvider>
-              <BootGate signedOut={<SignedOutPlaceholder />} mismatch={<AccountMismatch />}>
+              <BootGate loading={<BootWait />} signedOut={<SignedOutPlaceholder />} mismatch={<AccountMismatch />}>
                 <Shell />
               </BootGate>
             </ToastProvider>

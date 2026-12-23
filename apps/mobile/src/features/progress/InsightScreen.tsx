@@ -10,7 +10,7 @@ import { Body, Coach, Effort, Lab, RANGES, Strength, Volume } from "./sections";
 /** The web's "About <section>" text (screens/progress.tsx). */
 const INFO: Partial<Record<Insight, string[]>> = {
   strength: [
-    "Estimated max is the most you could probably lift once, worked out from sets of 10 reps or fewer (Brzycki formula, counting reps left).",
+    "Estimated max is the most you could probably lift once, worked out from sets of 10 reps or fewer (Brzycki formula, counting reps to spare).",
     "A change under 10% reads as normal swing.",
     "Every verdict is a best guess with a confidence percentage that rises as you log more workouts with the lift. Tap a lift for what would raise it.",
   ],
@@ -19,8 +19,7 @@ const INFO: Partial<Record<Insight, string[]>> = {
     "Tap a muscle for its own confidence number and the lifts behind it.",
   ],
   effort: [
-    "Reps left is how many more you could have done. It is your own guess, give or take 1.",
-    'Each lift shows reps left on the last set of each workout, oldest first. "–" means not logged.',
+    "Reps to spare is how many more you could have done when you stopped.",
   ],
   lab: [
     "Correlation, not causation: each finding compares your top sets on high and low days of a condition.",

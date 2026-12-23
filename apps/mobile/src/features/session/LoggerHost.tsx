@@ -37,6 +37,8 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   const du = view.units.distance;
   const uni = blk.exercise.laterality === "unilateral";
   const [firstPref] = usePref(PREF.firstSide, "left");
+  const [spare, setSpare] = usePref("spare-explained", "0");
+  const spareSeen = Number(spare) || 0;
   const firstSide = firstPref === "right" ? "right" : "left";
   const { side, setNo: sideNo } = edit ? { side: edit.side, setNo: edit.setNo } : warmHead ? { side: null, setNo: null } : nextSide(blk, uni, firstSide);
   const warm = edit ? edit.setType === "warmup" : !!warmHead;
@@ -104,6 +106,7 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
         onError(null);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         clearDraft();
+        if (spareSeen < 3) setSpare(String(spareSeen + 1));
         setFresh(res.block);
         setSlot({ key: "", v: {} });
         setState("peek");
@@ -134,7 +137,7 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
     <>
     <TextScaleCap value={1.2}>
     <Logger
-      extra={extra && !edit} note={edit ? edit.note ?? "" : note} onNote={() => setNoteOpen(true)}
+      explain={!edit && !w && spareSeen < 3} extra={extra && !edit} note={edit ? edit.note ?? "" : note} onNote={() => setNoteOpen(true)}
       exercise={blk.exercise.name} setLabel={setLabel} side={side === "left" ? "Left" : side === "right" ? "Right" : undefined}
       kind={w ? "warmup" : fields.includes("time") && !fields.includes("reps") ? "timed" : fields.includes("distance") ? "distance" : "work"}
       fields={fields} values={values} unit={unit} distanceUnit={du} rirSource={edit ? null : blk.prefill.rirSource ?? null} rirPlan={rirP}

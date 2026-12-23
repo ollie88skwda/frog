@@ -107,7 +107,8 @@ export function buildItems(list: ExerciseListItem[], active: boolean, group: Gro
   }
   if (active) return sorted.map((ex) => ({ kind: "ex", key: ex.id, ex }));
   const recent = list.filter((e) => e.recentRank != null).sort((a, b) => a.recentRank! - b.recentRank!).slice(0, 8);
-  const fav = sorted.filter((e) => e.favorite);
+  // a favourite already under Recent is not listed again right below it
+  const fav = sorted.filter((e) => e.favorite && !recent.includes(e));
   const out: Item[] = [];
   if (recent.length) { out.push({ kind: "hdr", key: "h-recent", title: "Recent" }); recent.forEach((ex) => out.push({ kind: "ex", key: `r-${ex.id}`, ex })); }
   if (fav.length) { out.push({ kind: "hdr", key: "h-fav", title: "Favorites" }); fav.forEach((ex) => out.push({ kind: "ex", key: `f-${ex.id}`, ex })); }

@@ -41,3 +41,11 @@ export function daysAgo(ms: Ms, now = Date.now()): string {
 export const range = (a: number | null, b: number | null) => (a == null ? "" : b == null || b === a ? `${a}` : `${a}-${b}`);
 export const setLine = (s: { weightKg: number | null; reps: number | null }, u: WeightUnit) =>
   `${s.weightKg == null ? "BW" : `${displayWeight(s.weightKg, u)}`} × ${s.reps ?? "–"}`;
+/** 1st, 2nd, 3rd, 11th, 82nd */
+export function nth(n: number): string {
+  const t = n % 100;
+  return `${n}${t > 10 && t < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
+}
+/** "2 of 3 sets"; without a plan, or with more done than planned, just "4 sets". */
+export const setsDone = (done: number, planned: number | null | undefined) =>
+  planned != null && planned > done ? `${done} of ${planned} sets` : `${done} ${done === 1 ? "set" : "sets"}`;

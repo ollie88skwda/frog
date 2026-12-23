@@ -62,7 +62,8 @@ function Session({ view }: { view: SessionView }) {
   const call = useCall();
   const toast = useToast();
   const { top, bottom } = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  const big = fontScale > 1.3;
   const compact = height < 740;
   const sid = view.session.id;
   const blocks = view.blocks;
@@ -334,7 +335,7 @@ function Session({ view }: { view: SessionView }) {
       <GestureDetector gesture={swipe}>
         <View style={{ flex: 1 }} collapsable={false}>
           <View style={{ paddingHorizontal: gutter, paddingTop: compact ? 12 : 20, paddingBottom: 12, gap: 8 }}>
-            <TitleName testID="session-exercise-title">{block.exercise.name}</TitleName>
+            <TitleName testID="session-exercise-title" lines={big ? 5 : 3}>{block.exercise.name}</TitleName>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               {goal ? (
                 <Pressable testID="session-goal" accessibilityRole="button" accessibilityLabel={`${goal}. Why this goal`} disabled={!why} onPress={() => setSheet("why")} style={{ flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4 }}>

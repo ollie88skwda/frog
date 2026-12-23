@@ -18,7 +18,7 @@ export const REP_PRESETS: { label: string; min: number; max: number }[] = [
   { label: "4-8 reps", min: 4, max: 8 }, { label: "6-10 reps", min: 6, max: 10 }, { label: "8-12 reps", min: 8, max: 12 }, { label: "10-15 reps", min: 10, max: 15 }, { label: "12-20 reps", min: 12, max: 20 },
 ];
 export const RIR_PRESETS: { label: string; min: number; max: number }[] = [
-  { label: "0 left (to failure)", min: 0, max: 0 }, { label: "0-1 left", min: 0, max: 1 }, { label: "1-2 left", min: 1, max: 2 }, { label: "1-3 left", min: 1, max: 3 }, { label: "2-3 left", min: 2, max: 3 },
+  { label: "0 to spare (failure)", min: 0, max: 0 }, { label: "0-1 to spare", min: 0, max: 1 }, { label: "1-2 to spare", min: 1, max: 2 }, { label: "1-3 to spare", min: 1, max: 3 }, { label: "2-3 to spare", min: 2, max: 3 },
 ];
 
 export function newSet(from: Partial<DSet> | null, lat: Laterality): DSet {
@@ -50,10 +50,17 @@ export function draftFromDetail(d: RoutineDetail, u: WeightUnit, info: (id: stri
   });
 }
 
+/** What an unnamed routine is saved as, from its lifts: "Bench Press, Barbell Row and 2 more". */
+export function suggestName(exs: { name: string }[]): string {
+  const n = [...new Set(exs.map((e) => e.name))];
+  if (n.length < 3) return n.join(" and ") || "New routine";
+  return `${n[0]}, ${n[1]} and ${n.length - 2} more`;
+}
+
 /** Draft -> engine input (inventory "Save routine input mapping"): fields nulled when the type lacks them; inverted RIR range dropped. */
 export function toInput(name: string, folderId: string | null, note: string, exs: DEx[], u: WeightUnit): NewRoutineInput {
   return {
-    name: name.trim() || "Untitled routine", folderId, description: note.trim() || null,
+    name: name.trim() || suggestName(exs), folderId, description: note.trim() || null,
     exercises: exs.map((e, i) => {
       const f = fieldsOf(e.type);
       // keep the stored numbering (web counts from 0, generated programs from 1)

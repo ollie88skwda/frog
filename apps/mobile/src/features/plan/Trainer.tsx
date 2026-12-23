@@ -105,7 +105,7 @@ export function TrainerScreen() {
               <Text variant="label" tone="secondary">{bw[bw.length - 1]!.v - bw[0]!.v >= 0 ? "+" : ""}{fmtWeight(Math.abs(bw[bw.length - 1]!.v - bw[0]!.v), u)} over {bw.length} weigh-ins</Text>
             </Block>
           ) : null}
-          {prog && prog.segment === "overview" && prog.muscleSets.length ? (
+          {prog && prog.segment === "overview" && prog.muscleSets.length && !t.report?.regionSets.length ? (
             <Block testID="trainer-sets-region">
               <Text variant="caption" tone="secondary">SETS THIS WEEK</Text>
               {prog.muscleSets.slice(0, 6).map((m) => (

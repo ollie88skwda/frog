@@ -50,7 +50,7 @@ export function SettingsScreen() {
     <SubPage title="Settings" testID="screen-settings">
       <SyncRetryRow />
       <NavGroup title="Training">
-        <NavItem testID="settings-open-units" icon={Scales} title={TITLES.units} value={`${prefs.weightUnit}, ${setting === "device" ? "auto" : setting}`} onPress={() => open("units")} />
+        <NavItem testID="settings-open-units" icon={Scales} title={TITLES.units} value={`${prefs.weightUnit === "lb" ? "Pounds" : "Kilos"}${setting === "device" ? "" : setting === "day" ? ", Day" : ", Night"}`} onPress={() => open("units")} />
         <NavItem testID="settings-open-workout" icon={Barbell} title={TITLES.workout} sub="Rest, lock screen, warm-ups" onPress={() => open("workout")} />
         <NavItem testID="settings-open-coach" icon={Lightbulb} title={TITLES.coach} value={prefs.coachEnabled ? "On" : "Off"} onPress={() => open("coach")} />
         <NavItem testID="settings-open-notifications" icon={Bell} title={TITLES.notifications} onPress={() => open("notifications")} />
@@ -87,7 +87,7 @@ export function SettingsSection({ section }: { section: SectionKey }) {
 
 function UnitsAndDisplay() {
   const toast = useToast();
-  const { t, register, setRegister } = useVoice();
+  const { register, setRegister } = useVoice();
   const { prefs, update } = useUserPrefs();
   const { setting, setSetting } = useTheme();
   const safe = (fn: () => void) => { try { fn(); } catch (e) { toast(errMsg(e)); } };
@@ -111,10 +111,8 @@ function UnitsAndDisplay() {
           </Field>
         </Section>
 
-        <Section title="Voice" hint={t("How the app talks. The numbers never change.", "How the frog talks. The numbers never change.")}>
-          <Field label="How Frog talks">
+        <Section title="How Frog talks" hint="The numbers never change.">
             <SegBar prefix="settings-voice" value={register} onChange={(v: Register) => setRegister(v)} options={[{ value: "human", label: "Human" }, { value: "frog", label: "Frog" }, { value: "ultra", label: "Ultrafrog" }]} />
-          </Field>
         </Section>
     </>
   );

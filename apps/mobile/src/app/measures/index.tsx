@@ -96,6 +96,7 @@ export default function Measures() {
           <Button testID="measure-photo-add" label={entry?.photoPath ? "Replace photo" : "Add progress photo"} kind="ghost" icon={<Camera size={20} color={c.text} />} onPress={() => void addPhoto()} />
         </Card>
         <View testID="measure-add" accessibilityLabel="Entries save as you type" accessible><Text variant="caption" tone="secondary">Values save when you leave a field.</Text></View>
+        {rows.length ? <>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ marginHorizontal: -20, flexGrow: 0 }}>
           {METRICS.map((m) => <Chip key={m.key} label={m.chip} selected={m.key === metric} onPress={() => setMetric(m.key)} />)}
         </ScrollView>
@@ -103,6 +104,7 @@ export default function Measures() {
           <Text variant="label" tone="secondary" style={{ marginBottom: 8 }}>{def.label}</Text>
           {pts.length === 0 ? <Text tone="secondary">No data yet. Log a value above.</Text> : <LineChart testID="progress-chart-measure" label={def.label} points={pts} format={fmt} />}
         </Card>
+        </> : null}
         <Card padded={false} style={{ paddingHorizontal: 16 }}>
           {rows.length === 0 ? <EmptyState title="No entries yet" body="Log a value above." /> : rows.slice(0, 30).map((m) => (
             <Row key={m.id} title={formatDay(m.measuredOn)} sub={METRICS.filter((d) => m[d.key] != null).slice(0, 3).map((d) => `${d.chip} ${toDisp(m[d.key], d.kind, units)}`).join(" · ") || "Photo only"}

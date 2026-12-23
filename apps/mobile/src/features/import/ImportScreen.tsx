@@ -184,9 +184,10 @@ export function ImportScreen() {
       <Card style={{ gap: 12 }}>
         <Text variant="heading">Paste text</Text>
         <Text variant="label" tone="secondary">Paste a workout from any app or your notes. On iPhone, press and hold text in a screenshot and tap Copy (Live Text), then paste it here.</Text>
+        <Text variant="label" tone="secondary">One lift per line, its sets below it: &ldquo;Bench Press&rdquo;, then &ldquo;100 kg x 8&rdquo;.</Text>
         <TextInput
           testID="import-text" onFocus={() => { typing.current = true; }} onBlur={() => { typing.current = false; }} accessibilityLabel="Workout text" multiline value={text} onChangeText={setText}
-          placeholder={"Push day\nNov 12, 2026\nBench Press\n1  100 kg x 8\n2  100 kg x 7"} placeholderTextColor={c.text2} autoCapitalize="none" autoCorrect={false}
+          placeholder="Paste here" placeholderTextColor={c.text2} autoCapitalize="none" autoCorrect={false}
           style={{ minHeight: 112, textAlignVertical: "top", backgroundColor: c.bg, color: c.text, borderRadius: radius.md, padding: 12, fontSize: 14, fontFamily: fontFamily.regular }}
         />
         <Button label="Read text" kind="ghost" full disabled={!text.trim()} onPress={readText} testID="import-read-text" />

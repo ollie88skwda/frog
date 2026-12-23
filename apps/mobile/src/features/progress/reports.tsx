@@ -142,7 +142,7 @@ export function YearBody({ year, units }: { year: number; units: "kg" | "lb" }) 
       </Slide>
       <Slide title="Longest streak" testID="year-streak">
         <Text variant="numLg">{r.streakWeeks} wk{r.streakWeeks === 1 ? "" : "s"}</Text>
-        <Text tone="secondary">Consecutive weeks with at least one session.</Text>
+        <Text tone="secondary">Consecutive weeks with at least one workout.</Text>
       </Slide>
     </View>
   );

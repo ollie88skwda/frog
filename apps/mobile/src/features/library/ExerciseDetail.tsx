@@ -9,6 +9,7 @@ import { View } from "react-native";
 import { useCall, useEngine, type ExerciseDetailView } from "../../engine";
 import { LineChart } from "../charts/LineChart";
 import { Chip, Dialog, EmptyState, IconButton, Segmented, Sheet, Text, useToast } from "../../ui";
+import { displayWeight } from "../history/format";
 import { fmtWeight, useWeightUnit } from "../plan/format";
 import { Page } from "../plan/Page";
 import { Block, MenuRow, Switch2, useAttempt } from "../plan/parts";
@@ -34,11 +35,12 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
   const mediaUrl = useEngine("media.url", { path: d?.exercise.mediaPath ?? "" }).data ?? null;
   const series = useMemo(() => {
     if (!d) return [];
-    if (metric === "e1rm") return d.e1rmSeries.map((p) => ({ t: p.t, v: u === "lb" ? p.kg * 2.2046226 : p.kg }));
+    // Rounded like the records below it, so the same lift never shows two numbers.
+    if (metric === "e1rm") return d.e1rmSeries.map((p) => ({ t: p.t, v: displayWeight(p.kg, u) }));
     if (metric === "volume") return d.volumeSeries.map((p) => ({ t: p.t, v: u === "lb" ? p.kg * 2.2046226 : p.kg }));
     const pts = d.history.slice().reverse().map((h) => {
       const vals = h.sets.map((s) => (metric === "weight" ? s.weightKg : s.reps)).filter((x): x is number => x != null);
-      return vals.length ? { t: h.startedAt, v: Math.max(...vals) * (metric === "weight" && u === "lb" ? 2.2046226 : 1) } : null;
+      return vals.length ? { t: h.startedAt, v: metric === "weight" ? displayWeight(Math.max(...vals), u) : Math.max(...vals) } : null;
     });
     return pts.filter((x): x is { t: number; v: number } => x != null);
   }, [d, metric, u]);

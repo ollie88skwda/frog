@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { CaretDown, Play, Plus } from "phosphor-react-native";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useCall, useEngine, useSyncStatus, type EngineError, type Json } from "../../engine";
 import { TAB_BAR_CLEAR, radius, useTheme } from "../../theme";
 import { Button, Card, EmptyState, Header, NavGroup, ListName, NavItem, SectionHeader, Skeleton, Text, TitleName } from "../../ui";
@@ -18,6 +18,7 @@ const errText = (e: unknown) => (e as EngineError | undefined)?.message ?? "Some
 export function TodayScreen() {
   const { c } = useTheme();
   const router = useRouter();
+  const big = useWindowDimensions().fontScale > 1.3;
   const call = useCall();
   const { data: t } = useEngine("today.get", {});
   const sync = useSyncStatus();
@@ -32,9 +33,8 @@ export function TodayScreen() {
     return t.routines.find((r) => r.id === (picked ?? t.suggestion?.routineId)) ?? null;
   }, [t, picked]);
   const rows = t?.suggestion && selected && selected.id === t.suggestion.routineId ? t.suggestion.rows : [];
-  // Said only when the routine's own date does not already say it.
-  const gapDays = t?.suggestion?.restartGapDays ?? null;
-  const gap = t && gapDays != null && (selected?.lastPerformedAt == null || (t.now - selected.lastPerformedAt) / 86_400_000 > gapDays + 2) ? gapDays : null;
+  // "last done 3 weeks ago" already says he has been away, so the gap shows only on a routine he has never done.
+  const gap = selected?.lastPerformedAt == null ? t?.suggestion?.restartGapDays ?? null : null;
   const others = t?.routines.filter((r) => r.id !== selected?.id) ?? [];
   const snapshotting = sync != null && (sync.state === "snapshot" || !sync.snapshot.done);
 
@@ -73,7 +73,7 @@ export function TodayScreen() {
         <>
           <Card padded={false}>
             <View style={{ backgroundColor: c.accentSoft, paddingHorizontal: 16, paddingVertical: 8 }}>
-              <Text variant="label" tone="accent">{selected?.id === t.suggestion?.routineId ? (t.suggestion ? t.suggestion.reason[0]!.toUpperCase() + t.suggestion.reason.slice(1) : "Next workout") : "Your pick"}</Text>
+              <Text variant="label" tone="accent">{selected?.id === t.suggestion?.routineId ? (t.suggestion?.reason === "next in your program" ? "Next in your program" : "Next workout") : "Your pick"}</Text>
             </View>
             <View style={{ padding: 16, gap: 4 }}>
               <TitleName testID="today-plan-name" lines={5}>{selected?.name ?? "Workout"}</TitleName>
@@ -99,19 +99,21 @@ export function TodayScreen() {
             </View>
             {others.length ? <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 8 }}>
               <Text variant="label" tone="secondary">Or choose another</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} style={{ marginHorizontal: -16 }}>
-                {others.map((r, i) => {
+              {/* Large text: full-width rows, so no word is split. */}
+              <ScrollView horizontal={!big} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} style={{ marginHorizontal: -16 }}>
+                {(big ? others.slice(0, 4) : others).map((r, i) => {
                   return (
                     <View key={r.id} testID={`today-pick-${i}`}>
                       <Pressable accessibilityRole="button" accessibilityLabel={`Choose ${r.name}`} onPress={() => setPicked(r.id)}
-                        style={{ width: 160, flex: 1, minHeight: 64, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.sm, justifyContent: "center", backgroundColor: c.secondary }}>
-                        <ListName variant="label" numberOfLines={6}>{r.name}</ListName>
+                        style={{ width: big ? undefined : 160, flex: big ? undefined : 1, minHeight: 64, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.sm, justifyContent: "center", backgroundColor: c.secondary }}>
+                        <ListName variant="label" numberOfLines={6} wordWidth={big ? undefined : 136}>{r.name}</ListName>
                         <Text variant="caption" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{r.lastPerformedAt == null ? "new to you" : daysAgo(r.lastPerformedAt, t.now)}</Text>
                       </Pressable>
                     </View>
                   );
                 })}
               </ScrollView>
+              {big && others.length > 4 ? <Button testID="today-all-routines" full kind="ghost" label="All routines" onPress={() => router.push("/plan")} /> : null}
             </View> : null}
           </Card>
           <Readiness defs={t.readiness} values={values} onChange={setValues} />

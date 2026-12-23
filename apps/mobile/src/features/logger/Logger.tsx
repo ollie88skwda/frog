@@ -1,17 +1,17 @@
 "use no memo";
 import * as Haptics from "expo-haptics";
-import { CaretDown, CaretUp, Check, DotsThree, Minus, Notepad, Play, Plus, Stop, Trash, Backspace, X } from "phosphor-react-native";
+import { CaretDown, Check, DotsThree, Minus, Notepad, PencilSimple, Play, Plus, Stop, Trash, Backspace, X } from "phosphor-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { FadeIn, runOnJS } from "react-native-reanimated";
-import { gutter, radius, useTheme } from "../../theme";
+import { edge, gutter, radius, useTheme } from "../../theme";
 import { Glass, Text } from "../../ui";
 import { clock, fieldValueText, num, stepOf, summary } from "./format";
 import { Ruler } from "./ruler";
 import type { FieldKey, LoggerProps } from "./types";
 
-const LABEL: Record<FieldKey, string> = { weight: "Weight", reps: "Reps", time: "Time", distance: "Distance", rir: "Reps left" };
+const LABEL: Record<FieldKey, string> = { weight: "Weight", reps: "Reps", time: "Time", distance: "Distance", rir: "To spare" };
 /** Literal ids so the e2e runner (greps src for testIDs) finds the templated ones. */
 export const TAB_IDS = { weight: "session-tab-weight", reps: "session-tab-reps", rir: "session-tab-rir", time: "session-tab-time", distance: "session-tab-distance" } as const;
 const RIR_CHIPS = [0, 1, 2, 3, 4, 5];
@@ -25,7 +25,7 @@ export function Logger(p: LoggerProps) {
   const sel: FieldKey = fields.includes(selected) ? selected : fields[0]!;
   const cfg = stepOf(sel, p.unit, dkm);
   const sum = summary(values, fields, p.unit, dkm);
-  const rirTxt = fields.includes("rir") && values.rir != null ? ` · ${values.rir}${values.rir >= 5 ? "+" : ""} left` : "";
+  const rirTxt = fields.includes("rir") && values.rir != null ? ` · ${values.rir}${values.rir >= 5 ? "+" : ""} to spare` : "";
   const warm = p.kind === "warmup";
   // Names what is about to be saved. With a side the values above are enough, so nothing has to be squeezed.
   const logLabel = edit ? "Save changes" : warm ? "Log warm-up" : p.side ? `Log ${p.side.toLowerCase()} side${rirTxt}` : `Log ${sum}${rirTxt}`;
@@ -50,14 +50,18 @@ export function Logger(p: LoggerProps) {
           </Pressable>
         </GestureDetector>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-          <Pressable testID="session-logger-peek" accessibilityRole="button" accessibilityLabel={`${sum}${rirTxt}. Open logger`} onPress={() => p.onState("open")}
-            style={{ flex: 1, minHeight: 52, borderRadius: radius.lg, backgroundColor: c.subtle, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 8 }}>
-            <Text variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontVariant: ["tabular-nums"] }}>{sum}</Text>
-            {rirTxt ? <Text variant="label" tone="secondary" numberOfLines={1} style={{ flexShrink: 0 }}>{rirTxt.replace(" · ", "")}</Text> : null}
-            <View style={{ flex: 1 }} />
-            {rirTxt ? null : <CaretUp size={22} color={c.text2} />}
+          <Pressable testID="session-logger-peek" accessibilityRole="button" accessibilityLabel={`${sum}${rirTxt}. Change`} onPress={() => p.onState("open")}
+            style={{ flex: 1, minHeight: 56, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.secondary, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 4, gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Text variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontVariant: ["tabular-nums"] }}>{sum}</Text>
+              {rirTxt ? <Text variant="caption" tone="secondary" numberOfLines={1}>{rirTxt.replace(" · ", "")}</Text> : null}
+            </View>
+            <View style={{ alignItems: "center" }}>
+              <PencilSimple size={18} color={c.text} />
+              <Text variant="caption" weight="semibold">Change</Text>
+            </View>
           </Pressable>
-          <LogButton testID="session-log" label={edit ? "Save" : p.extra ? "Extra set" : "Log"} full={logLabel} onPress={p.onLog} quiet={p.extra} width={p.extra ? 136 : 120} height={52} />
+          <LogButton testID="session-log" label={edit ? "Save" : p.extra ? "Extra set" : "Log"} full={logLabel} onPress={p.onLog} quiet={p.extra} width={p.extra ? 136 : 112} height={56} />
         </View>
         {p.error ? <Text variant="caption" tone="danger">{p.error}</Text> : null}
       </Glass>
@@ -99,6 +103,7 @@ export function Logger(p: LoggerProps) {
             flex={f === "weight" ? 1.35 : 1} />
         ))}
       </View>
+      {p.explain && fields.includes("rir") && sel !== "rir" && !typing ? <Text testID="session-spare-explained" variant="caption" tone="secondary">To spare: how many more reps you could have done.</Text> : null}
       {p.error ? <Text variant="caption" tone="danger" accessibilityLiveRegion="polite" testID="session-log-error">{p.error}</Text> : null}
 
       {typing && sel !== "rir" ? (
@@ -157,7 +162,7 @@ function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProp
   const line = hint ?? " ";
   const txt = f === "weight" && v == null && !p.fields.includes("reps") ? "–" : fieldValueText(f, v);
   const sub = f === "weight" ? p.unit : f === "distance" ? p.distanceUnit ?? "km" : null;
-  const a11yName = f === "rir" ? "Reps left" : f === "weight" ? "Weight" : f === "reps" ? "Reps" : f === "time" ? "Time" : "Distance";
+  const a11yName = f === "rir" ? "Reps to spare" : f === "weight" ? "Weight" : f === "reps" ? "Reps" : f === "time" ? "Time" : "Distance";
   return (
     <Pressable
       testID={TAB_IDS[f]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${a11yName}${sub ? `, ${sub}` : ""}`} accessibilityValue={{ text: txt }} accessibilityHint={line.trim() || undefined}
@@ -184,7 +189,7 @@ function RirChips({ value, sm, onRir }: { value: number | null; sm: boolean; onR
       {RIR_CHIPS.map((n) => {
         const on = value === n;
         return (
-          <Pressable key={n} testID={`session-rir-${n}`} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={n === 5 ? "5 or more reps left" : n === 1 ? "1 rep left" : `${n} reps left`} onPress={() => { Haptics.selectionAsync(); onRir(n); }}
+          <Pressable key={n} testID={`session-rir-${n}`} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={n === 5 ? "5 or more reps to spare" : n === 1 ? "1 rep to spare" : `${n} reps to spare`} onPress={() => { Haptics.selectionAsync(); onRir(n); }}
             style={{ flex: 1, height: sm ? 44 : 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.accent : c.hover }}>
             <Text variant="title" style={{ color: on ? c.onAccent : c.text }}>{n === 5 ? "5+" : n}</Text>
           </Pressable>
@@ -239,9 +244,9 @@ function TimeAdjuster({ value, onChange }: { value: number; onChange: (v: number
       {trimButton({ d: -5 })}
       <Pressable testID="session-stopwatch" accessibilityRole="button" accessibilityLabel={run == null ? "Start stopwatch" : "Stop stopwatch"}
         onPress={() => { if (run == null) { setRun(Date.now()); } else { onChange(Math.max(1, Math.round((Date.now() - run) / 1000))); setRun(null); } Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-        style={{ flex: 1, height: 48, borderRadius: radius.md, backgroundColor: c.accent, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 }}>
-        {run == null ? <Play size={20} color={c.onAccent} /> : <Stop size={20} color={c.onAccent} />}
-        <Text variant="bodyStrong" style={{ color: c.onAccent, fontVariant: ["tabular-nums"] }}>{run == null ? "Start stopwatch" : `${clock(elapsed)} Stop`}</Text>
+        style={{ flex: 1, height: 48, borderRadius: radius.md, backgroundColor: c.secondary, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 }}>
+        {run == null ? <Play size={20} color={c.text} /> : <Stop size={20} color={c.text} />}
+        <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{run == null ? "Start stopwatch" : `${clock(elapsed)} Stop`}</Text>
       </Pressable>
       {trimButton({ d: 5 })}
     </View>
@@ -279,8 +284,8 @@ function Pad({ field, value, sm, onChange, onDone }: { field: FieldKey; value: n
         <View style={{ flexDirection: "row", gap: 8 }}>{["7", "8", "9", "0"].map((k) => padKey(k))}</View>
       </View>
       <Pressable testID="pad-key-done" accessibilityRole="button" accessibilityLabel="Done" onPress={onDone}
-        style={{ flex: 1, borderRadius: radius.md, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }}>
-        <Text variant="bodyStrong" style={{ color: c.onAccent }}>Done</Text>
+        style={{ flex: 1, borderRadius: radius.md, backgroundColor: c.secondary, alignItems: "center", justifyContent: "center" }}>
+        <Text variant="bodyStrong">Done</Text>
       </Pressable>
     </View>
   );

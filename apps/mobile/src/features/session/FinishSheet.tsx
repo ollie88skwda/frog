@@ -104,6 +104,18 @@ export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { 
             <View testID="finish-summary" accessible accessibilityLabel={totals}>
               <Text variant="num">{totals}</Text>
             </View>
+            {/* Asked first: on a small phone it was below the fold, and Save was pressed without seeing it. */}
+            {changes.length ? (
+              <View testID="finish-template-changes" style={{ gap: 12, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.surface, padding: 16 }}>
+                <Text variant="bodyStrong">Change your routine too?</Text>
+                <Text variant="caption" tone="secondary">Today was different from the plan:</Text>
+                {changes.map((x) => <Text key={x} variant="label" weight="regular" tone="secondary">• {x}</Text>)}
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <Button testID="finish-update-structure" label="Change routine" kind="ghost" icon={updateStructure ? <Check size={18} color={c.accentText} weight="bold" /> : undefined} onPress={() => setUpdateStructure(true)} style={{ flex: 1, ...(updateStructure ? { backgroundColor: c.accentSoft } : null) }} />
+                  <Button testID="finish-keep-original" label="Only today" kind="ghost" icon={updateStructure ? undefined : <Check size={18} color={c.accentText} weight="bold" />} onPress={() => setUpdateStructure(false)} style={{ flex: 1, ...(updateStructure ? null : { backgroundColor: c.accentSoft }) }} />
+                </View>
+              </View>
+            ) : null}
             <TextField testID="finish-title" label="Title" value={title} onChangeText={setTitle} placeholder="Workout" returnKeyType="done" />
             <View>
               <View style={row}>
@@ -146,20 +158,10 @@ export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { 
             {s.routineId ? (
               <View style={row}>
                 <View style={{ flex: 1 }}>
-                  <Text variant="bodyStrong">Remember today&apos;s numbers</Text>
-                  <Text variant="caption" tone="secondary">Your routine shows today&apos;s weights and reps next time.</Text>
+                  <Text variant="bodyStrong">Start from today&apos;s weights</Text>
+                  <Text variant="caption" tone="secondary">Next time this routine shows the weights and reps you did today.</Text>
                 </View>
-                <Switch testID="finish-update-routine" accessibilityLabel="Remember today's numbers in the routine" value={update} onValueChange={setUpdate} trackColor={{ true: c.accent, false: c.field }} />
-              </View>
-            ) : null}
-            {changes.length ? (
-              <View testID="finish-template-changes" style={{ gap: 12, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.surface, padding: 16 }}>
-                <Text variant="bodyStrong">You changed this workout. Keep it for next time?</Text>
-                {changes.map((x) => <Text key={x} variant="label" weight="regular" tone="secondary">• {x}</Text>)}
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  <Button testID="finish-update-structure" label="Yes, keep it" kind="ghost" icon={updateStructure ? <Check size={18} color={c.accentText} weight="bold" /> : undefined} onPress={() => setUpdateStructure(true)} style={{ flex: 1, ...(updateStructure ? { backgroundColor: c.accentSoft } : null) }} />
-                  <Button testID="finish-keep-original" label="Just today" kind="ghost" icon={updateStructure ? undefined : <Check size={18} color={c.accentText} weight="bold" />} onPress={() => setUpdateStructure(false)} style={{ flex: 1, ...(updateStructure ? null : { backgroundColor: c.accentSoft }) }} />
-                </View>
+                <Switch testID="finish-update-routine" accessibilityLabel="Start from today's weights next time" value={update} onValueChange={setUpdate} trackColor={{ true: c.accent, false: c.field }} />
               </View>
             ) : null}
             {error ? <Text variant="label" tone="danger" accessibilityLiveRegion="polite">{error}</Text> : null}

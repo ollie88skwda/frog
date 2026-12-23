@@ -46,9 +46,10 @@ export function TitleName({ children, testID, from = "display", lines: max = 2 }
   // Geologica averages ~0.56 em per character at these weights; long words waste the end of a line.
   const lines = (size: number) => (children.length * size * scale * 0.56) / (width - 48);
   const longest = Math.max(0, ...children.split(/[\s-]+/).map((w) => w.length));
+  const tiny = max > 2 && from === "display" && lines(type.title.fontSize ?? 22) > 2.6;
   const small = lines(type[from].fontSize ?? 28) > 1.8 || longest * (type[from].fontSize ?? 28) * scale * 0.6 > width - 40;
   return (
-    <Text testID={testID} variant={small ? (from === "display" ? "title" : "heading") : from} numberOfLines={max} maxFontSizeMultiplier={1.3} accessibilityRole="header" accessibilityLabel={children}>
+    <Text testID={testID} variant={tiny ? "heading" : small ? (from === "display" ? "title" : "heading") : from} numberOfLines={max} maxFontSizeMultiplier={1.3} accessibilityRole="header" accessibilityLabel={children}>
       {children}
     </Text>
   );

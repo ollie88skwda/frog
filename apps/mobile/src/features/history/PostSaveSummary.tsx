@@ -6,7 +6,7 @@ import { useEngine, type Id } from "../../engine";
 import { radius, useTheme } from "../../theme";
 import { plainWords } from "../words";
 import { Button, Card, IconButton, ListName, Text, useModalGate } from "../../ui";
-import { fmtDate, fmtDuration, fmtVolume, fmtWeight } from "./format";
+import { fmtDate, fmtDuration, fmtVolume, fmtWeight, nth, setsDone } from "./format";
 import { SharePanel } from "./SharePanel";
 
 /** Shown once over the fresh history detail after a finish (`?summary=1`): ordinal, streak, then swipeable slides Session / vs plan / PR. */
@@ -42,9 +42,8 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
               {k === "session" ? (
                 <>
                   <Card style={{ alignItems: "center", gap: 4, paddingVertical: 24 }}>
-                    <Text variant="label" tone="accent">Workout complete</Text>
-                    <Text variant="display" testID="summary-ordinal" style={{ fontSize: 56, lineHeight: 64 }}>#{ordinal}</Text>
-                    <Text>{title}</Text>
+                    <Text variant="title" style={{ textAlign: "center" }}>{title}</Text>
+                    <Text testID="summary-ordinal" tone="accent" weight="semibold">Your {nth(ordinal)} workout</Text>
                     <Text variant="label" tone="secondary">{detail ? fmtDate(detail.session.startedAt) : ""}</Text>
                   </Card>
                   {sum ? (
@@ -70,11 +69,11 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
               ) : k === "plan" ? (
                 <>
                   <Text variant="heading" testID="summary-report">Done against the plan</Text>
-                  {sum!.vsPlan!.map((r) => (
-                    <View key={r.exerciseName} testID="summary-range-state" accessible style={{ padding: 16, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
+                  {sum!.vsPlan!.map((r, i) => (
+                    <View key={i} testID="summary-range-state" accessible style={{ padding: 16, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
                       <ListName>{r.exerciseName}</ListName>
                       <Text variant="label" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>
-                        {r.doneSets}{r.plannedSets != null ? ` of ${r.plannedSets}` : ""} sets{r.topLoadKg != null ? ` · top ${fmtWeight(r.topLoadKg, unit)}` : ""}{r.plannedLoadKg != null ? ` · plan ${fmtWeight(r.plannedLoadKg, unit)}` : ""}
+                        {r.doneSets === 0 ? "Skipped" : `${setsDone(r.doneSets, r.plannedSets)}`}{r.topLoadKg != null ? ` · top ${fmtWeight(r.topLoadKg, unit)}` : ""}{r.doneSets > 0 && r.plannedLoadKg != null ? ` · plan ${fmtWeight(r.plannedLoadKg, unit)}` : ""}
                       </Text>
                     </View>
                   ))}

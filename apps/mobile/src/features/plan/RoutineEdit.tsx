@@ -9,7 +9,7 @@ import { Button, Chip, Dialog, IconButton, Sheet, Text, TextField, useToast } fr
 import { fieldsOf } from "../library/taxonomy";
 import { ExercisePicker } from "../library/Picker";
 import { MachineAttachSheet } from "../machines/MachineAttach";
-import { DEx, DSet, draftFromDetail, exFromExercise, newSet, nk, REP_PRESETS, RIR_PRESETS, toInput } from "./draft";
+import { DEx, DSet, draftFromDetail, exFromExercise, newSet, nk, REP_PRESETS, RIR_PRESETS, suggestName, toInput } from "./draft";
 import { useWeightUnit } from "./format";
 import { DragList } from "./DragList";
 import type { PasteLine, RoutineMeter } from "../../engine";
@@ -160,7 +160,8 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
     <Page testID="screen-routine-edit" title={id ? "Edit routine" : "New routine"}
       footer={<Button testID="routine-save" label={saving ? "Saving…" : "Save routine"} kind="fern" full disabled={saving || !ready || exs.length === 0} onPress={() => save()} />}>
       {loadErr ? <Text testID="routine-detail-status" tone="danger">Couldn't load this routine. Go back and reopen it before editing.</Text> : null}
-      <TextField testID="routine-name" label="Routine name" value={name} onChangeText={setName} placeholder="Routine name" returnKeyType="done" />
+      <TextField testID="routine-name" label="Routine name" value={name} onChangeText={setName} placeholder="Like Push day" returnKeyType="done" />
+      {!name.trim() && exs.length ? <Text testID="routine-name-suggested" variant="caption" tone="secondary">Left empty, it is saved as &ldquo;{suggestName(exs)}&rdquo;.</Text> : null}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       <Pressable testID="routine-folder-select" accessibilityRole="button" accessibilityLabel={`Folder: ${folder?.name ?? "No folder"}`} onPress={() => setFolderSheet(true)}
         style={{ flex: 1, minHeight: 48, justifyContent: "center" }}>
@@ -283,7 +284,7 @@ function setLine(s: DSet, f: ReturnType<typeof fieldsOf>, u: string) {
   const rir = range(s.rirMin, s.rirMax);
   return [
     [load, reps].filter(Boolean).join(" × ") || null, f.duration && s.dur ? s.dur : null, f.distance && s.dist ? `${s.dist} ${u === "lb" ? "mi" : "km"}` : null,
-    f.reps && rir ? `${rir} reps left` : null, f.reps && s.laterality === "unilateral" ? "per side" : null,
+    f.reps && rir ? `stop with ${rir} to spare` : null, f.reps && s.laterality === "unilateral" ? "per side" : null,
   ].filter(Boolean).join(" · ") || "Set targets";
 }
 
@@ -339,7 +340,7 @@ function ExCard({ e, i, u, noteOpen, patchSet, patchEx, onMenu }: { noteOpen: bo
                 {f.distance ? <NumField testID={`routine-ex-${i}-set-${si}-dist`} label={u === "lb" ? "Miles" : "Km"} value={s.dist} onChange={(v) => patchSet(e.key, s.key, { dist: v })} /> : null}
               </View>
               {f.reps ? <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
-                <View style={{ justifyContent: "flex-end", minHeight: 48 }}><View style={{ flexDirection: "row", alignItems: "center" }}><Text variant="caption" tone="secondary">Reps left</Text><InfoTip id="rir" /></View></View>
+                <View style={{ justifyContent: "flex-end", minHeight: 48 }}><View style={{ flexDirection: "row", alignItems: "center" }}><Text variant="caption" tone="secondary">To spare</Text><InfoTip id="rir" /></View></View>
                 <NumField testID={`routine-ex-${i}-set-${si}-rir-min`} label="Min" value={s.rirMin} onChange={(v) => patchSet(e.key, s.key, { rirMin: v })} keyboard="number-pad" />
                 <NumField testID={`routine-ex-${i}-set-${si}-rir-max`} label="Max" value={s.rirMax} onChange={(v) => patchSet(e.key, s.key, { rirMax: v })} keyboard="number-pad" />
               </View> : null}
@@ -404,7 +405,7 @@ function ExMenu(p: {
         <Text variant="label" tone="secondary" weight="semibold" style={head}>Set every set to</Text>
         <View style={wrap}>{REP_PRESETS.map((r) => <Chip key={r.label} label={r.label} onPress={done(() => p.reps(r.min, r.max))} />)}</View>
         <View style={[wrap, { marginTop: 4 }]}>{RIR_PRESETS.map((r) => <Chip key={r.label} label={r.label} onPress={done(() => p.rir(r.min, r.max))} />)}</View>
-        <MenuRow testID="menu-topset" label="Top set first" sub="Set 1 with 1 rep left, the rest with 2 or 3" onPress={done(p.topSet)} />
+        <MenuRow testID="menu-topset" label="Top set first" sub="Stop set 1 with 1 to spare, the rest with 2 or 3" onPress={done(p.topSet)} />
       </> : null}
       <Text variant="label" tone="secondary" weight="semibold" style={head}>Sides in this routine</Text>
       <View style={wrap}>

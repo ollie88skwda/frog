@@ -53,8 +53,8 @@ export function setText(g: SetGroup, unit: WeightUnit, du: "km" | "mi", type: st
   return one(g.sets[0]!);
 }
 export const rirText = (g: SetGroup) => { const r = rirOf(g.sets[g.sets.length - 1]!); return r == null || g.warm ? "" : repsLeft(r); };
-/** RIR in plain words. */
-export const repsLeft = (r: number) => (r === 0 ? "no reps left" : `${r}${r >= 5 ? "+" : ""} ${r === 1 ? "rep" : "reps"} left`);
+/** RIR in plain words. "Left" read as reps still to do, so the phone says "to spare" everywhere. */
+export const repsLeft = (r: number) => (r === 0 ? "no reps to spare" : `${r}${r >= 5 ? "+" : ""} ${r === 1 ? "rep" : "reps"} to spare`);
 /** Engine record names (shared with the web) in the words the phone uses. */
 export { plainWords as recordName } from "../words";
 
