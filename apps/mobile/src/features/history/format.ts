@@ -1,10 +1,12 @@
 import type { LocalDate, Ms, WeightUnit } from "../../engine/types";
+import { kgToUnit, typeFields } from "../session/units";
+import { mToDist } from "../session/model";
 
 const KG_TO_LB = 2.2046226218;
-const round05 = (n: number) => Math.round(n * 2) / 2;
 
 export const unitLabel = (u: WeightUnit) => (u === "lb" ? "lb" : "kg");
-export const displayWeight = (kg: number, u: WeightUnit) => round05(u === "kg" ? kg : kg * KG_TO_LB);
+/** The same number the workout screen shows: a typed weight comes back exactly. */
+export const displayWeight = (kg: number, u: WeightUnit) => kgToUnit(kg, u)!;
 export const fmtWeight = (kg: number | null, u: WeightUnit) => (kg == null ? "–" : `${displayWeight(kg, u)} ${unitLabel(u)}`);
 export function fmtVolume(kg: number, u: WeightUnit) {
   const v = Math.round(u === "kg" ? kg : kg * KG_TO_LB);
@@ -12,7 +14,8 @@ export function fmtVolume(kg: number, u: WeightUnit) {
 }
 export function fmtDuration(ms: number) {
   const m = Math.max(0, Math.round(ms / 60_000));
-  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`;
+  // non-breaking, so "1 h 02 min" never splits into two different-looking numbers
+  return m >= 60 ? `${Math.floor(m / 60)}\u00a0h\u00a0${String(m % 60).padStart(2, "0")}\u00a0min` : `${m}\u00a0min`;
 }
 export const fmtDate = (ms: Ms) => new Date(ms).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 export const fmtLongDate = (ms: Ms) => new Date(ms).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -39,8 +42,20 @@ export function daysAgo(ms: Ms, now = Date.now()): string {
 
 /** "5 × 8-10 @ RIR 1-2" style helpers for prescriptions. */
 export const range = (a: number | null, b: number | null) => (a == null ? "" : b == null || b === a ? `${a}` : `${a}-${b}`);
-export const setLine = (s: { weightKg: number | null; reps: number | null }, u: WeightUnit) =>
-  `${s.weightKg == null ? "BW" : `${displayWeight(s.weightKg, u)}`} × ${s.reps ?? "–"}`;
+type Line = { weightKg: number | null; reps: number | null; durationSec?: number | null; distanceM?: number | null };
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+/** One set as text: "100 × 5", "BW × 8", "0:45", "5 km · 25:00". */
+export function setLine(s: Line, u: WeightUnit, type = "weight_reps", du: "km" | "mi" = "mi") {
+  const f = typeFields(type);
+  const w = s.weightKg == null ? null : `${displayWeight(s.weightKg, u)}`;
+  if (!f.duration && !f.distance) return `${w ?? "BW"} × ${s.reps ?? "–"}`;
+  const parts = [
+    f.weight && w != null ? `${w} ${unitLabel(u)}` : null,
+    f.distance ? `${s.distanceM == null ? "–" : mToDist(s.distanceM, du)} ${du}` : null,
+    f.duration ? (s.durationSec == null ? "–" : clock(s.durationSec)) : null,
+  ];
+  return parts.filter(Boolean).join(" · ");
+}
 /** 1st, 2nd, 3rd, 11th, 82nd */
 export function nth(n: number): string {
   const t = n % 100;

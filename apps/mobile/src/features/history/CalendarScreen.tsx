@@ -1,12 +1,15 @@
-import { CaretLeft, CaretRight, Flame, GridFour, Plus } from "phosphor-react-native";
+import { CaretLeft, CaretRight, Flame, Plus } from "phosphor-react-native";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCall, useEngine, type EngineError } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, Card, IconButton, Row, Sheet, Text, Page } from "../../ui";
-import { fmtDate, fmtTime, localDateKey, monthKey, noonOf } from "./format";
+import { Button, Card, IconButton, Row, Segmented, Sheet, Text, Page } from "../../ui";
+import { BarChart } from "../charts/BarChart";
+import { count, fmtDate, fmtTime, localDateKey, monthKey, noonOf } from "./format";
+import { canLogOn, retroStart, rowTarget } from "./logic";
 import { openHistory, openSession } from "./nav";
+import { AFTER_SHEET_MS, useStartGuard } from "./useStartGuard";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]; // FIRST_WEEKDAY = 0 (Sunday)
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -16,6 +19,7 @@ export function CalendarScreen() {
   const { c } = useTheme();
   const router = useRouter();
   const call = useCall();
+  const guard = useStartGuard();
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [view, setView] = useState<"month" | "year">("month");
@@ -24,6 +28,9 @@ export function CalendarScreen() {
   const { data: cal } = useEngine("history.calendar", { month: monthKey(ym.y, ym.m) });
   const { data: today } = useEngine("today.get", {});
   const todayKey = localDateKey(Date.now());
+  const { data: stats } = useEngine("stats.get", { weekOffset: 0 });
+  const { data: recent } = useEngine("history.page", { limit: 30 });
+  const last7 = (recent?.rows ?? []).filter((r) => r.startedAt > Date.now() - 7 * 86_400_000).length;
 
   const byDay = useMemo(() => new Map((cal?.days ?? []).map((d) => [d.date, d])), [cal]);
   const cells = useMemo(() => {
@@ -33,35 +40,29 @@ export function CalendarScreen() {
   }, [ym]);
   const step = (d: number) => view === "year" ? setYm(({ y, m }) => ({ y: y + d, m })) : setYm(({ y, m }) => { const t = new Date(y, m + d, 1); return { y: t.getFullYear(), m: t.getMonth() }; });
 
+  const closeDay = () => setDay(null);
   function retroLog(key: string) {
-    try {
-      const s = call("session.start", { startedAt: noonOf(key) });
-      setDay(null);
-      openSession(router, s.id);
-    } catch (e) { setError((e as EngineError).message ?? "Could not start a workout."); }
+    guard(() => {
+      try {
+        const s = call("session.start", { startedAt: retroStart(key, Date.now()) });
+        closeDay();
+        setTimeout(() => openSession(router, s.id), AFTER_SHEET_MS);
+      } catch (e) { closeDay(); setError((e as EngineError).message ?? "Could not start a workout."); }
+    }, closeDay);
   }
 
   const weeks = today?.streakWeeks ?? 0;
   const daySessions = day ? (byDay.get(day)?.sessionIds ?? []) : [];
 
   return (
-    <Page fallback="/" testID="screen-calendar" title="Calendar">
+    <Page fallback="/you" testID="screen-calendar" title="Calendar">
       {error ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
-      <View testID="streak-card"><Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Flame size={28} color={c.accentText} weight="fill" />
-        <View style={{ flex: 1 }}>
-          {today?.lastSession ? <Text variant="num" testID="streak-weeks">{weeks} {weeks === 1 ? "week" : "weeks"} in a row</Text> : null}
-          <Text variant="label" tone="secondary">{today?.lastSession ? `Last workout ${fmtDate(today.lastSession.startedAt)}` : "No workouts yet"}</Text>
-        </View>
-      </Card></View>
-
+      <View testID="cal-zoom">
+        <Segmented prefix="cal-view" value={view} onChange={setView} options={[{ value: "month", label: "Month" }, { value: "year", label: "Year" }]} />
+      </View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <IconButton testID="cal-prev" icon={CaretLeft} label={view === "year" ? "Previous year" : "Previous month"} onPress={() => step(-1)} />
-        <Pressable testID="cal-zoom" accessibilityRole="button" accessibilityLabel={view === "month" ? "Zoom to year" : "Back to month"} onPress={() => setView((v) => (v === "month" ? "year" : "month"))}
-          style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12 }}>
-          <GridFour size={20} color={c.text2} />
-          <Text variant="bodyStrong" testID="cal-title">{view === "month" ? monthName(ym.y, ym.m) : String(ym.y)}</Text>
-        </Pressable>
+        <Text variant="bodyStrong" testID="cal-title" style={{ flexShrink: 1, textAlign: "center" }}>{view === "month" ? monthName(ym.y, ym.m) : String(ym.y)}</Text>
         <IconButton testID="cal-next" icon={CaretRight} label={view === "year" ? "Next year" : "Next month"} onPress={() => step(1)} />
       </View>
 
@@ -94,22 +95,42 @@ export function CalendarScreen() {
         <YearGrid year={ym.y} onPick={(m) => { setYm({ y: ym.y, m }); setView("month"); }} />
       )}
 
-      <Sheet visible={day != null} onClose={() => setDay(null)} title={day ? fmtDate(noonOf(day)) : undefined}>
-        {daySessions.length === 0 ? <Text tone="secondary">No workouts logged this day.</Text> : (
+      <View testID="streak-card" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Flame size={28} color={c.accentText} weight="fill" />
+        <View style={{ flex: 1 }}>
+          {today?.lastSession ? <Text variant="bodyStrong" testID="streak-weeks">{weeks} {weeks === 1 ? "week" : "weeks"} in a row</Text> : null}
+          <Text variant="label" tone="secondary">{today?.lastSession ? `${count(last7, "workout")} in the last 7 days · last ${fmtDate(today.lastSession.startedAt)}` : "No workouts yet"}</Text>
+        </View>
+      </View>
+
+      {stats && stats.consistency.some((w) => w.sessions > 0) ? (
+        <Card style={{ gap: 12 }}>
+          <Text variant="bodyStrong" accessibilityRole="header">Workouts per week</Text>
+          <BarChart testID="calendar-weeks" label="Workouts per week" bars={stats.consistency.map((w) => ({ key: String(w.weekStart), v: w.sessions, label: `Week of ${fmtDate(w.weekStart)}` }))} format={(v) => count(v, "workout")} height={100} />
+        </Card>
+      ) : null}
+
+      <Sheet visible={day != null} onClose={closeDay} title={day ? fmtDate(noonOf(day)) : undefined}
+        footer={day && canLogOn(day, Date.now()) ? <Button testID="cal-log-workout" full kind="fern" icon={<Plus size={20} color={c.onAction} />} label={daySessions.length > 0 ? "Log another workout" : "Log a workout"} onPress={() => retroLog(day)} /> : undefined}>
+        {day && !canLogOn(day, Date.now()) ? <Text tone="secondary" testID="cal-future">That day has not happened yet.</Text> : daySessions.length === 0 ? <Text tone="secondary">No workouts logged this day.</Text> : (
           <View>
-            {daySessions.map((id) => <SessionRow key={id} id={id} onPress={() => { setDay(null); openHistory(router, id); }} />)}
+            {daySessions.map((id) => <SessionRow key={id} id={id} onPress={(open) => {
+              closeDay();
+              if (open) setTimeout(() => openSession(router, id), AFTER_SHEET_MS);
+              else openHistory(router, id);
+            }} />)}
           </View>
         )}
-        <Button testID="cal-log-workout" full kind="fern" icon={<Plus size={20} color={c.onAction} />} label={daySessions.length > 0 ? "Log another workout" : "Log a workout"} onPress={() => day && retroLog(day)} />
       </Sheet>
     </Page>
   );
 }
 
-function SessionRow({ id, onPress }: { id: string; onPress: () => void }) {
+function SessionRow({ id, onPress }: { id: string; onPress: (open: boolean) => void }) {
   const { c } = useTheme();
   const { data } = useEngine("history.detail", { sessionId: id });
-  return <Row title={data?.session.title ?? "Workout"} sub={data ? `${fmtTime(data.session.startedAt)} · ${data.session.endedAt != null ? "Done" : "In progress"}` : ""} onPress={onPress} right={<CaretRight size={20} color={c.text2} />} />;
+  const open = !!data && rowTarget(data.session) === "session";
+  return <Row title={data?.session.title ?? "Workout"} sub={data ? `${fmtTime(data.session.startedAt)} · ${open ? "In progress · Continue" : "Done"}` : ""} onPress={() => onPress(open)} right={<CaretRight size={20} color={c.text2} />} />;
 }
 
 function YearGrid({ year, onPick }: { year: number; onPick: (m0: number) => void }) {
@@ -125,7 +146,7 @@ function YearGrid({ year, onPick }: { year: number; onPick: (m0: number) => void
           const count = m?.days.reduce((a, d) => a + d.sessionIds.length, 0) ?? 0;
           return (
             <Pressable key={i} testID={`cal-year-month-${i}`} accessibilityRole="button" accessibilityLabel={`${monthName(year, i)}, ${count} workouts`} onPress={() => onPick(i)}
-              style={{ width: "31.5%", minHeight: 88, padding: 12, borderRadius: radius.lg, backgroundColor: count > 0 ? c.accentSoft : c.subtle, gap: 4 }}>
+              style={{ flexGrow: 1, width: "30%", minHeight: 88, padding: 12, borderRadius: radius.lg, backgroundColor: count > 0 ? c.accentSoft : c.subtle, gap: 4 }}>
               <Text variant="label" tone="secondary">{new Date(year, i, 1).toLocaleDateString("en-US", { month: "short" })}</Text>
               <Text variant="num" tone={count > 0 ? "accent" : "secondary"}>{count}</Text>
             </Pressable>
