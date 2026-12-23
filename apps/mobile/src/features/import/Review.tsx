@@ -5,7 +5,7 @@ import { CheckSquare, Square } from "phosphor-react-native";
 import { Pressable, View } from "react-native";
 import { type ExerciseListItem, type ImportedSession as EngineSession, type ImportResult, useCall } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, Card, Page, Segmented, Text } from "../../ui";
+import { Button, Card, Page, Segmented, Text, useUnsavedGuard } from "../../ui";
 import { draftStats, draftToImportedSessions, type ImportDraft, type ImportDraftSession, setDraftUnit, type WeightUnit } from "./core/draft";
 import { isConfidentMatch, matchExerciseName } from "./core/match-exercise";
 
@@ -19,6 +19,7 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
 }) {
   const { c } = useTheme();
   const call = useCall();
+  useUnsavedGuard(true); // the edge swipe asks before dropping what was read; header Back only returns to the file step
   const exercises = useMemo<ExerciseListItem[]>(() => { try { return call("exercise.list", {}); } catch { return []; } }, []);
   const [off, setOff] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
