@@ -26,7 +26,7 @@ export function ReportPromo({ now }: { now: number }) {
   const showMonthly = inWindow && getPref(monthlyDismiss) !== "1" && (monthly.data?.sessions ?? 0) > 0;
   const showYear = d.getMonth() === 11 && getPref(yearDismiss) !== "1" && (year.data?.sessions ?? 0) > 0;
   const items = useMemo(() => [
-    showMonthly ? { id: "promo-monthly", icon: <Sparkle size={22} color={c.accentText} />, label: `Your ${MONTHS[prev.getMonth()]} report is ready`, to: "/reports/monthly", key: monthlyDismiss } : null,
+    showMonthly ? { id: "promo-monthly", icon: <Sparkle size={22} color={c.accentText} />, label: `Your ${MONTHS[prev.getMonth()]} report is ready`, to: { pathname: "/reports/monthly", params: { month: prevKey } }, key: monthlyDismiss } : null,
     showYear ? { id: "promo-year", icon: <CalendarDots size={22} color={c.accentText} />, label: `Your ${d.getFullYear()} in review`, to: "/reports/year", key: yearDismiss } : null,
   ].filter((x): x is NonNullable<typeof x> => x != null), [showMonthly, showYear]); // eslint-disable-line react-hooks/exhaustive-deps
   if (items.length === 0) return null;
