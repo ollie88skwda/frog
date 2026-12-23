@@ -41,3 +41,12 @@ export const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getM
 export const addDays = (on: string, n: number) => { const d = new Date(`${on}T12:00:00`); d.setDate(d.getDate() + n); return localDate(d); };
 export const formatDay = (on: string) => new Date(`${on}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 export const hasValues = (m: Measurement) => METRICS.some((d) => m[d.key] != null);
+/** Chart points for one measurement, oldest first. */
+export function measurePoints(rows: Measurement[], key: MeasurementField, u: Units): { t: number; v: number }[] {
+  const kind = METRICS.find((m) => m.key === key)!.kind;
+  return [...rows].sort((a, b) => a.measuredOn.localeCompare(b.measuredOn)).flatMap((m) => {
+    const v = toDisp(m[key], kind, u);
+    // Noon local: a bare "YYYY-MM-DD" parses as UTC and lands a day early west of Greenwich.
+    return v == null ? [] : [{ t: Date.parse(`${m.measuredOn}T12:00:00`), v }];
+  });
+}
