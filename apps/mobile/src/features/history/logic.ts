@@ -46,3 +46,11 @@ export function monthParam(value: unknown, now: Ms): { y: number; m: number } {
   const d = new Date(now);
   return hit ? { y: Number(hit[1]), m: Number(hit[2]) - 1 } : { y: d.getFullYear(), m: d.getMonth() };
 }
+
+/** Break a share card title into at most two lines of `max` characters. */
+export function wrapTitle(title: string, max = 18): string[] {
+  const clip = (s: string) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+  if (title.length <= max) return [title];
+  const cut = title.lastIndexOf(" ", max);
+  return cut > 0 ? [title.slice(0, cut), clip(title.slice(cut + 1))] : [`${title.slice(0, max - 1)}-`, clip(title.slice(max - 1))];
+}

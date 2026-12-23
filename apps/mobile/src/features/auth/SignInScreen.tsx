@@ -5,11 +5,12 @@ import { useSignIn, useSignUp } from "@clerk/expo/legacy";
 import * as AuthSession from "expo-auth-session";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import { AppleLogo, GoogleLogo } from "phosphor-react-native";
-import { useEffect, useState } from "react";
+import { AppleAuthenticationButton, AppleAuthenticationButtonStyle, AppleAuthenticationButtonType } from "expo-apple-authentication";
+import { GoogleLogo } from "phosphor-react-native";
+import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheme } from "../../theme";
+import { radius, useTheme } from "../../theme";
 import { Button, Text, TextField } from "../../ui";
 import { useVoice } from "../settings/voice";
 import { authError, isCancel } from "./errors";
@@ -29,7 +30,8 @@ function providers(clerk: unknown): { google: boolean; apple: boolean } {
 }
 
 export function SignInScreen() {
-  const { c } = useTheme();
+  const { c, mode: scheme } = useTheme();
+  const passwordRef = useRef<{ focus(): void }>(null);
   const { top, bottom } = useSafeAreaInsets();
   const { t } = useVoice();
   const clerk = useClerk();
@@ -133,7 +135,12 @@ export function SignInScreen() {
 
         {step === "form" && mode !== "forgot" && (social.apple || social.google) ? (
           <View style={{ gap: 12 }}>
-            {social.apple ? <Button testID="auth-apple" kind="fern" full label="Continue with Apple" icon={<AppleLogo size={22} weight="fill" color={c.onAction} />} loading={busy === "apple"} disabled={!!busy} onPress={apple} /> : null}
+            {social.apple ? (
+              // Apple's own button, so it is not a second green one
+              <View pointerEvents={busy ? "none" : "auto"} style={{ opacity: busy ? 0.45 : 1 }}>
+                <AppleAuthenticationButton testID="auth-apple" buttonType={AppleAuthenticationButtonType.CONTINUE} buttonStyle={scheme === "night" ? AppleAuthenticationButtonStyle.WHITE : AppleAuthenticationButtonStyle.BLACK} cornerRadius={radius.md} style={{ height: 48 }} onPress={apple} />
+              </View>
+            ) : null}
             {social.google ? <Button testID="auth-google" kind="ghost" full label="Continue with Google" icon={<GoogleLogo size={22} weight="bold" color={c.text} />} loading={busy === "google"} disabled={!!busy} onPress={google} style={{ backgroundColor: c.secondary }} /> : null}
             <Text variant="label" tone="secondary" style={{ textAlign: "center" }}>or use email</Text>
           </View>
@@ -142,12 +149,12 @@ export function SignInScreen() {
         {info ? <Text variant="label" tone="secondary" testID="auth-info">{info}</Text> : null}
 
         {step === "form" ? (
-          <TextField testID="auth-email" label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" textContentType="emailAddress" returnKeyType="next" />
+          <TextField testID="auth-email" label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" textContentType="emailAddress" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()} />
         ) : (
           <TextField testID="auth-code" label="6-digit code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={8} autoFocus />
         )}
         {showPassword ? (
-          <TextField testID="auth-password" label={step === "reset" ? "New password" : "Password"} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false}
+          <TextField testID="auth-password" {...({ ref: passwordRef } as object)} label={step === "reset" || mode === "signUp" ? "New password (8 or more)" : "Password"} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false}
             autoComplete={mode === "signIn" ? "current-password" : "new-password"} textContentType={mode === "signIn" ? "password" : "newPassword"} returnKeyType="go" onSubmitEditing={canSubmit ? onSubmit : undefined} />
         ) : null}
 
@@ -167,9 +174,8 @@ export function SignInScreen() {
           )}
         </View>
 
-        <Text variant="caption" tone="secondary" style={{ textAlign: "center" }}>By continuing you agree to the privacy policy.</Text>
+        <Text variant="label" tone="secondary" style={{ textAlign: "center" }}>By continuing you agree to the <Text testID="auth-privacy" variant="label" tone="accent" weight="semibold" accessibilityRole="link" onPress={() => void Linking.openURL(LEGAL.privacy)}>Privacy policy</Text>.</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
-          <Button testID="auth-privacy" kind="ghost" label="Privacy policy" onPress={() => Linking.openURL(LEGAL.privacy)} />
           <Button testID="auth-support" kind="ghost" label="Support" onPress={() => Linking.openURL(LEGAL.support)} />
         </View>
       </ScrollView>
