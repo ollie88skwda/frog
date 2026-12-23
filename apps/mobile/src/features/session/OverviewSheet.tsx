@@ -175,7 +175,7 @@ export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, on
   const maxScroll = useSharedValue(0);
   const [dragName, setDragName] = useState<string | null>(null);
 
-  const listH = Math.max(160, height * 0.85 - 190 - bottom);
+  const listH = Math.max(160, height * 0.85 - (fontScale > 1 ? 190 : 150) - bottom);
   useEffect(() => {
     if (active.value >= 0) return;
     const ids = blocks.map((b) => b.id);

@@ -87,7 +87,7 @@ export function MachineEditScreen({ id }: { id: string }) {
   });
   const remove = () => confirmDestructive({
     title: "Delete this machine?", message: "Exercises using it keep working without a machine.", action: "Delete machine",
-    onConfirm: () => { if (attempt(() => (call("machine.delete", { id }), true), "Couldn't delete it.")) { guard.allow(); router.back(); } },
+    onConfirm: () => { setMenu(false); if (attempt(() => (call("machine.delete", { id }), true), "Couldn't delete it.")) { guard.allow(); router.back(); } },
   });
   return (
     <Page fallback="/plan" testID="machine-edit-screen" title={m.name} footer={<Button testID="machine-save" label="Save machine" kind="fern" full onPress={save} />}
@@ -113,7 +113,7 @@ export function MachineEditScreen({ id }: { id: string }) {
       <Button testID="machine-add-setting" label="Add setting" kind="ghost" onPress={() => setSettings((l) => [...l, { label: "", value: "" }])} />
       <TextField testID="machine-notes" label="Notes" value={notes} onChangeText={setNotes} multiline style={{ minHeight: 72, textAlignVertical: "top" }} />
       <Sheet visible={menu} onClose={() => setMenu(false)} title={m.name}>
-        <MenuRow testID="machine-delete" label="Delete machine" danger onPress={() => { setMenu(false); remove(); }} />
+        <MenuRow testID="machine-delete" label="Delete machine" danger onPress={remove} />
       </Sheet>
     </Page>
   );

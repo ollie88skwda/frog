@@ -278,7 +278,7 @@ function Session({ view }: { view: SessionView }) {
         case "later": { const ids = blocks.map((x) => x.id).filter((x) => x !== b.id).concat(b.id); call("session.reorderBlocks", { sessionId: sid, ids }); close(); setIdx(Math.min(i, blocks.length - 1)); return; }
         case "history": close(); router.push(`/exercises/${b.exercise.id}` as never); return;
         case "remove": {
-          close();
+          // the sheet stays open under the question: one shown while the sheet closes goes away with it. removeBlock closes it
           const n = setsDone(b) + warmupsDone(b);
           confirmDestructive({ title: `Remove ${b.exercise.name}?`, message: n ? `${n} logged ${n === 1 ? "set" : "sets"} will be deleted.` : undefined, action: "Remove exercise", onConfirm: () => removeBlock(b.id) });
           return;

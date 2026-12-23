@@ -35,11 +35,11 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
   const startRename = (f: RoutineFolder) => { setName(f.name); setRenaming(f); setFolderMenu(null); };
   const deleteRoutine = (r: RoutineListItem) => confirmDestructive({
     title: "Delete routine?", message: `"${r.routine.name}" will be removed. Past workouts keep their data.`, action: "Delete routine",
-    onConfirm: () => { if (attempt(() => (call("routine.delete", { routineId: r.routine.id }), true), "Couldn't delete the routine.")) toast("Routine deleted"); },
+    onConfirm: () => { setMenu(null); if (attempt(() => (call("routine.delete", { routineId: r.routine.id }), true), "Couldn't delete the routine.")) toast("Routine deleted"); },
   });
   const deleteFolder = (f: RoutineFolder) => confirmDestructive({
     title: "Delete folder?", message: "Its routines move to No folder.", action: "Delete folder",
-    onConfirm: () => { attempt(() => call("routine.deleteFolder", { id: f.id }), "Couldn't delete the folder."); },
+    onConfirm: () => { setFolderMenu(null); attempt(() => call("routine.deleteFolder", { id: f.id }), "Couldn't delete the folder."); },
   });
   const newFolderSheet = (move: Id | null) => { setName(""); setMoveAfter(move); setNewFolder(true); };
 
@@ -142,7 +142,7 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
         <MenuRow testID="routine-menu-edit" label="Edit" onPress={() => { setMenu(null); if (menuId) router.push(`/routines/${menuId}`); }} />
         <MenuRow testID="routine-menu-duplicate" label="Duplicate" onPress={() => { setMenu(null); if (menuId) attempt(() => call("routine.duplicate", { routineId: menuId }), "Couldn't duplicate."); }} />
         <MenuRow testID="routine-menu-move" label="Move to folder" onPress={() => { setMoving(menu); setMenu(null); }} />
-        <MenuRow testID="routine-menu-delete" label="Delete routine" danger onPress={() => { const r = menu!; setMenu(null); deleteRoutine(r); }} />
+        <MenuRow testID="routine-menu-delete" label="Delete routine" danger onPress={() => { if (menu) deleteRoutine(menu); }} />
       </Sheet>
       <Sheet scroll visible={!!moving} onClose={() => setMoving(null)} title={moving?.routine ? `Move "${moving.routine.name}"` : undefined}>
         <MenuRow label="No folder" selected={!moving || moving?.routine?.folderId == null} onPress={() => { const mid = moving?.routine?.id; setMoving(null); if (mid) attempt(() => call("routine.move", { routineId: mid, folderId: null })); }} />
@@ -154,7 +154,7 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
       <Sheet scroll visible={!!folderMenu} onClose={() => setFolderMenu(null)} title={folderMenu?.name}>
         <MenuRow testID="folder-menu-new-routine" label="New routine here" onPress={() => { if (!folderMenu) return; const fid = folderMenu.id; setFolderMenu(null); router.push({ pathname: "/routines/[id]", params: { id: "new", folder: fid } }); }} />
         <MenuRow testID="folder-menu-rename" label="Rename folder" onPress={() => { if (folderMenu) startRename(folderMenu); }} />
-        <MenuRow testID="folder-menu-delete" label="Delete folder" danger onPress={() => { if (!folderMenu) return; const f = folderMenu; setFolderMenu(null); deleteFolder(f); }} />
+        <MenuRow testID="folder-menu-delete" label="Delete folder" danger onPress={() => { if (folderMenu) deleteFolder(folderMenu); }} />
       </Sheet>
       <NameSheet visible={newFolder} title="New folder" value={name} onChange={setName} confirm="Create folder" testID="folder-name-input" confirmID="folder-create-btn" onClose={() => setNewFolder(false)}
         onSubmit={() => {
