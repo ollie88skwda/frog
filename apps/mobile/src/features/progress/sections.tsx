@@ -84,6 +84,7 @@ const SectionTitle = ({ children }: { children: string }) => <Text variant="head
 export function Volume({ range, onRange }: RangeProps) {
   const { data } = useProgress("overview", range);
   const { c } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const [view, setView] = useState<"list" | "map">("list");
   const [off, setOff] = useState(0);
   const [note, setNote] = useState(false);
@@ -92,6 +93,7 @@ export function Volume({ range, onRange }: RangeProps) {
   const total = data.tiles.find((t) => t.id === "hard_sets_7d");
   const before = total?.delta == null ? null : Number(total.value) - total.delta;
   const nc = data.notCounted;
+  const big = fontScale > 1.35;
   const trained = data.weeklyVolume.some((p) => p.v > 0);
   return (
     <View style={{ gap: 16 }}>
@@ -107,8 +109,8 @@ export function Volume({ range, onRange }: RangeProps) {
                 const outside = m.band === "low" ? `Below ${range}` : m.band === "high" ? `Above ${range}` : null;
                 return (
                   <View key={m.muscle} accessible accessibilityLabel={`${name(m.label)} ${fmtSets(m.sets)} sets${outside ? `, ${outside}` : ""}`} style={{ gap: 8, paddingVertical: 12 }}>
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-                      <Text variant="bodyStrong" style={{ flex: 1 }}>{name(m.label)}</Text>
+                    <View style={{ flexDirection: big ? "column" : "row", justifyContent: "space-between", gap: big ? 0 : 8 }}>
+                      <Text variant="bodyStrong" style={big ? undefined : { flex: 1 }}>{name(m.label)}</Text>
                       <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{fmtSets(m.sets)} sets</Text>
                     </View>
                     <View style={{ height: 8, borderRadius: radius.full, backgroundColor: c.hover }}>
