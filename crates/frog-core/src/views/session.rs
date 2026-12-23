@@ -271,6 +271,26 @@ fn rir_input(s: &SetLog) -> RirInput {
     RirInput { rir: s.rir, rir_min: s.rir_min, rir_max: s.rir_max, rpe: s.rpe }
 }
 
+/// The routine's sets for this block. After a mid-exercise swap two blocks share one routine exercise: the earlier one has
+/// the sets logged in it, the last one has what is left.
+fn own_seeds<'a>(src: &'a dyn ViewSource, b: &SessionExercise, routine_exercise_id: &str) -> Vec<&'a RoutineSet> {
+    let all = src.routine_sets_of(routine_exercise_id);
+    let mates: Vec<&SessionExercise> = src.blocks_of_session(&b.session_id).into_iter().filter(|x| x.routine_exercise_id.as_deref() == Some(routine_exercise_id)).collect();
+    if mates.len() < 2 {
+        return all;
+    }
+    let done = |x: &SessionExercise| {
+        let rows = src.sets_of_block(&x.id);
+        let warm = group_sets(&rows).iter().filter(|g| g[0].set_type == "warmup").count();
+        (warm, group_sets(&rows).len() - warm)
+    };
+    let at = mates.iter().position(|x| x.id == b.id).unwrap_or(0);
+    let used = mates[..at].iter().map(|x| done(x)).fold((0, 0), |a, d| (a.0 + d.0, a.1 + d.1));
+    let own = if at + 1 == mates.len() { (usize::MAX, usize::MAX) } else { done(b) };
+    let (warm, work): (Vec<&RoutineSet>, Vec<&RoutineSet>) = all.into_iter().partition(|s| s.set_type == "warmup");
+    warm.into_iter().skip(used.0).take(own.0).chain(work.into_iter().skip(used.1).take(own.1)).collect()
+}
+
 fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> Option<SessionBlockView> {
     let ex = src.exercise_any(&b.exercise_id);
     let lite = match ex {
@@ -282,10 +302,16 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
         settings: m.settings.as_ref().map(|v| v.iter().filter_map(|s| serde_json::to_value(s).ok()).collect()), photo_path: m.photo_path.clone(),
     });
     let sets_rows = src.sets_of_block(&b.id);
-    let seeds: Vec<&RoutineSet> = b.routine_exercise_id.as_deref().map(|id| src.routine_sets_of(id)).unwrap_or_default();
-    let plan = plan_from_snapshot(b).or_else(|| plan_from_seed(&seeds));
+    // Swapped in: the routine's weights are the old lift's.
+    let foreign = b.routine_exercise_id.as_deref().zip(session.routine_id.as_deref())
+        .and_then(|(id, r)| src.routine_exercises_of(r).into_iter().find(|re| re.id == id)).is_some_and(|re| re.exercise_id != b.exercise_id);
+    let seeds: Vec<&RoutineSet> = b.routine_exercise_id.as_deref().map(|id| own_seeds(src, b, id)).unwrap_or_default();
+    let mut plan = plan_from_snapshot(b).or_else(|| plan_from_seed(&seeds));
+    if foreign {
+        plan.iter_mut().for_each(|p| p.load_kg = None);
+    }
     let planned: Vec<PlannedSet> = if !seeds.is_empty() {
-        seeds.iter().map(|s| PlannedSet { set_no: s.set_no, set_type: s.set_type.clone(), weight_kg: s.target_weight_kg, reps_min: s.target_reps, reps_max: s.target_reps_max.or(s.target_reps),
+        seeds.iter().map(|s| PlannedSet { set_no: s.set_no, set_type: s.set_type.clone(), weight_kg: s.target_weight_kg.filter(|_| !foreign), reps_min: s.target_reps, reps_max: s.target_reps_max.or(s.target_reps),
             rir_min: s.target_rir_min, rir_max: s.target_rir_max, duration_sec: s.target_duration_sec, distance_m: s.target_distance_m, laterality: s.laterality.clone() }).collect()
     } else if let Some(p) = &plan {
         (0..p.sets.unwrap_or(0.0) as i64).map(|i| PlannedSet { set_no: i, set_type: "normal".into(), weight_kg: p.load_kg, reps_min: p.reps_min, reps_max: p.reps_max, rir_min: p.rir_min, rir_max: p.rir_max, duration_sec: None, distance_m: None, laterality: None }).collect()
@@ -322,10 +348,11 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
         };
         pf
     };
-    let prescription = plan.as_ref().filter(|p| p.source == "snapshot").map(|p| {
+    // a bare set count (a swap in a workout without a plan) is not a goal to explain
+    let prescription = plan.as_ref().filter(|p| p.source == "snapshot" && (p.reps_min.is_some() || p.reps_max.is_some() || p.rir_min.is_some() || p.load_kg.is_some())).map(|p| {
         let n = frog_domain::jsmath::num_to_string;
         let mut parts = vec![];
-        if let Some(s) = p.sets { parts.push(format!("{} sets", n(s))); }
+        if let Some(s) = p.sets.filter(|s| *s > 0.0) { parts.push(format!("{} sets", n(s))); }
         if let Some(r) = format_range(p.reps_min, p.reps_max) { parts.push(format!("{r} reps")); }
         if let Some(r) = format_range(p.rir_min, p.rir_max) { parts.push(format!("@{r}")); }
         // what he lifted last time for this set; the routine's own weight only when there is no last time

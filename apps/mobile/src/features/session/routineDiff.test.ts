@@ -55,3 +55,21 @@ test("M4: a swapped lift is named, a private copy of the same lift is not a swap
   expect(templateChanges(blk("lp", "Leg Press"), detail)).toEqual(["Swapped Squat for Leg Press"]);
   expect(templateChanges(blk("sq-copy", "Squat"), detail)).toEqual([]);
 });
+
+test("F3: a swap after logged sets replaces the lift in the routine and keeps every planned set", () => {
+  const t = (setNo: number) => ({ setNo, setType: "normal", targetWeightKg: 100, targetReps: 5 + setNo, targetRepsMax: null, targetDurationSec: null, targetDistanceM: null, targetRirMin: 1, targetRirMax: 2, laterality: null });
+  const detail = { routine: { name: "R", folderId: null, description: null }, exercises: [
+    { id: "a", exerciseId: "bench", exerciseName: "Bench Press", orderIndex: 0, supersetGroup: 1, restSec: 90, note: null, repClass: null, sets: [0, 1, 2, 3].map(t) },
+    { id: "b", exerciseId: "row", exerciseName: "Row", orderIndex: 1, supersetGroup: 1, restSec: 90, note: null, repClass: null, sets: [t(0)] },
+  ] } as never;
+  const s = (setNo: number, weightKg: number) => ({ id: `${weightKg}-${setNo}`, setNo, setType: "normal", side: null, weightKg, reps: 6, durationSec: null, distanceM: null });
+  const row = { routineExerciseId: "b", exercise: { id: "row", name: "Row" }, sets: [] };
+  const old = { routineExerciseId: "a", exercise: { id: "bench", name: "Bench Press" }, sets: [s(0, 100), s(1, 100), s(2, 100)] };
+  const now = (sets: object[]) => [old, { routineExerciseId: "a", exercise: { id: "db", name: "Dumbbell Press" }, sets }, row] as never;
+  expect(templateChanges(now([s(0, 30)]), detail)).toEqual(["Swapped Bench Press for Dumbbell Press"]);
+  const x = structureInput(now([s(0, 30)]), detail).exercises;
+  expect(x.map((e) => [e.exerciseId, e.supersetGroup, e.orderIndex])).toEqual([["db", 1, 0], ["row", 1, 1]]);
+  expect(x[0]!.sets.map((k) => [k.setNo, k.targetReps, k.targetWeightKg])).toEqual([[0, 5, null], [1, 6, null], [2, 7, null], [3, 6, 30]]);
+  expect(structureInput(now([]), detail).exercises[0]!.sets.map((k) => k.targetWeightKg)).toEqual([null, null, null, null]);
+  expect(templateChanges(now([s(0, 30), s(1, 30)]), detail)).toContain("Dumbbell Press: 5 sets instead of 4");
+});

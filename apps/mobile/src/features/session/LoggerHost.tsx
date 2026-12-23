@@ -42,12 +42,13 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   const warm = edit ? edit.setType === "warmup" : !!warmHead;
   const fields = useMemo(() => fieldsOf(blk.exercise.exerciseType, warm), [blk.exercise.exerciseType, warm]);
   const setNo = edit ? edit.setNo : sideNo ?? blk.prefill.setNo;
-  const key = `${blk.id}:${edit?.id ?? "log"}:${warmHead ? `w${warmHead.weightKg}` : setNo}:${side ?? ""}`;
+  const key = `${blk.id}:${blk.exercise.name}:${edit?.id ?? "log"}:${warmHead ? `w${warmHead.weightKg}` : setNo}:${side ?? ""}`;
   // Read fresh each render: correcting set 1 must reach the open set 2. What he typed himself is the draft, on top.
   const base = edit ? valuesOfSet(edit, unit, du) : baseValues(blk, unit, du, warmHead, side);
 
   const drafts = useRef<Drafts>(loadDrafts(view.session.id));
-  const dkey = `${blk.id}:${setNo}:${side ?? ""}${warmHead ? ":w" : ""}`;
+  // the name: what he typed for one lift must not turn up under the lift he swaps it for
+  const dkey = `${blk.id}:${blk.exercise.name}:${setNo}:${side ?? ""}${warmHead ? ":w" : ""}`;
   const [slot, setSlot] = useState<{ key: string; v: Draft }>(() => ({ key, v: edit ? {} : drafts.current[dkey] ?? {} }));
   if (slot.key !== key) setSlot({ key, v: edit ? {} : drafts.current[dkey] ?? {} });
   const values: LoggerValues = { ...base, ...(slot.key === key ? slot.v : {}) };

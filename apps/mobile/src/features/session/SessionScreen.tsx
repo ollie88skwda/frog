@@ -26,7 +26,7 @@ import { SetupSheet } from "./SetupSheet";
 import { VoicePicker } from "./VoicePicker";
 import { WarmupSheet } from "./WarmupSheet";
 import { clearDrafts, loadPausedAt, savePausedAt } from "./draft";
-import { avgRest, recordName, repsLeft, bestE1rmKg, groupSets, planRir, planText, rirText, sessionProgress, setText, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
+import { avgRest, recordName, repsLeft, bestE1rmKg, groupSets, planRir, planText, rirText, keptText, sessionProgress, setText, swappedAway, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
 import { mark, markRowVisible } from "./perf";
 import { Clock, ErrorBar, LastTime, LoggedRow, MicButton, NextRow, NoteField, PrBar, RestBar, SetRow, SetupLine, SideBar, TopBar, UndoBar, type Chip } from "./parts";
 import { cancelRestReminder, endWidgetPlan, scheduleRestReminder, useKeepAwakePref, useWidgetPlan } from "./surfaces";
@@ -206,7 +206,7 @@ function Session({ view }: { view: SessionView }) {
     showUndo(`${l.warm ? "Warm-up" : `Set ${set.setNo + 1}`}${l.side ? ` ${l.side}` : ""} logged`, () => { try { call("set.delete", { setId: l.setId }); setRestAt(null); setPr(null); if (l.warm) setWarmQ((q) => ({ ...q, [block.id]: [...(q[block.id] ?? [])] })); setUndo(null); } catch (e) { toast(errMsg(e)); } }, true);
     if (ends && block.supersetGroup != null && (getPref(PREF.smartSupersetScroll) ?? "1") !== "0") {
       const n = blocks.length;
-      for (let k = 1; k < n; k++) { const j = (i + k) % n; if (blocks[j]!.supersetGroup === block.supersetGroup) { setIdx(j); break; } }
+      for (let k = 1; k < n; k++) { const j = (i + k) % n; if (blocks[j]!.supersetGroup === block.supersetGroup && !swappedAway(blocks, j)) { setIdx(j); break; } }
     }
   };
   const deleteSet = (s: LoggedSet) => {
@@ -258,10 +258,38 @@ function Session({ view }: { view: SessionView }) {
   const removeBlock = (bid: Id) => { try { call("session.deleteBlock", { sessionExerciseId: bid }); setSheet(null); setIdx((n) => Math.max(0, Math.min(n, blocks.length - 2))); } catch (e) { toast(errMsg(e)); } };
   const addBlock = (e: ExerciseListItem) => {
     try {
-      if (picker === "swap") call("session.updateBlock", { sessionExerciseId: menuBlock.id, patch: { exerciseId: e.id } });
+      if (picker === "swap") swapTo(menuBlock, e.id);
       else { call("session.addExercise", { sessionId: sid, exerciseId: e.id }); setIdx(blocks.length); }
       setPicker(null); setEditId(null);
     } catch (er) { toast(errMsg(er)); }
+  };
+  const swapTo = (b: SessionBlockView, exerciseId: Id) => {
+    const at = blocks.findIndex((x) => x.id === b.id);
+    const was = { warm: warmQ[b.id] ?? [], extra: extra[b.id] ?? 0, load: b.snapshot.plannedLoadKg };
+    const r = call("session.swapExercise", { sessionExerciseId: b.id, exerciseId });
+    const kept = r.keptSets + r.keptWarmups > 0;
+    if (!kept && r.sessionExerciseId !== b.id) { // swapped back before a set was logged: the two are one again
+      const n = blocks.findIndex((x) => x.id === r.sessionExerciseId);
+      if (n >= 0) { setIdx(n); toast(`Back to ${blocks[n]!.exercise.name}`); }
+      return;
+    }
+    // the queued warm-ups were worked out from the old lift's weight
+    setWarmQ((q) => ({ ...q, [b.id]: [] }));
+    if (kept) {
+      const left = Math.max(0, workSetTotal(b, was.extra) - workDone(b));
+      const planned = Math.max(1, (b.prefill.of ?? 0) - b.sets.filter((s) => s.side !== "right").length);
+      setExtra((x) => ({ ...x, [b.id]: 0, [r.sessionExerciseId]: Math.max(0, left - planned) }));
+      setIdx(at + 1);
+    }
+    showUndo(kept ? keptText(b.exercise.name, r.keptSets, r.keptWarmups) : `${b.exercise.name} swapped`, () => {
+      try {
+        const back = call("session.swapExercise", { sessionExerciseId: r.sessionExerciseId, exerciseId: b.exercise.id, ...(kept ? { into: b.id } : {}) });
+        if (!kept) call("session.updateBlock", { sessionExerciseId: back.sessionExerciseId, patch: { plannedLoadKg: was.load } });
+        setWarmQ((q) => ({ ...q, [b.id]: was.warm })); setExtra((x) => ({ ...x, [b.id]: was.extra }));
+        if (kept) setIdx(at);
+        setUndo(null);
+      } catch (e) { toast(errMsg(e)); }
+    });
   };
   const attachMachine = (m: { id: Id } | null) => {
     try {

@@ -776,6 +776,8 @@ export interface EngineMethods {
   "session.delete": M<{ sessionId: Id }, void>;
   "session.addExercise": M<{ sessionId: Id; exerciseId: Id; id?: Id }, Id>;
   "session.updateBlock": M<{ sessionExerciseId: Id; patch: BlockPatch }, void>;
+  /** Logged sets stay under the old lift; the new one then gets its own block right after it. */
+  "session.swapExercise": M<{ sessionExerciseId: Id; exerciseId: Id; into?: Id }, { sessionExerciseId: Id; keptSets: number; keptWarmups: number }>;
   "session.reorderBlocks": M<{ sessionId: Id; ids: Id[] }, void>;
   "warmup.plan": M<{ workingWeightKg: number; role?: "first_heavy" | "later_main" | "isolation"; equipment?: string | null; method?: { pct: number; reps: number }[] | null }, { weightKg: number; reps: number }[]>;
   "voice.parse": M<{ text: string; defaultUnit: "kg" | "lb" }, { name: string; weightDisplay: number | null; unit: "kg" | "lb"; unitExplicit: boolean; reps: number | null } | null>;

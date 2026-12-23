@@ -40,3 +40,13 @@ test("A5: a warm-up does not use up a last-time set; no history shows the routin
   expect(s.map((x) => x.weight)).toEqual([40, 100, 90]);
   expect(four([]).map((x) => x.weight)).toEqual([95, 95, 95, 95]);
 });
+
+test("F3: after a mid-exercise swap the lock screen moves on to the new lift", () => {
+  const v = view(2, 2);
+  const b = v.blocks[0]!;
+  const set = (setNo: number) => ({ id: `s${setNo}`, setNo, setType: "normal", side: null, createdAt: 1 });
+  Object.assign(b, { routineExerciseId: "r1", sets: [set(0), set(1)] });
+  v.blocks.push({ ...b, id: "b2", exercise: { ...b.exercise, name: "Leg Press" }, sets: [], ghost: [], planned: [{ ...p(0), weightKg: null }], prefill: { ...b.prefill, weightKg: null, of: 1 } } as never);
+  const s = buildWidgetPlan(v, { enabled: true }).slots;
+  expect(s.map((x) => [x.exercise, x.weight])).toEqual([["Leg Press", null]]);
+});

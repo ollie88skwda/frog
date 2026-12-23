@@ -25,8 +25,19 @@ const working = (b: SessionBlockView) => groupSets(b.sets).filter((g) => !g.warm
 /** A private copy (sides, setup notes) has another id but the same name: that is not a swap. */
 const isSwapped = (t: RoutineDetail["exercises"][number], b: SessionBlockView) => t.exerciseId !== b.exercise.id && t.exerciseName !== b.exercise.name;
 
-export function templateChanges(blocks: SessionBlockView[], detail: RoutineDetail | null): string[] {
+/** After a mid-exercise swap two blocks share one routine exercise: the last one takes its place, `before` counts the sets the earlier ones did. */
+function slots(blocks: SessionBlockView[]): { b: SessionBlockView; before: number }[] {
+  return blocks.flatMap((b, k) => {
+    const mate = (x: SessionBlockView) => b.routineExerciseId != null && x.routineExerciseId === b.routineExerciseId;
+    if (blocks.slice(k + 1).some(mate)) return [];
+    return [{ b, before: blocks.slice(0, k).filter(mate).reduce((n, x) => n + working(x).length, 0) }];
+  });
+}
+
+export function templateChanges(all: SessionBlockView[], detail: RoutineDetail | null): string[] {
   if (!detail) return [];
+  const merged = slots(all);
+  const blocks = merged.map((x) => x.b);
   const out: string[] = [];
   const byId = new Map(detail.exercises.map((e) => [e.id, e]));
   for (const b of blocks) if (!b.routineExerciseId || !byId.has(b.routineExerciseId)) out.push(`Added ${b.exercise.name}`);
@@ -35,14 +46,15 @@ export function templateChanges(blocks: SessionBlockView[], detail: RoutineDetai
   const kept = blocks.map((b) => b.routineExerciseId).filter((id): id is string => id != null && byId.has(id));
   const planned = [...detail.exercises].sort((x, y) => x.orderIndex - y.orderIndex).map((e) => e.id).filter((id) => kept.includes(id));
   if (kept.some((id, i) => id !== planned[i])) out.push("Changed the exercise order");
-  for (const b of blocks) {
+  for (const { b, before } of merged) {
     const t = b.routineExerciseId ? byId.get(b.routineExerciseId) : undefined;
     if (!t) continue;
     if (isSwapped(t, b)) out.push(`Swapped ${t.exerciseName} for ${b.exercise.name}`);
     const groups = working(b);
     const targets = t.sets.filter((s) => s.setType !== "warmup");
-    if (groups.length > targets.length) out.push(`${b.exercise.name}: ${groups.length} sets instead of ${targets.length}`);
-    const switched = groups.some((g, i) => targets[i] != null && (targets[i]!.laterality === "unilateral") !== perSide(g));
+    const n = before + groups.length;
+    if (n > targets.length) out.push(`${b.exercise.name}: ${n} sets instead of ${targets.length}`);
+    const switched = groups.some((g, i) => targets[before + i] != null && (targets[before + i]!.laterality === "unilateral") !== perSide(g));
     if (switched) out.push(`${b.exercise.name}: ${groups.some(perSide) ? "per side" : "both sides"}`);
   }
   return out;
@@ -59,26 +71,27 @@ export function structureInput(blocks: SessionBlockView[], detail: RoutineDetail
   const byId = new Map(detail.exercises.map((e) => [e.id, e]));
   return {
     name: detail.routine.name, folderId: detail.routine.folderId, description: detail.routine.description,
-    exercises: blocks.map((b, i) => {
+    exercises: slots(blocks).map(({ b, before: did }, i) => {
       const t = b.routineExerciseId ? byId.get(b.routineExerciseId) : undefined;
       const warm = (t?.sets ?? []).filter((s) => s.setType === "warmup");
       const targets = (t?.sets ?? []).filter((s) => s.setType !== "warmup");
       const done = working(b);
+      const before = Math.min(did, targets.length); // sets the old lift did: still planned, without its weight
       const first = Math.min(...(t?.sets ?? []).map((x) => x.setNo), 1) > 0 && t?.sets.length ? 1 : 0; // generated programs count from 1
       const swapped = t != null && isSwapped(t, b);
       const keep = (x: typeof targets[number], n: number) => ({ ...plannedSet(x, first + n), ...(swapped ? { targetWeightKg: null } : {}) }); // another lift's weight says nothing about this one
       return {
         exerciseId: b.exercise.id, orderIndex: i, supersetGroup: t?.supersetGroup ?? null, restSec: t?.restSec ?? null, note: t?.note ?? null, repClass: t?.repClass ?? null,
-        sets: [...warm.map(keep), ...done.map((g, si) => {
+        sets: [...warm.map(keep), ...targets.slice(0, before).map((s, n) => keep(s, warm.length + n)), ...done.map((g, si) => {
           const s = g.sets[0]!;
-          const ts = targets[si];
+          const ts = targets[before + si];
           const range = ts?.targetRepsMax != null; // a rep range is a plan, one day's reps don't replace it
           return {
-            setNo: first + warm.length + si, setType: s.setType, targetWeightKg: s.weightKg, targetReps: range ? ts.targetReps : s.reps, targetRepsMax: range ? ts.targetRepsMax : null,
+            setNo: first + warm.length + before + si, setType: s.setType, targetWeightKg: s.weightKg, targetReps: range ? ts.targetReps : s.reps, targetRepsMax: range ? ts.targetRepsMax : null,
             targetDurationSec: s.durationSec, targetDistanceM: s.distanceM, laterality: perSide(g) ? "unilateral" as const : "bilateral" as const,
             targetRirMin: ts?.targetRirMin ?? null, targetRirMax: ts?.targetRirMax ?? null,
           };
-        }), ...targets.slice(done.length).map((s, n) => keep(s, warm.length + done.length + n))],
+        }), ...targets.slice(before + done.length).map((s, n) => keep(s, warm.length + before + done.length + n))],
       };
     }),
   };

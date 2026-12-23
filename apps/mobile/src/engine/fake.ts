@@ -487,6 +487,17 @@ export function createFakeEngine(opts: FakeOptions = {}): Engine {
       db.blocks.push(b); write(["session_exercises"]); return b.id;
     },
     "session.updateBlock": ({ sessionExerciseId, patch }) => { const b = db.blocks.find((x) => x.id === sessionExerciseId); if (!b) fail("NOT_FOUND", "session.updateBlock", sessionExerciseId); Object.assign(b, patch); touchRow(b); write(["session_exercises"]); },
+    "session.swapExercise": ({ sessionExerciseId, exerciseId, into }) => {
+      const b = db.blocks.find((x) => x.id === sessionExerciseId && x.deletedAt == null); if (!b) fail("NOT_FOUND", "session.swapExercise", sessionExerciseId);
+      const mine = live(db.sets).filter((s) => s.sessionExerciseId === b.id);
+      if (!mine.length && into) { b.deletedAt = clock(); write(["session_exercises"]); return { sessionExerciseId: into, keptSets: 0, keptWarmups: 0 }; }
+      if (!mine.length) { b.exerciseId = exerciseId; touchRow(b); write(["session_exercises"]); return { sessionExerciseId: b.id, keptSets: 0, keptWarmups: 0 }; }
+      for (const x of db.blocks) if (x.sessionId === b.sessionId && x.orderIndex > b.orderIndex) x.orderIndex += 1;
+      const n: SessionExercise = { ...b, ...base(clock()), id: nid("sx"), exerciseId, orderIndex: b.orderIndex + 1, note: null };
+      db.blocks.push(n); write(["session_exercises"]);
+      const count = (warm: boolean) => new Set(mine.filter((s) => (s.setType === "warmup") === warm).map((s) => s.setNo)).size;
+      return { sessionExerciseId: n.id, keptSets: count(false), keptWarmups: count(true) };
+    },
     "session.getBlock": ({ sessionExerciseId }) => { const b = db.blocks.find((x) => x.id === sessionExerciseId && x.deletedAt == null); return b ? { exerciseId: b.exerciseId } : null; },
     "session.reorderBlocks": ({ sessionId, ids }) => {
       const mine = live(db.blocks).filter((b) => b.sessionId === sessionId).sort((a, b) => a.orderIndex - b.orderIndex);

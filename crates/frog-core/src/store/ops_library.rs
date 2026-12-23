@@ -62,6 +62,12 @@ fn aliases(tx: &Tx) -> R<HashMap<String, String>> {
     Ok(copy_aliases(&live, &gone))
 }
 
+/// Two ids name the same lift when this gives the same answer for both (a built-in and his copies of it).
+pub(crate) fn lift_of(tx: &Tx) -> R<impl Fn(&str) -> String> {
+    let al = aliases(tx)?;
+    Ok(move |id: &str| al.get(id).cloned().unwrap_or_else(|| id.to_string()))
+}
+
 /// The screens show the copy that stands in for a built-in, so a save hands its id back. Rows that already name the same
 /// lift keep the id they have: `stored` is what the rows hold now, `wanted` what the save asks for, both in order.
 pub(crate) fn keep_stored_ids(tx: &Tx, stored: &[String], wanted: &mut [String]) -> R<()> {

@@ -74,8 +74,18 @@ pub fn update_values(tx: &Tx, routine_id: &str, performed: &[PerformedBlock]) ->
 /// performed values of a finished session grouped per routineExerciseId (web `handleFinish`: dense setNo per group).
 pub fn update_values_from_session(tx: &Tx, routine_id: &str, session_id: &str) -> R<usize> {
     let mut blocks = vec![];
+    let lift = super::ops_library::lift_of(tx)?;
+    let planned: std::collections::HashMap<String, String> = tx
+        .find(&RowQuery::table("routine_exercises").eq("routineId", routine_id))?
+        .iter()
+        .filter_map(|r| Some((r["id"].as_str()?.to_string(), lift(r["exerciseId"].as_str()?))))
+        .collect();
     for b in tx.find(&RowQuery::table("session_exercises").eq("sessionId", session_id).asc("orderIndex"))? {
         let Some(reid) = b["routineExerciseId"].as_str() else { continue };
+        // swapped today: this lift's weight is not the routine lift's
+        if planned.get(reid).is_some_and(|x| *x != lift(b["exerciseId"].as_str().unwrap_or_default())) {
+            continue;
+        }
         let mut sets = tx.find(&RowQuery::table("set_logs").eq("sessionExerciseId", b["id"].as_str().unwrap_or_default()).asc("setNo"))?;
         sets.sort_by(|x, y| x["setNo"].as_f64().partial_cmp(&y["setNo"].as_f64()).unwrap_or(std::cmp::Ordering::Equal).then((x["side"].as_str() == Some("right")).cmp(&(y["side"].as_str() == Some("right")))));
         let mut vals: Vec<PerformedValue> = vec![];

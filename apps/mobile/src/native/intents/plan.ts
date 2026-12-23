@@ -1,6 +1,7 @@
 // WP11: builds widget-plan.json (shape = targets/FrogWidget/_shared/FrogWidgetShared.swift WidgetPlan)
 // from the engine's SessionView. M7: the app writes it after each change; the extension only reads it.
 import type { SessionView, WeightUnit } from "../../engine/types";
+import { swappedAway } from "../../features/session/model";
 
 /** RIR range shared with the Swift AdjustSetIntent (clamp 0...5). */
 export const WIDGET_RIR_MAX = 5;
@@ -31,7 +32,7 @@ export function buildWidgetPlan(view: SessionView, opts: { enabled: boolean; now
   const slots: WidgetSlot[] = [];
   let logged = 0;
   let lastLoggedAt: number | null = null;
-  for (const b of view.blocks) {
+  for (const [k, b] of view.blocks.entries()) {
     const type = b.exercise.exerciseType;
     const hasReps = type !== "duration" && type !== "distance";
     const hasWeight = type === "weight_reps" || type === "weighted_bodyweight" || type === "assisted";
@@ -40,7 +41,7 @@ export function buildWidgetPlan(view: SessionView, opts: { enabled: boolean; now
     const done = b.sets.length;
     logged += done;
     for (const s of b.sets) if (lastLoggedAt == null || s.createdAt > lastLoggedAt) lastLoggedAt = s.createdAt;
-    const total = Math.max(b.prefill.of ?? 0, b.planned.length, done + 1);
+    const total = swappedAway(view.blocks, k) ? done : Math.max(b.prefill.of ?? 0, b.planned.length, done + 1);
     let work = b.sets.filter((s) => s.setType !== "warmup").length;
     for (let i = done; i < total; i++) {
       const pre = i === done ? b.prefill : null;

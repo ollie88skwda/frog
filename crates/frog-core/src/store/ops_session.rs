@@ -163,10 +163,68 @@ pub fn register(st: &Store) {
             if let (Some(to), Some(cur)) = (p.get("exerciseId").and_then(Value::as_str), tx.get("session_exercises", id)?) {
                 let mut w = [to.to_string()];
                 super::ops_library::keep_stored_ids(tx, &[cur["exerciseId"].as_str().unwrap_or_default().to_string()], &mut w)?;
+                if cur["exerciseId"].as_str() != Some(w[0].as_str()) && tx.count(&RowQuery::table("set_logs").eq("sessionExerciseId", id).limit(1))? > 0 {
+                    return Err(EngineError::invalid("logged sets stay under the exercise they were logged for").with_detail(json!({"arg": "exerciseId", "id": id})).with_next("call session.swapExercise, which keeps them"));
+                }
                 p.insert("exerciseId".into(), json!(w[0]));
             }
             tx.patch("session_exercises", id, p)?;
             Ok(Value::Null)
+        })
+    });
+    // Another lift takes over. `into` names the block an Undo joins again.
+    // Sets already logged stay under the lift they were logged for: the new one gets its own block
+    // right after it, with the sets still to do. Swapping that block back while it is still untouched joins the two again (Undo).
+    w!("session.swapExercise", |st, a| {
+        st.write("local", |tx| {
+            let id = s(a, "sessionExerciseId")?;
+            let to = s(a, "exerciseId")?;
+            let cur = tx.get_live("session_exercises", id)?.ok_or_else(|| EngineError::not_found("session_exercises", id))?;
+            let from = cur["exerciseId"].as_str().unwrap_or_default().to_string();
+            let answer = |block: &str, kept: usize, warm: usize| json!({"sessionExerciseId": block, "keptSets": kept, "keptWarmups": warm});
+            let lift = super::ops_library::lift_of(tx)?;
+            if lift(&from) == lift(to) {
+                return Ok(answer(id, 0, 0));
+            }
+            let mut live = tx.find(&RowQuery::table("session_exercises").eq("sessionId", cur["sessionId"].clone()))?;
+            live.sort_by(|x, y| x["orderIndex"].as_f64().partial_cmp(&y["orderIndex"].as_f64()).unwrap_or(std::cmp::Ordering::Equal));
+            let at = live.iter().position(|b| b["id"].as_str() == Some(id)).unwrap_or(0);
+            let sets = tx.find(&RowQuery::table("set_logs").eq("sessionExerciseId", id))?;
+            if sets.is_empty() {
+                let before = at.checked_sub(1).map(|i| &live[i]).filter(|b| cur["note"].is_null() && (b["id"].as_str() == so(a, "into") || (cur["routineExerciseId"].is_string() && b["routineExerciseId"] == cur["routineExerciseId"])) && lift(b["exerciseId"].as_str().unwrap_or_default()) == lift(to));
+                if let Some(b) = before {
+                    let bid = b["id"].as_str().unwrap_or_default();
+                    let whole = cur["plannedSets"].as_f64().map(|y| y + b["plannedSets"].as_f64().unwrap_or(0.0));
+                    tx.patch("session_exercises", bid, row(&[("plannedSets", json!(whole))]))?;
+                    tx.soft_delete("session_exercises", id)?;
+                    return Ok(answer(bid, 0, 0));
+                }
+                // the planned weight was the old lift's
+                tx.patch("session_exercises", id, row(&[("exerciseId", json!(to)), ("plannedLoadKg", Value::Null)]))?;
+                return Ok(answer(id, 0, 0));
+            }
+            // a set done one side at a time is two rows with one number
+            let count = |warm: bool| sets.iter().filter(|x| (x["setType"].as_str() == Some("warmup")) == warm).map(|x| x["setNo"].as_f64().unwrap_or(0.0) as i64).collect::<std::collections::HashSet<_>>().len();
+            let kept = count(false);
+            let new = tx.new_id()?;
+            let mut b = pick(&Value::Object(cur.clone()), &["sessionId", "supersetGroup", "restSec", "routineExerciseId", "plannedRepsMin", "plannedRepsMax", "plannedRirMin", "plannedRirMax", "snapshotSource"]);
+            b.insert("id".into(), json!(new));
+            b.insert("exerciseId".into(), json!(to));
+            b.insert("orderIndex".into(), json!(at + 1));
+            // the old lift is done with what it has, also in a workout without a plan
+            let done = cur["plannedSets"].as_f64().map_or(kept as f64, |n| n.min(kept as f64));
+            if let Some(n) = cur["plannedSets"].as_f64() {
+                b.insert("plannedSets".into(), json!(n - done));
+            }
+            tx.patch("session_exercises", id, row(&[("plannedSets", json!(done))]))?;
+            for (i, x) in live.iter().enumerate() {
+                let want = if i > at { i + 1 } else { i };
+                if x["orderIndex"].as_f64() != Some(want as f64) {
+                    tx.patch("session_exercises", x["id"].as_str().unwrap_or_default(), row(&[("orderIndex", json!(want))]))?;
+                }
+            }
+            tx.put("session_exercises", b)?;
+            Ok(answer(&new, kept, count(true)))
         })
     });
     w!("session.reorderBlocks", |st, a| {

@@ -75,6 +75,19 @@ export function workSetTotal(b: SessionBlockView, extra: number): number {
   const done = new Set(b.sets.filter((s) => s.setType !== "warmup").map((s) => s.setNo)).size;
   return Math.max(b.prefill.of ?? 0, done) + extra;
 }
+/** Swapped away after some sets: these stay, the rest is done with the new lift, so nothing should lead back here. */
+export function swappedAway(blocks: SessionBlockView[], k: number): boolean {
+  const b = blocks[k];
+  if (!b || !b.sets.length) return false;
+  if (b.routineExerciseId) return blocks.slice(k + 1).some((x) => x.routineExerciseId === b.routineExerciseId);
+  return blocks[k + 1] != null && b.snapshot?.plannedSets != null && workDone(b) >= b.snapshot.plannedSets;
+}
+/** "Your 3 Bench Press sets are kept." */
+export function keptText(name: string, sets: number, warmups: number): string {
+  if (sets > 1) return `Your ${sets} ${name} sets are kept.`;
+  if (sets === 1) return `Your ${name} set is kept.`;
+  return `Your ${name} warm-up${warmups > 1 ? "s are" : " is"} kept.`;
+}
 export const workDone = (b: SessionBlockView) => groupSets(b.sets).filter((g) => !g.warm).length;
 
 /** Current side to log for a unilateral block: right when the last working group has only a left set. */
