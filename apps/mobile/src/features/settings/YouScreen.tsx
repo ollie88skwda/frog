@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { Barbell, BookOpen, CalendarDots, ClockCounterClockwise, GearSix, ListChecks, Question, Ruler, Sparkle } from "phosphor-react-native";
 import { ScrollView, View } from "react-native";
 import { useEngine } from "../../engine";
+import { doneCount } from "../today/count";
 import { TAB_BAR_CLEAR, radius, useTheme } from "../../theme";
 import { Button, Header, NavGroup, NavItem, Text } from "../../ui";
 import { useAccount } from "../auth/clerk-safe";
@@ -42,7 +43,7 @@ export function YouScreen() {
       </Block>
 
       <NavGroup title="Training">
-        <NavItem testID="you-history" icon={ClockCounterClockwise} title="History" value={today ? `${today.sessionCount} workout${today.sessionCount === 1 ? "" : "s"}` : undefined} onPress={() => router.push("/history")} />
+        <NavItem testID="you-history" icon={ClockCounterClockwise} title="History" value={today ? `${doneCount(today)} workout${doneCount(today) === 1 ? "" : "s"}` : undefined} onPress={() => router.push("/history")} />
         <NavItem testID="you-calendar" icon={CalendarDots} title="Calendar" value={today?.streakWeeks ? `${today.streakWeeks} wk` : undefined} onPress={() => router.push("/calendar")} />
         <NavItem testID="you-body-log" icon={Ruler} title="Body measurements" onPress={() => router.push("/measures")} />
       </NavGroup>

@@ -1,3 +1,4 @@
+import { doneCount } from "./count";
 import { useRouter } from "expo-router";
 import { CaretDown, Play, Plus } from "phosphor-react-native";
 import { useMemo, useState } from "react";
@@ -119,7 +120,7 @@ export function TodayScreen() {
       {t.sessionCount > 0 ? (
         <NavGroup>
           {t.lastSession ? <NavItem testID="today-last-session" title={t.lastSession.title ?? "Workout"} sub="Last workout" value={fmtDate(t.lastSession.startedAt)} onPress={() => router.push({ pathname: "/history/[id]", params: { id: t.lastSession!.id } })} /> : null}
-          <NavItem testID="today-history" title="History" value={String(t.sessionCount)} onPress={() => router.push("/history")} />
+          <NavItem testID="today-history" title="History" value={String(doneCount(t))} onPress={() => router.push("/history")} />
         </NavGroup>
       ) : null}
       {t.sessionCount === 0 ? <ImportLink /> : null}
