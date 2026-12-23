@@ -6,7 +6,7 @@ import { kgToUnit, unitToKg } from "./units";
 /** Working sets done: warm-ups do not count and the two sides of a set are one. */
 export const setsDone = (b: SessionBlockView) => workDone(b);
 export const setsTotal = (b: SessionBlockView, extra = 0) =>
-  Math.max(b.prefill?.of ?? b.snapshot.plannedSets ?? b.planned.filter((p) => p.setType !== "warmup").length, workDone(b)) + extra;
+  Math.max((b.prefill?.of ?? b.snapshot.plannedSets ?? b.planned.filter((p) => p.setType !== "warmup").length) + extra, workDone(b));
 /** Warm-up sets logged, both sides as one. */
 export const warmupsDone = (b: SessionBlockView) => groupSets(b.sets).filter((g) => g.warm).length;
 

@@ -215,10 +215,10 @@ function Session({ view }: { view: SessionView }) {
   for (let k = nxt + 1; k <= total; k++) chips.push({ key: `p${k}`, label: String(k), state: "planned" });
 
   const added = extra[block.id] ?? 0;
-  const removable = editing ? null : warmHead ? "warm-up" : added > 0 && !allDone && !half ? "added set" : null;
+  const removable = editing ? null : warmHead ? "warm-up" : added > 0 && total > logged && !half ? "added set" : null;
   const removeQueued = () => {
     if (warmHead) setWarmQ((q) => ({ ...q, [block.id]: (q[block.id] ?? []).slice(1) }));
-    else setExtra((x) => ({ ...x, [block.id]: Math.max(0, added - 1) }));
+    else setExtra((x) => ({ ...x, [block.id]: Math.max(0, total - 1 - (block.prefill.of ?? 0)) }));
   };
 
   const lastText = ghost ? setText({ no: 0, warm: false, sets: [{ ...({} as LoggedSet), weightKg: ghost.weightKg, reps: ghost.reps, durationSec: ghost.durationSec ?? null, distanceM: ghost.distanceM ?? null, side: null, setType: "normal" } as LoggedSet] } as SetGroup, unit, du, block.exercise.exerciseType) + (ghost.rir != null ? ` · ${rirValue(ghost.rir)}` : "") : null;
@@ -393,7 +393,7 @@ function Session({ view }: { view: SessionView }) {
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 16, gap: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {pr ? <PrBar detail={pr} onClose={() => setPr(null)} /> : null}
             {saveErr ? <ErrorBar text={saveErr.message} onRetry={saveErr.retry} /> : null}
-            <SetRow chips={chips} onAdd={() => setExtra((x) => ({ ...x, [block.id]: (x[block.id] ?? 0) + 1 }))} />
+            <SetRow chips={chips} onAdd={() => setExtra((x) => ({ ...x, [block.id]: Math.max(x[block.id] ?? 0, logged - (block.prefill.of ?? 0)) + 1 }))} />
             {removable ? <Button testID="session-remove-queued" label={removable === "warm-up" ? "Remove this warm-up" : "Remove added set"} kind="ghost" onPress={removeQueued} /> : null}
             {uni && !warmHead ? <SideBar left={half || editing ? sideSum("left") : null} right={half || editing ? sideSum("right") : null} now={sideNow} first={first} onLeft={() => leftG && setEditId(leftG.sets.find((s) => s.side === "left")?.id ?? null)} onRight={() => { const r = leftG?.sets.find((s) => s.side === "right"); if (r) setEditId(r.id); }} /> : null}
             {warmHead ? <LastTime label="Plan" plan text={`${fmtNum(kgToUnit(warmHead.weightKg, unit))} ${unit} × ${warmHead.reps}`} onUse={null} /> : lastText ? <LastTime label="Last time" text={lastText} onUse={editing ? null : useLast} /> : <LastTime label="Last time" text="Nothing logged yet" onUse={null} />}
