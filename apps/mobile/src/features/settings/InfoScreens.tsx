@@ -74,7 +74,7 @@ export function RulesScreen() {
         {EVIDENCE_RULES.map((r) => {
           const on = open?.id === r.id;
           return (
-            <Pressable key={r.id} testID={`rule-${r.id}`} accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={`Rule ${r.id}, evidence tier ${r.tier}. ${r.plain}`} onPress={() => setOpen(on ? null : r)}
+            <Pressable key={r.id} testID={`rule-${r.id}`} accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={`Rule ${r.id}, evidence tier ${r.tier}. ${plainWords(r.plain)}`} onPress={() => setOpen(on ? null : r)}
               style={({ pressed }) => ({ backgroundColor: pressed ? c.hover : c.surface, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, padding: 16, gap: 8, minHeight: 56 })}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Text style={{ flex: 1 }}>{plainWords(r.plain)}</Text>
@@ -84,7 +84,7 @@ export function RulesScreen() {
                 <View style={{ gap: 8 }}>
                   <Text variant="label" weight="semibold">{EVIDENCE_TIER_LABELS[r.tier]}</Text>
                   <Text variant="caption" tone="secondary">Rule {r.id}, evidence level {r.tier}</Text>
-                  <Text variant="label" tone="secondary">{r.tierNote}</Text>
+                  <Text variant="label" tone="secondary">{plainWords(r.tierNote)}</Text>
                   {r.cites.map((x) => (
                     <Text key={x.pmid} variant="label" tone="accent" weight="semibold" accessibilityRole="link" style={{ minHeight: 44, textAlignVertical: "center" }} onPress={() => void Linking.openURL(`https://pubmed.ncbi.nlm.nih.gov/${x.pmid}/`)}>{x.label} (PubMed {x.pmid})</Text>
                   ))}

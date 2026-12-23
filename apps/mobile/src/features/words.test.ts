@@ -9,6 +9,14 @@ test("shared engine text reads in plain words", () => {
   expect(plainWords("your RIR is far from the plan")).toBe("your reps to spare is far from the plan");
   expect(plainWords("Obsession Press")).toBe("Obsession Press");
 });
+test("no shared note says \"left\" or \"in reserve\" for reps to spare", () => {
+  expect(plainWords("last two sets ~5 left, plan is 1-3")).toBe("last two sets about 5 to spare, plan is 1-3");
+  expect(plainWords("last bench press sets ended with about 4 reps left, not the 3 planned. next week aim for about 2 left. it's a gut feel, so just a suggestion."))
+    .toBe("last bench press sets ended with about 4 reps to spare, not the 3 planned. next week aim for about 2 to spare. it's a gut feel, so just a suggestion.");
+  expect(plainWords("Reps in reserve is an estimate.")).toBe("Reps to spare is an estimate.");
+  expect(plainWords("Compound work usually stays at 1 rep in reserve or more.")).toBe("Compound work usually stays at 1 rep to spare or more.");
+  expect(plainWords("no C2 step left")).toBe("no C2 step left");
+});
 test("a goal's effort and pounds read in plain words", () => {
   expect(plainWords("4 sets · 5 reps · @1-3 · last time 100 kg")).toBe("4 sets · 5 reps · stop with 1-3 to spare · last time 100 kg");
   expect(plainWords("257 lbs")).toBe("257 lb");

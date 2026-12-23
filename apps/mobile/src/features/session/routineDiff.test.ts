@@ -69,7 +69,21 @@ test("F3: a swap after logged sets replaces the lift in the routine and keeps ev
   expect(templateChanges(now([s(0, 30)]), detail)).toEqual(["Swapped Bench Press for Dumbbell Press"]);
   const x = structureInput(now([s(0, 30)]), detail).exercises;
   expect(x.map((e) => [e.exerciseId, e.supersetGroup, e.orderIndex])).toEqual([["db", 1, 0], ["row", 1, 1]]);
-  expect(x[0]!.sets.map((k) => [k.setNo, k.targetReps, k.targetWeightKg])).toEqual([[0, 5, null], [1, 6, null], [2, 7, null], [3, 6, 30]]);
+  expect(x[0]!.sets.map((k) => [k.setNo, k.targetReps, k.targetWeightKg])).toEqual([[0, 6, 30], [1, 6, null], [2, 7, null], [3, 8, null]]);
   expect(structureInput(now([]), detail).exercises[0]!.sets.map((k) => k.targetWeightKg)).toEqual([null, null, null, null]);
   expect(templateChanges(now([s(0, 30), s(1, 30)]), detail)).toContain("Dumbbell Press: 5 sets instead of 4");
+});
+
+test("H1/L2: warm-ups never land in the routine, swaps back keep their places, numbering from 0 or 1", () => {
+  for (const first of [0, 1]) {
+    const t = (i: number, setType: string, kg: number) => ({ setNo: first + i, setType, targetWeightKg: kg, targetReps: 5, targetRepsMax: null, targetDurationSec: null, targetDistanceM: null, targetRirMin: 1, targetRirMax: 2, laterality: null });
+    const detail = { routine: { name: "R", folderId: null, description: null }, exercises: [{ id: "a", exerciseId: "bench", exerciseName: "Bench", orderIndex: 0, supersetGroup: null, restSec: 90, note: null, repClass: null, sets: [t(0, "warmup", 40), ...[1, 2, 3, 4].map((i) => t(i, "normal", 95))] }] } as never;
+    const s = (setNo: number, setType: string, weightKg: number) => ({ id: `${weightKg}-${setNo}`, setNo, setType, side: null, weightKg, reps: 6, durationSec: null, distanceM: null });
+    const b = (id: string, sets: object[]) => ({ routineExerciseId: "a", exercise: { id, name: id === "bench" ? "Bench" : "Dips" }, sets });
+    const kg = (blocks: object[]) => structureInput(blocks as never, detail).exercises[0]!.sets.map((x) => [x.setNo - first, x.targetWeightKg]);
+    const warm = [s(0, "warmup", 20), s(1, "warmup", 60)];
+    expect(kg([b("bench", [...warm, s(2, "normal", 100)])])).toEqual([[0, 40], [1, 100], [2, 95], [3, 95], [4, 95]]);
+    expect(kg([b("bench", [...warm, s(2, "normal", 100)]), b("dips", [s(0, "warmup", 10), s(1, "normal", 30)]), b("bench", [s(0, "normal", 105)])])).toEqual([[0, 40], [1, 100], [2, 95], [3, 105], [4, 95]]);
+    expect(kg([b("bench", [...warm, s(2, "normal", 100)]), b("dips", [s(0, "normal", 30)])])).toEqual([[0, null], [1, 30], [2, null], [3, null], [4, null]]);
+  }
 });

@@ -75,10 +75,20 @@ export function workSetTotal(b: SessionBlockView, extra: number): number {
   const done = new Set(b.sets.filter((s) => s.setType !== "warmup").map((s) => s.setNo)).size;
   return Math.max(b.prefill.of ?? 0, done) + extra;
 }
+/** Sets he added himself that the new lift still has to offer after a swap: the engine's own count for it is what was planned minus what is done. */
+export function extraAfterSwap(b: SessionBlockView, extra: number): number {
+  const left = Math.max(0, workSetTotal(b, extra) - workDone(b));
+  return Math.max(0, left - Math.max(1, (b.prefill.of ?? 0) - workDone(b)));
+}
+/** "Set 2" as the chips count it: warm-ups have no number. */
+export function setTitle(b: SessionBlockView, s: { setNo: number; setType: string }): string {
+  if (s.setType === "warmup") return "Warm-up";
+  return `Set ${new Set(b.sets.filter((x) => x.setType !== "warmup" && x.setNo < s.setNo).map((x) => x.setNo)).size + 1}`;
+}
 /** Swapped away after some sets: these stay, the rest is done with the new lift, so nothing should lead back here. */
 export function swappedAway(blocks: SessionBlockView[], k: number): boolean {
   const b = blocks[k];
-  if (!b || !b.sets.length) return false;
+  if (!b?.sets.length) return false;
   if (b.routineExerciseId) return blocks.slice(k + 1).some((x) => x.routineExerciseId === b.routineExerciseId);
   return blocks[k + 1] != null && b.snapshot?.plannedSets != null && workDone(b) >= b.snapshot.plannedSets;
 }
@@ -131,7 +141,7 @@ export function validate(values: LoggerValues, fields: FieldKey[]): string | nul
   return null;
 }
 
-/** Best working set's estimated max (kg). Same rule as the engine (`domain/e1rm.rs`): reps left count as reps, over 10 in total is no estimate, nearest 0.5. */
+/** Best working set's estimated max (kg). Same rule as the engine (`domain/e1rm.rs`): reps to spare count as reps, over 10 in total is no estimate, nearest 0.5. */
 export function bestE1rmKg(b: SessionBlockView): number | null {
   let best: number | null = null;
   for (const s of b.sets) {

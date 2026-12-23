@@ -7,7 +7,7 @@ import { useCall, type EngineError, type LoggedSet, type SessionBlockView, type 
 import { Logger, type FieldKey, type LoggerState, type LoggerValues } from "../logger";
 import { loadDrafts, saveDrafts, type Draft, type Drafts } from "./draft";
 import { Button, Sheet, TextField, TextScaleCap } from "../../ui";
-import { baseValues, fieldsOf, groupSets, nextSide, planRir, rirOf, setInput, valuesOfSet, validate, workDone, type WarmSet } from "./model";
+import { baseValues, fieldsOf, groupSets, nextSide, planRir, rirOf, setInput, setTitle, valuesOfSet, validate, workDone, type WarmSet } from "./model";
 import { mark, markLogStart } from "./perf";
 import { blockUnit } from "./units";
 import { PREF, usePref } from "../settings/device-prefs";
@@ -115,7 +115,7 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
         mark("log-to-state", performance.now() - t0);
       } catch (e) {
         const m = (e as EngineError)?.message ?? "Couldn't save the set.";
-        onError({ message: `Set ${setNo + 1} not saved. ${m}`, retry: attempt });
+        onError({ message: `${setTitle(blk, { setNo, setType: warm ? "warmup" : "normal" })} not saved. ${m}`, retry: attempt });
       }
     };
     attempt();
@@ -131,7 +131,7 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   };
 
   const w = warm;
-  const setLabel = edit ? `Fix set ${edit.setNo + 1}${edit.side ? ` · ${edit.side}` : ""}` : w ? `Warm-up ${groupSets(blk.sets).filter((g) => g.warm).length + 1}` : `Set ${workDone(blk) + (side != null && side !== firstSide ? 0 : 1)}`;
+  const setLabel = edit ? `Fix ${setTitle(blk, edit).toLowerCase()}${edit.side ? ` · ${edit.side}` : ""}` : w ? `Warm-up ${groupSets(blk.sets).filter((g) => g.warm).length + 1}` : `Set ${workDone(blk) + (side != null && side !== firstSide ? 0 : 1)}`;
   const rirP = (() => { const p = planRir(blk, workDone(blk)); return p ? p : null; })();
   return (
     <>

@@ -428,15 +428,20 @@ fn trainer_routine(src: &dyn ViewSource, r: &crate::views::source::Routine) -> (
     for re in src.routine_exercises_of(&r.id) {
         let sets = src.routine_sets_of(&re.id);
         let ex = src.exercise(&re.exercise_id);
+        // both sides count working sets from 1: a workout's own numbers start at 0 and include its warm-ups
+        let mut n = 0.0;
         let targets: Vec<OverloadTarget> = sets
             .iter()
-            .enumerate()
-            .map(|(i, s)| OverloadTarget { set_no: (i + 1) as f64, set_type: s.set_type.clone(), target_weight_kg: s.target_weight_kg, target_reps: s.target_reps, target_reps_max: s.target_reps_max })
+            .map(|s| OverloadTarget { set_no: if s.set_type == "warmup" { 0.0 } else { n += 1.0; n }, set_type: s.set_type.clone(), target_weight_kg: s.target_weight_kg, target_reps: s.target_reps, target_reps_max: s.target_reps_max })
             .collect();
         let performed: Vec<PerformedSet> = last
             .and_then(|ls| {
                 src.blocks_of_session(&ls.id).into_iter().filter(|b| b.exercise_id == re.exercise_id).last().map(|b| {
-                    src.sets_of_block(&b.id).into_iter().map(|x| PerformedSet { set_no: x.set_no as f64, weight_kg: x.weight_kg, reps: x.reps, set_type: Some(x.set_type.clone()) }).collect::<Vec<_>>()
+                    let rows: Vec<_> = src.sets_of_block(&b.id).into_iter().filter(|x| x.set_type != "warmup").collect();
+                    let mut nos: Vec<_> = rows.iter().map(|x| x.set_no).collect();
+                    nos.sort();
+                    nos.dedup();
+                    rows.into_iter().map(|x| PerformedSet { set_no: (nos.iter().position(|k| *k == x.set_no).unwrap_or(0) + 1) as f64, weight_kg: x.weight_kg, reps: x.reps, set_type: Some(x.set_type.clone()) }).collect::<Vec<_>>()
                 })
             })
             .unwrap_or_default();

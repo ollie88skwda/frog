@@ -26,7 +26,7 @@ import { SetupSheet } from "./SetupSheet";
 import { VoicePicker } from "./VoicePicker";
 import { WarmupSheet } from "./WarmupSheet";
 import { clearDrafts, loadPausedAt, savePausedAt } from "./draft";
-import { avgRest, recordName, recordName as plainWords, repsLeft, bestE1rmKg, groupSets, planRir, planText, rirText, keptText, sessionProgress, setText, swappedAway, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
+import { avgRest, recordName, recordName as plainWords, repsLeft, bestE1rmKg, groupSets, planRir, planText, rirText, keptText, sessionProgress, setText, setTitle, extraAfterSwap, swappedAway, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
 import { mark, markRowVisible } from "./perf";
 import { Clock, ErrorBar, LastTime, LoggedRow, MicButton, NextRow, NoteField, PrBar, RestBar, SetRow, SetupLine, SideBar, TopBar, UndoBar, type Chip } from "./parts";
 import { cancelRestReminder, endWidgetPlan, scheduleRestReminder, useKeepAwakePref, useWidgetPlan } from "./surfaces";
@@ -204,7 +204,7 @@ function Session({ view }: { view: SessionView }) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setPr(l.result.pr.map((r) => recordName(r.label)).join("\n"));
     } else setPr(null);
-    showUndo(`${l.warm ? "Warm-up" : `Set ${set.setNo + 1}`}${l.side ? ` ${l.side}` : ""} logged`, () => { try { call("set.delete", { setId: l.setId }); setRestAt(null); setPr(null); if (l.warm) setWarmQ((q) => ({ ...q, [block.id]: [...(q[block.id] ?? [])] })); setUndo(null); } catch (e) { toast(errMsg(e)); } }, true);
+    showUndo(`${setTitle(l.result.block, set)}${l.side ? ` ${l.side}` : ""} logged`, () => { try { call("set.delete", { setId: l.setId }); setRestAt(null); setPr(null); if (l.warm) setWarmQ((q) => ({ ...q, [block.id]: [...(q[block.id] ?? [])] })); setUndo(null); } catch (e) { toast(errMsg(e)); } }, true);
     if (ends && block.supersetGroup != null && (getPref(PREF.smartSupersetScroll) ?? "1") !== "0") {
       const n = blocks.length;
       for (let k = 1; k < n; k++) { const j = (i + k) % n; if (blocks[j]!.supersetGroup === block.supersetGroup && !swappedAway(blocks, j)) { setIdx(j); break; } }
@@ -214,7 +214,7 @@ function Session({ view }: { view: SessionView }) {
     try {
       call("set.delete", { setId: s.id });
       setEditId(null);
-      showUndo(`Set ${s.setNo + 1} deleted`, () => { try { call("set.restore", { setId: s.id }); setUndo(null); } catch (e) { toast(errMsg(e)); } });
+      showUndo(`${setTitle(block, s)} deleted`, () => { try { call("set.restore", { setId: s.id }); setUndo(null); } catch (e) { toast(errMsg(e)); } });
     } catch (e) { toast(errMsg(e)); }
   };
 
@@ -269,17 +269,17 @@ function Session({ view }: { view: SessionView }) {
     const was = { warm: warmQ[b.id] ?? [], extra: extra[b.id] ?? 0, load: b.snapshot.plannedLoadKg };
     const r = call("session.swapExercise", { sessionExerciseId: b.id, exerciseId });
     const kept = r.keptSets + r.keptWarmups > 0;
+    setPr(null); // the record was the old lift's
     if (!kept && r.sessionExerciseId !== b.id) { // swapped back before a set was logged: the two are one again
       const n = blocks.findIndex((x) => x.id === r.sessionExerciseId);
+      setExtra((x) => ({ ...x, [r.sessionExerciseId]: was.extra }));
       if (n >= 0) { setIdx(n); toast(`Back to ${blocks[n]!.exercise.name}`); }
       return;
     }
     // the queued warm-ups were worked out from the old lift's weight
     setWarmQ((q) => ({ ...q, [b.id]: [] }));
     if (kept) {
-      const left = Math.max(0, workSetTotal(b, was.extra) - workDone(b));
-      const planned = Math.max(1, (b.prefill.of ?? 0) - b.sets.filter((s) => s.side !== "right").length);
-      setExtra((x) => ({ ...x, [b.id]: 0, [r.sessionExerciseId]: Math.max(0, left - planned) }));
+      setExtra((x) => ({ ...x, [b.id]: 0, [r.sessionExerciseId]: extraAfterSwap(b, was.extra) }));
       setIdx(at + 1);
     }
     showUndo(kept ? keptText(b.exercise.name, r.keptSets, r.keptWarmups) : `${b.exercise.name} swapped`, () => {
@@ -311,7 +311,7 @@ function Session({ view }: { view: SessionView }) {
     if (!logged) return null;
     const e = bestE1rmKg(block);
     const ar = avgRest(block);
-    return [logged >= 1 && block.nudge ? block.nudge : null, e ? `Estimated max ${fmtNum(kgToUnit(e, unit))} ${unit}` : null, ar ? `Average rest ${Math.floor(ar / 60)}:${String(ar % 60).padStart(2, "0")}` : null].filter(Boolean).join(" · ") || null;
+    return [logged >= 1 && block.nudge ? plainWords(block.nudge) : null, e ? `Estimated max ${fmtNum(kgToUnit(e, unit))} ${unit}` : null, ar ? `Average rest ${Math.floor(ar / 60)}:${String(ar % 60).padStart(2, "0")}` : null].filter(Boolean).join(" · ") || null;
   })();
 
   const lastG = groups.filter((g) => !g.warm).at(-1);
@@ -394,7 +394,7 @@ function Session({ view }: { view: SessionView }) {
       <Dialog visible={confirmRemove} onClose={() => setConfirmRemove(false)} title="Remove exercise?" body={`${menuBlock.exercise.name} has ${menuBlock.sets.length} logged set${menuBlock.sets.length === 1 ? "" : "s"}. They will be deleted.`} confirm="Remove" danger onConfirm={() => removeBlock(menuBlock.id)} />
       <Sheet visible={sheet === "why"} onClose={() => setSheet(null)} title="Why this goal">
         <Text>{block.prescription ? plainWords(block.prescription) : "Your plan for this exercise."}</Text>
-        {block.nudge ? <Text tone="secondary">{block.nudge}</Text> : null}
+        {block.nudge ? <Text tone="secondary">{plainWords(block.nudge)}</Text> : null}
       </Sheet>
       {voicePick ? <VoicePicker options={voicePick} onClose={() => setVoicePick(null)} onPick={(bid) => { setVoicePick(null); useVoice(bid, voiceVals?.w ?? null, voiceVals?.r ?? null); }} /> : null}
     </View>

@@ -49,6 +49,8 @@ export function nth(n: number): string {
 /** "2 of 3 sets"; without a plan, or with more done than planned, just "4 sets". */
 export const setsDone = (done: number, planned: number | null | undefined) =>
   planned != null && planned > done ? `${done} of ${planned} sets` : `${done} ${done === 1 ? "set" : "sets"}`;
+/** What was done of one lift. Only warm-ups in is not skipped, and not "0 sets" either. */
+export const liftDone = (work: number, any: boolean, planned: number | null | undefined) => (work > 0 ? setsDone(work, planned) : any ? "Warm-ups only" : "Skipped");
 /** "1." for the first working set of a lift that day, "Warm-up" for the ones before it. Both sides of a set share a number. */
 export function setName(sets: { setNo: number; setType: string; side?: string | null }[], s: { setNo: number; setType: string; side?: string | null }): string {
   const side = s.side === "left" ? " Left" : s.side === "right" ? " Right" : "";

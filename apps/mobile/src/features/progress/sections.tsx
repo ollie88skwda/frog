@@ -162,10 +162,7 @@ export function Volume({ range }: { range: ProgressRange }) {
         <Button label="Close" kind="ghost" onPress={() => setNote(false)} />
       </Sheet>
       <Sheet visible={sel != null} onClose={() => setOpen(null)} title={sel ? name(sel.label) : ""}>
-        {sel ? <>
-          <Text>{fmtSets(sel.sets)} hard sets in this time.</Text>
-          {sel.target ? <Text tone="secondary">Target band {sel.target[0]} to {sel.target[1]} sets a week. {sel.band === "low" ? "Below the band." : sel.band === "high" ? "Above the band." : "Inside the band."} A starting range, not a target.</Text> : null}
-        </> : null}
+        {sel?.target ? <Text tone="secondary">{sel.band === "low" ? "Below" : sel.band === "high" ? "Above" : "Inside"} the usual starting range of {sel.target[0]} to {sel.target[1]} sets a week. It is a guide, not a rule.</Text> : null}
         <Button label="Close" kind="ghost" onPress={() => setOpen(null)} />
       </Sheet>
     </View>

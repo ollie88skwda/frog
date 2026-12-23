@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, View } from "react-native";
+import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, useWindowDimensions, View } from "react-native";
 import { Check, PencilSimple, X } from "phosphor-react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,6 +28,7 @@ function Stepper({ label, onMinus, onPlus }: { label: string; onMinus: () => voi
 
 export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { visible: boolean; view: SessionView; onClose: () => void; onSaved: (sessionId: Id) => void; onDiscarded: () => void }) {
   const { c } = useTheme();
+  const big = useWindowDimensions().fontScale > 1.3;
   const { top, bottom } = useSafeAreaInsets();
   const gated = useModalGate(visible);
   const call = useCall();
@@ -110,9 +111,9 @@ export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { 
                 <Text variant="bodyStrong">Change your routine too?</Text>
                 <Text variant="caption" tone="secondary">Today was different from the plan:</Text>
                 {changes.map((x) => <Text key={x} variant="label" weight="regular" tone="secondary">• {x}</Text>)}
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  <Button testID="finish-update-structure" label="Change routine" kind="ghost" icon={updateStructure ? <Check size={18} color={c.accentText} weight="bold" /> : undefined} onPress={() => setUpdateStructure(true)} style={{ flex: 1, ...(updateStructure ? { backgroundColor: c.accentSoft } : null) }} />
-                  <Button testID="finish-keep-original" label="Only today" kind="ghost" icon={updateStructure ? undefined : <Check size={18} color={c.accentText} weight="bold" />} onPress={() => setUpdateStructure(false)} style={{ flex: 1, ...(updateStructure ? null : { backgroundColor: c.accentSoft }) }} />
+                <View style={{ flexDirection: big ? "column" : "row", gap: 8 }}>
+                  <Button testID="finish-update-structure" label="Change routine" kind="ghost" icon={updateStructure ? <Check size={18} color={c.accentText} weight="bold" /> : undefined} onPress={() => setUpdateStructure(true)} style={{ ...(big ? { alignSelf: "stretch" } : { flex: 1 }), ...(updateStructure ? { backgroundColor: c.accentSoft } : null) }} />
+                  <Button testID="finish-keep-original" label="Only today" kind="ghost" icon={updateStructure ? undefined : <Check size={18} color={c.accentText} weight="bold" />} onPress={() => setUpdateStructure(false)} style={{ ...(big ? { alignSelf: "stretch" } : { flex: 1 }), ...(updateStructure ? null : { backgroundColor: c.accentSoft }) }} />
                 </View>
               </View>
             ) : null}

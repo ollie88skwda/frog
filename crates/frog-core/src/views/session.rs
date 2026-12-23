@@ -322,7 +322,7 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
     let ghost = working_ghost(src, &b.exercise_id, &b.id, routine_scope);
     let groups = group_sets(&sets_rows);
     let done = groups.len() as i64;
-    let seed_n = if seeds.is_empty() { plan.as_ref().and_then(|p| p.sets).unwrap_or(0.0) as usize } else { seeds.len() };
+    let seed_n = if seeds.is_empty() { plan.as_ref().and_then(|p| p.sets).unwrap_or(0.0) as usize } else { seeds.iter().filter(|s| s.set_type != "warmup").count() };
     let of = planned_set_count(seed_n) as i64;
     let working: Vec<&&SetLog> = sets_rows.iter().filter(|s| s.set_type != "warmup").collect();
     let nudge = drift_nudge(&working.iter().map(|s| (rir_of(s), s.planned_rir_min, s.planned_rir_max)).collect::<Vec<_>>());
@@ -332,7 +332,7 @@ fn block_view(src: &dyn ViewSource, session: &Session, b: &SessionExercise) -> O
         let prev_working = sets_rows.iter().rev().find(|s| s.set_type != "warmup").or(if ghost.is_empty() && plan.is_none() { sets_rows.last() } else { None });
         let work_done = group_sets(&sets_rows).iter().filter(|g| g[0].set_type != "warmup").count();
         let g_rir = if ghost.is_empty() { None } else { ghost[work_done.min(ghost.len() - 1)].rir };
-        let plan_rir = planned.get(done as usize).and_then(|p| p.rir_min).or_else(|| plan.as_ref().and_then(|p| p.rir_min));
+        let plan_rir = planned.iter().filter(|p| p.set_type != "warmup").nth(work_done).and_then(|p| p.rir_min).or_else(|| plan.as_ref().and_then(|p| p.rir_min));
         let hist = if prev_working.and_then(|l| rir_of(l)).or(g_rir).or(plan_rir).is_some() { None } else { history_rir(src, &b.exercise_id, &b.id) };
         let (rir, rir_source) = prefill_rir(prev_working.and_then(|l| rir_of(l)), g_rir, plan_rir, hist);
         let rir_source = rir_source.map(String::from);
@@ -387,8 +387,12 @@ pub fn get(src: &dyn ViewSource, env: &ViewEnv, session_id: &str) -> VResult<Opt
     let mut resume = vec![];
     for b in &blocks_rows {
         let v = block_view(src, s, b).ok_or_else(|| verr("session.get", "block view"))?;
-        let committed = group_sets(&src.sets_of_block(&b.id)).len();
-        resume.push((committed, v.prefill.of.unwrap_or(1) as usize));
+        let rows = src.sets_of_block(&b.id);
+        let groups = group_sets(&rows);
+        let warm = groups.iter().filter(|g| g[0].set_type == "warmup").count();
+        // warm-ups use up no planned set; swapped away with only warm-ups in, nothing is planned here any more
+        let of = if b.planned_sets == Some(0.0) { 0 } else { v.prefill.of.unwrap_or(1) as usize };
+        resume.push((groups.len(), of + warm));
         blocks.push(v);
     }
     let routine = s.routine_id.as_deref().and_then(|id| src.routines().iter().find(|r| r.id == id)).map(|r| IdName { id: r.id.clone(), name: r.name.clone() });

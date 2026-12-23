@@ -43,16 +43,21 @@ pub(crate) fn next_position(tx: &Tx, table: &str) -> R<usize> {
     tx.count(&RowQuery::table(table).eq("ownerId", tx.user()?))
 }
 
-/// `routines:updateValues` against the local graph (rep-range sets skipped).
-pub fn update_values(tx: &Tx, routine_id: &str, performed: &[PerformedBlock]) -> R<usize> {
+/// `routines:updateValues` against the local graph (rep-range sets skipped). `working_only`: the performed numbers count working
+/// sets from 0, so planned warm-ups and the routine's own numbering (from 0 or from 1) are left out of the match.
+pub fn update_values(tx: &Tx, routine_id: &str, performed: &[PerformedBlock], working_only: bool) -> R<usize> {
     let mut exs = vec![];
     for re in tx.find(&RowQuery::table("routine_exercises").eq("routineId", routine_id))? {
         let mut sets: Vec<RoutineSetRow> = tx
             .find(&RowQuery::table("routine_sets").eq("routineExerciseId", re["id"].as_str().unwrap_or_default()).asc("setNo"))?
             .iter()
+            .filter(|s| !working_only || s["setType"].as_str() != Some("warmup"))
             .map(|s| RoutineSetRow { id: s["id"].as_str().unwrap_or_default().into(), set_no: s["setNo"].as_f64().unwrap_or(0.0), target_reps_max: s["targetRepsMax"].as_f64() })
             .collect();
         sets.sort_by(|a, b| a.set_no.partial_cmp(&b.set_no).unwrap_or(std::cmp::Ordering::Equal));
+        if working_only {
+            sets.iter_mut().enumerate().for_each(|(i, x)| x.set_no = i as f64);
+        }
         exs.push(RoutineExerciseRows { id: re["id"].as_str().unwrap_or_default().into(), sets });
     }
     let patches = plan_update_values(&exs, performed);
@@ -71,7 +76,8 @@ pub fn update_values(tx: &Tx, routine_id: &str, performed: &[PerformedBlock]) ->
     Ok(changed)
 }
 
-/// performed values of a finished session grouped per routineExerciseId (web `handleFinish`: dense setNo per group).
+/// Performed working sets of a finished session per routineExerciseId, numbered from 0. Warm-ups never count: a routine's plan
+/// is its working sets. After a swap and back, the lift goes on after every set done in that slot.
 pub fn update_values_from_session(tx: &Tx, routine_id: &str, session_id: &str) -> R<usize> {
     let mut blocks = vec![];
     let lift = super::ops_library::lift_of(tx)?;
@@ -80,13 +86,17 @@ pub fn update_values_from_session(tx: &Tx, routine_id: &str, session_id: &str) -
         .iter()
         .filter_map(|r| Some((r["id"].as_str()?.to_string(), lift(r["exerciseId"].as_str()?))))
         .collect();
+    let mut done: std::collections::HashMap<String, usize> = Default::default();
     for b in tx.find(&RowQuery::table("session_exercises").eq("sessionId", session_id).asc("orderIndex"))? {
         let Some(reid) = b["routineExerciseId"].as_str() else { continue };
+        let mut sets = tx.find(&RowQuery::table("set_logs").eq("sessionExerciseId", b["id"].as_str().unwrap_or_default()).asc("setNo"))?;
+        sets.retain(|x| x["setType"].as_str() != Some("warmup"));
+        let numbers: std::collections::HashSet<i64> = sets.iter().map(|x| x["setNo"].as_f64().unwrap_or(0.0) as i64).collect();
+        let before = *done.entry(reid.to_string()).and_modify(|n| *n += numbers.len()).or_insert(numbers.len()) - numbers.len();
         // swapped today: this lift's weight is not the routine lift's
         if planned.get(reid).is_some_and(|x| *x != lift(b["exerciseId"].as_str().unwrap_or_default())) {
             continue;
         }
-        let mut sets = tx.find(&RowQuery::table("set_logs").eq("sessionExerciseId", b["id"].as_str().unwrap_or_default()).asc("setNo"))?;
         sets.sort_by(|x, y| x["setNo"].as_f64().partial_cmp(&y["setNo"].as_f64()).unwrap_or(std::cmp::Ordering::Equal).then((x["side"].as_str() == Some("right")).cmp(&(y["side"].as_str() == Some("right")))));
         let mut vals: Vec<PerformedValue> = vec![];
         let mut last: Option<f64> = None;
@@ -96,11 +106,11 @@ pub fn update_values_from_session(tx: &Tx, routine_id: &str, session_id: &str) -
                 continue; // one entry per setNo group (first side)
             }
             last = Some(no);
-            vals.push(PerformedValue { set_no: (vals.len()) as f64, weight_kg: s["weightKg"].as_f64(), reps: s["reps"].as_f64(), duration_sec: s["durationSec"].as_f64(), distance_m: s["distanceM"].as_f64() });
+            vals.push(PerformedValue { set_no: (before + vals.len()) as f64, weight_kg: s["weightKg"].as_f64(), reps: s["reps"].as_f64(), duration_sec: s["durationSec"].as_f64(), distance_m: s["distanceM"].as_f64() });
         }
         blocks.push(PerformedBlock { routine_exercise_id: reid.into(), sets: vals });
     }
-    update_values(tx, routine_id, &blocks)
+    update_values(tx, routine_id, &blocks, true)
 }
 
 pub fn register(st: &Store) {
@@ -211,7 +221,7 @@ pub fn register(st: &Store) {
     w!("routine.updateValues", |st, a| {
         st.write("local", |tx| {
             let performed: Vec<PerformedBlock> = a.get("performed").cloned().map(serde_json::from_value).transpose()?.unwrap_or_default();
-            update_values(tx, s(a, "routineId")?, &performed)?;
+            update_values(tx, s(a, "routineId")?, &performed, false)?;
             Ok(Value::Null)
         })
     });

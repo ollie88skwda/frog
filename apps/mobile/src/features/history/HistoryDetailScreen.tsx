@@ -10,7 +10,7 @@ import { useCall, useEngine, useEngineInstance, type EngineError, type HistoryDe
 import { radius, useTheme } from "../../theme";
 import { Button, Card, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast, ListName } from "../../ui";
 import { ExercisePicker } from "../library/Picker";
-import { displayWeight, fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, unitLabel, setsDone } from "./format";
+import { displayWeight, fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, unitLabel, liftDone } from "./format";
 import { useMediaUrl } from "../media/useMediaUrl";
 import { openSession } from "./nav";
 import { repsLeft } from "../session/model";
@@ -146,7 +146,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
             <View style={{ padding: 16, paddingBottom: 8, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <ListName variant="heading" style={{ flex: 1 }}>{b.exercise.name}</ListName>
               {edit ? <IconButton testID={`block-remove-${b.id}`} icon={Trash} label={`Remove ${b.exercise.name}`} onPress={() => setRmBlock(b.id)} />
-                : <Text variant="label" tone="secondary">{b.sets.length === 0 ? "Skipped" : setsDone(workCount(b.sets), d.vsPlan?.[bi]?.plannedSets)}</Text>}
+                : <Text variant="label" tone="secondary">{liftDone(workCount(b.sets), b.sets.length > 0, d.vsPlan?.[bi]?.plannedSets)}</Text>}
             </View>
             {b.prs.length > 0 ? <Text variant="label" tone="accent" style={{ paddingHorizontal: 16 }}>{b.prs.map((p) => plainWords(p.label)).join(" · ")}</Text> : null}
             {b.sets.map((set) => { const n = [...new Set(b.sets.filter((x) => x.setType !== "warmup").map((x) => x.setNo))].sort((a, z) => a - z).indexOf(set.setNo) + 1; return (
@@ -324,7 +324,7 @@ function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { se
       <View style={{ flexDirection: "row", gap: 12 }}>
         <View style={{ flex: 1 }}><TextField testID="set-edit-weight" label={`Weight (${unitLabel(units)})`} value={w} onChangeText={setW} keyboardType="decimal-pad" selectTextOnFocus /></View>
         <View style={{ flex: 1 }}><TextField testID="set-edit-reps" label="Reps" value={r} onChangeText={setR} keyboardType="number-pad" selectTextOnFocus /></View>
-        <View style={{ flex: 1 }}><View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}><InfoTip id="rir" /></View><TextField testID="set-edit-rir" label="Reps left" value={rir} onChangeText={setRir} keyboardType="decimal-pad" selectTextOnFocus /></View>
+        <View style={{ flex: 1 }}><View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}><InfoTip id="rir" /></View><TextField testID="set-edit-rir" label="To spare" value={rir} onChangeText={setRir} keyboardType="decimal-pad" selectTextOnFocus /></View>
       </View>
       <Button testID="set-edit-save" full label="Save" kind="fern" onPress={() => { const wv = parseNum(w); onSave({ weightKg: wv == null ? null : units === "lb" ? wv * KG_PER_LB : wv, reps: parseNum(r), rir: parseNum(rir) }); }} />
       <Button testID="set-edit-delete" full label={confirm ? "Delete? tap again" : "Delete set"} kind="ghost" onPress={() => (confirm ? onDelete() : setConfirm(true))} />

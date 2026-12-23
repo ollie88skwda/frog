@@ -54,7 +54,6 @@ export function BodyHeatMap({ regionSets, testID }: { regionSets: Record<Region,
           </Pressable>
         ))}
       </View>
-      {sel ? <Text testID="heatmap-readout" variant="bodyStrong">{REGION_LABEL[sel]} · {f(regionSets[sel])} sets</Text> : null}
     </View>
   );
 }

@@ -88,7 +88,7 @@ export function MachineEditScreen({ id }: { id: string }) {
       <View style={{ gap: 8 }}>
         {m.photoPath && photo ? <Image testID="machine-photo" source={{ uri: photo }} accessibilityLabel={`${m.name} photo`} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 12 }} contentFit="cover" /> : m.photoPath ? <Text tone="secondary">Loading photo…</Text> : null}
         {photoErr ? <Text testID="machine-photo-error" tone="danger">{photoErr}</Text> : null}
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           <Button testID="machine-photo-add" label={busy ? "Uploading…" : m.photoPath ? "Replace photo" : "Add photo"} kind="ghost" disabled={busy} onPress={addPhoto} />
           {m.photoPath ? <Button testID="machine-photo-delete" label="Delete photo" kind="ghost" onPress={() => setDelPhoto(true)} /> : null}
         </View>

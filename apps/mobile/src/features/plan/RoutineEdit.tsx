@@ -6,6 +6,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useCall, useEngine, type ExerciseListItem, type Laterality, type Machine, type RoutineFolder } from "../../engine";
 import { useTheme } from "../../theme";
 import { Button, Chip, Dialog, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
+import { plainWords } from "../words";
 import { fieldsOf } from "../library/taxonomy";
 import { ExercisePicker } from "../library/Picker";
 import { MachineAttachSheet } from "../machines/MachineAttach";
@@ -377,7 +378,7 @@ function MeterRail({ m, folderName, open, onToggle }: { m: RoutineMeter; folderN
               </View>
             );
           })}
-          {m.headsUps.slice(0, 3).map((h, i) => <Text key={i} variant="caption" tone="attn">{h.message}</Text>)}
+          {m.headsUps.slice(0, 3).map((h, i) => <Text key={i} variant="caption" tone="attn">{plainWords(h.message)}</Text>)}
         </View>
       ) : null}
     </View>

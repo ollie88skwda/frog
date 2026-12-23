@@ -15,8 +15,8 @@ const INFO: Partial<Record<Insight, string[]>> = {
     "Every verdict is a best guess with a confidence percentage that rises as you log more workouts with the lift. Tap a lift for what would raise it.",
   ],
   volume: [
-    "A hard set counts 1 for the main muscle and half for a helping muscle. The 10-20 band is a starting range, not a target.",
-    "Tap a muscle for its own confidence number and the lifts behind it.",
+    "A hard set counts 1 for the main muscle and half for a helping muscle. 10-20 sets a week is a starting range, not a rule.",
+    "Tap a muscle to see how your last 7 days compare with that range.",
   ],
   effort: [
     "Reps to spare is how many more you could have done when you stopped.",

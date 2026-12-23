@@ -6,7 +6,7 @@ import { useEngine, type Id } from "../../engine";
 import { radius, useTheme } from "../../theme";
 import { plainWords } from "../words";
 import { Button, Card, IconButton, ListName, Text, useModalGate } from "../../ui";
-import { fmtDate, fmtDuration, fmtVolume, fmtWeight, nth, setsDone } from "./format";
+import { fmtDate, fmtDuration, fmtVolume, fmtWeight, liftDone, nth } from "./format";
 import { SharePanel } from "./SharePanel";
 
 /** Shown once over the fresh history detail after a finish (`?summary=1`): ordinal, streak, then swipeable slides Session / vs plan / PR. */
@@ -71,10 +71,10 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
                 <>
                   <Text variant="heading" testID="summary-report">Done against the plan</Text>
                   {sum!.vsPlan!.map((r, i) => (
-                    <View key={i} testID="summary-range-state" accessible style={{ padding: 16, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
+                    <View key={detail?.blocks[i]?.id ?? r.exerciseName} testID="summary-range-state" accessible style={{ padding: 16, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
                       <ListName>{r.exerciseName}</ListName>
                       <Text variant="label" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>
-                        {r.doneSets === 0 ? "Skipped" : `${setsDone(r.doneSets, r.plannedSets)}`}{r.topLoadKg != null ? ` · top ${fmtWeight(r.topLoadKg, unit)}` : ""}{r.doneSets > 0 && r.plannedLoadKg != null ? ` · plan ${fmtWeight(r.plannedLoadKg, unit)}` : ""}
+                        {liftDone(r.doneSets, (detail?.blocks[i]?.sets.length ?? 0) > 0, r.plannedSets)}{r.topLoadKg != null ? ` · top ${fmtWeight(r.topLoadKg, unit)}` : ""}{r.doneSets > 0 && r.plannedLoadKg != null ? ` · plan ${fmtWeight(r.plannedLoadKg, unit)}` : ""}
                       </Text>
                     </View>
                   ))}

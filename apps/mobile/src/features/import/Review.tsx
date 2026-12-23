@@ -125,9 +125,9 @@ export function Review({ draft, onDraftChange, onCancel, onDone }: {
       {draft.sessions.length === 0 ? <Text tone="secondary">Nothing readable in there. Try the paste box with one workout, or check the file.</Text> : null}
       {error ? <Text testID="review-error" tone="danger" variant="label">{error}</Text> : null}
 
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Button label="Start over" kind="ghost" onPress={onCancel} disabled={busy} />
-        <Button label={busy ? "Importing…" : `Import ${chosen.length} workout${chosen.length === 1 ? "" : "s"}`} kind="fern" disabled={busy || total === 0 || chosen.length === 0} onPress={confirm} testID="review-confirm" style={{ flex: 1 }} />
+        <Button label={busy ? "Importing…" : `Import ${chosen.length} workout${chosen.length === 1 ? "" : "s"}`} kind="fern" disabled={busy || total === 0 || chosen.length === 0} onPress={confirm} testID="review-confirm" style={{ flexGrow: 1 }} />
       </View>
     </View>
   );

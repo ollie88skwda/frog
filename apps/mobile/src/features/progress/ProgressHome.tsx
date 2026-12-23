@@ -63,7 +63,11 @@ export function ProgressHome() {
   const lifts = data?.lifts ?? [];
   const g = groupLifts(lifts);
   // A lift is on this page once: pinned ones already named under Going up or Stuck keep a star there instead.
-  const named = new Set([...g.up.slice(0, SHOWN), ...g.stuck.slice(0, SHOWN)].map((l) => l.exerciseId));
+  const named = new Set(
+    [...g.up.slice(0, SHOWN), ...g.stuck.slice(0, SHOWN)].map(
+      (l) => l.exerciseId,
+    ),
+  );
   const stars = new Set(pinned.map((e) => e.id));
   const pins = pinned.filter((e) => !named.has(e.id));
   const by = new Map(lifts.map((l) => [l.exerciseId, l]));
@@ -352,11 +356,7 @@ function Names({
               style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
             >
               {stars.has(l.exerciseId) ? (
-                <Star
-                  size={16}
-                  weight="fill"
-                  color={c.accentText}
-                />
+                <Star size={16} weight="fill" color={c.accentText} />
               ) : null}
               <Text
                 variant="label"

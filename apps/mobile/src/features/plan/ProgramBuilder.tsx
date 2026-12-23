@@ -6,6 +6,7 @@ import { Pressable, View } from "react-native";
 import { useCall, useEngine, type BuilderAnswers, type BuilderPhilosophy, type PreviewSlot, type ProgramPreview, type SlotOverrideInput, type SwapOption } from "../../engine";
 import { useTheme } from "../../theme";
 import { Button, Chip, Dialog, IconButton, Sheet, Text, useToast } from "../../ui";
+import { plainWords } from "../words";
 import { Page } from "./Page";
 import { Block, MenuRow, Pill, Switch2, useAttempt } from "./parts";
 import { TEMPLATES } from "./programData";
@@ -129,7 +130,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
         </>
       ) : (
         <>
-          <Text tone="secondary">{preview.template.summary}</Text>
+          <Text tone="secondary">{plainWords(preview.template.summary)}</Text>
           {undo ? (
             <View accessibilityRole="alert" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Text style={{ flex: 1 }} tone="secondary">Change applied.</Text>
@@ -199,7 +200,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
       <Sheet visible={headsUp} onClose={() => setHeadsUp(false)} title="Heads-ups">
         {preview?.kind === "template" ? preview.findings.filter((f) => f.severity === "heads-up").map((f, i) => (
           <View key={i} style={{ gap: 4 }}>
-            <Text>{f.message}</Text>
+            <Text>{plainWords(f.message)}</Text>
             {f.fix ? <Button label={f.fix.label} kind="ghost" onPress={() => { apply(f.fix!.patch.reduce((acc, o) => upsert(acc, o), overrides)); setHeadsUp(false); }} /> : null}
           </View>
         )) : null}
@@ -209,7 +210,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
         {slotMenu ? <>
           <MenuRow testID="slot-swap" label="Swap" onPress={() => { const m = slotMenu; setSlotMenu(null); setSwapList(attempt(() => call("program.swapOptions", { ...args, session: m.session, slot: m.slot.slot })) ?? []); setSwap(m); }} />
           <MenuRow testID="slot-edit" label="Sets, reps, reps to spare" onPress={() => { setEditSlot(slotMenu); setSlotMenu(null); }} />
-          <MenuRow label="Why?" sub={slotMenu.slot.why ?? rx(slotMenu.slot)} onPress={() => setSlotMenu(null)} />
+          <MenuRow label="Why?" sub={slotMenu.slot.why ? plainWords(slotMenu.slot.why) : rx(slotMenu.slot)} onPress={() => setSlotMenu(null)} />
           <MenuRow testID="slot-remove" label="Remove" danger onPress={() => { const m = slotMenu; setSlotMenu(null); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, remove: true }))); }} />
         </> : null}
       </Sheet>
@@ -227,7 +228,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
           </View>
           <Text variant="label" tone="secondary" weight="semibold">Reps</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{REP_PRESETS.map((r) => <Chip key={r.label} label={r.label} selected={range(editSlot.slot.reps) === range(r.reps)} onPress={() => { const m = editSlot; setEditSlot({ ...m, slot: { ...m.slot, reps: r.reps } }); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, reps: r.reps }))); }} />)}</View>
-          <Text variant="label" tone="secondary" weight="semibold">Reps in reserve</Text>
+          <Text variant="label" tone="secondary" weight="semibold">Reps to spare</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{RIR_PRESETS.map((r) => <Chip key={r.label} label={r.label} selected={range(editSlot.slot.rir) === range(r.rir)} onPress={() => { const m = editSlot; setEditSlot({ ...m, slot: { ...m.slot, rir: r.rir } }); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, rir: r.rir }))); }} />)}</View>
         </> : null}
       </Sheet>

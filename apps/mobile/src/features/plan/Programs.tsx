@@ -32,7 +32,7 @@ export function ProgramsList() {
             <Text variant="caption" tone="secondary">Your program</Text>
             <Text variant="bodyStrong">{folder?.name ?? tpl?.name ?? "Program"}</Text>
             {tpl ? <Text variant="label" tone="secondary">{scheduleLabel(tpl.schedule)}</Text> : null}
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               <Button testID="program-edit" label="Edit" kind="ghost" onPress={() => router.push({ pathname: "/programs/build", params: { edit: "1" } })} />
               <Button testID="plan-build-btn" label="Change program" kind="ghost" onPress={() => router.push("/programs/build")} />
             </View>
