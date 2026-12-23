@@ -146,8 +146,8 @@ export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { 
             {s.routineId ? (
               <View style={row}>
                 <View style={{ flex: 1 }}>
-                  <Text variant="bodyStrong">Remember today's numbers</Text>
-                  <Text variant="caption" tone="secondary">Your routine shows today's weights and reps next time.</Text>
+                  <Text variant="bodyStrong">Remember today&apos;s numbers</Text>
+                  <Text variant="caption" tone="secondary">Your routine shows today&apos;s weights and reps next time.</Text>
                 </View>
                 <Switch testID="finish-update-routine" accessibilityLabel="Remember today's numbers in the routine" value={update} onValueChange={setUpdate} trackColor={{ true: c.accent, false: c.field }} />
               </View>

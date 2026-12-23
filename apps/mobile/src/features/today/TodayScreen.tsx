@@ -105,7 +105,7 @@ export function TodayScreen() {
                     <View key={r.id} testID={`today-pick-${i}`}>
                       <Pressable accessibilityRole="button" accessibilityLabel={`Choose ${r.name}`} onPress={() => setPicked(r.id)}
                         style={{ width: 160, flex: 1, minHeight: 64, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.sm, justifyContent: "center", backgroundColor: c.secondary }}>
-                        <ListName variant="label">{r.name}</ListName>
+                        <ListName variant="label" numberOfLines={6}>{r.name}</ListName>
                         <Text variant="caption" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{r.lastPerformedAt == null ? "new to you" : daysAgo(r.lastPerformedAt, t.now)}</Text>
                       </Pressable>
                     </View>
