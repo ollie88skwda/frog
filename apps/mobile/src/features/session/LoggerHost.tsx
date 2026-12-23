@@ -129,20 +129,20 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
 
   const w = warm;
   const setLabel = edit ? `Fix ${setTitle(blk, edit).toLowerCase()}${edit.side ? ` · ${edit.side}` : ""}` : w ? `Warm-up ${groupSets(blk.sets).filter((g) => g.warm).length + 1}` : `Set ${workDone(blk) + (side != null && side !== firstSide ? 0 : 1)}`;
-  const rirP = (() => { const p = planRir(blk, workDone(blk)); return p ? p : null; })();
+  const last = edit || w ? undefined : blk.ghost[Math.min(workDone(blk), blk.ghost.length - 1)];
+  const ghost = last ? valuesOfSet(side === "right" && last.otherSide ? { ...last, ...last.otherSide } : last, unit, du) : undefined;
   return (
     <>
     <TextScaleCap value={1.2}>
     <Logger
-      extra={extra && !edit} note={edit ? edit.note ?? "" : note} onNote={() => setNoteOpen(true)}
+      ghost={ghost} extra={extra && !edit} note={edit ? edit.note ?? "" : note} onNote={() => setNoteOpen(true)}
       exercise={blk.exercise.name} setLabel={setLabel} side={side === "left" ? "Left" : side === "right" ? "Right" : undefined}
       kind={w ? "warmup" : fields.includes("time") && !fields.includes("reps") ? "timed" : fields.includes("distance") ? "distance" : "work"}
-      fields={fields} values={values} unit={unit} distanceUnit={du} rirSource={edit ? null : blk.prefill.rirSource ?? null} rirPlan={rirP}
+      fields={fields} values={values} unit={unit} distanceUnit={du}
       mode={edit ? "edit" : "log"} state={state} selected={selected} error={error} draft={hasDraft}
       onState={(s) => { setState(s); if (s === "peek" && edit) onExitEdit(); }}
       onSelect={(f) => { onTouch(); setSelected(f); }}
       onAdjust={put}
-      onRir={(n) => put("rir", n)}
       onLog={log}
       onMenu={edit ? () => onMenu(edit) : undefined}
       onDelete={edit ? () => onDeleted(edit) : undefined}

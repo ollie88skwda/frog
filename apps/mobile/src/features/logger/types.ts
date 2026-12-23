@@ -3,7 +3,6 @@ export type FieldKey = "weight" | "reps" | "time" | "distance" | "rir";
 export type LoggerValues = Partial<Record<FieldKey, number | null>>;
 export type LoggerState = "peek" | "open" | "typing";
 export type LoggerKind = "work" | "warmup" | "timed" | "distance";
-export type RirSource = "session" | "last" | "plan" | "history";
 export type LoggerUnits = { weight: "kg" | "lb"; distance: "km" | "mi" };
 
 export type LoggerProps = {
@@ -19,9 +18,8 @@ export type LoggerProps = {
   values: LoggerValues;
   unit: LoggerUnits["weight"];
   distanceUnit?: LoggerUnits["distance"];
-  rirSource?: RirSource | null;
-  /** quiet hint under RIR when source is "plan", e.g. "goal 1–2". */
-  rirPlan?: string | null;
+  /** last time's values: the ruler's hollow ring. */
+  ghost?: LoggerValues;
   mode: "log" | "edit";
   state: LoggerState;
   selected: FieldKey;
@@ -33,7 +31,6 @@ export type LoggerProps = {
   onSelect: (f: FieldKey) => void;
   /** ruler drag, -/+ and pad all land here with the new display-unit value. */
   onAdjust: (f: FieldKey, v: number | null) => void;
-  onRir: (n: number) => void;
   onLog: () => void;
   onMenu?: () => void;
   /** every planned set is logged: the Log button steps back. */

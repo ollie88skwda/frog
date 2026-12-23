@@ -7,6 +7,7 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { FadeIn, runOnJS } from "react-native-reanimated";
 import { edge, gutter, radius, useTheme } from "../../theme";
 import { Glass, Text } from "../../ui";
+import { stepBy } from "./drum";
 import { clock, fieldValueText, num, stepOf, summary } from "./format";
 import { Ruler } from "./ruler";
 import type { FieldKey, LoggerProps } from "./types";
@@ -14,7 +15,6 @@ import type { FieldKey, LoggerProps } from "./types";
 const LABEL: Record<FieldKey, string> = { weight: "Weight", reps: "Reps", time: "Time", distance: "Distance", rir: "RIR" };
 /** Literal ids so the e2e runner (greps src for testIDs) finds the templated ones. */
 export const TAB_IDS = { weight: "session-tab-weight", reps: "session-tab-reps", rir: "session-tab-rir", time: "session-tab-time", distance: "session-tab-distance" } as const;
-const RIR_CHIPS = [0, 1, 2, 3, 4, 5];
 
 /** Logging-only bottom sheet (peek / open / typing). No sets, notes, rest or menus: those live on the page. */
 export function Logger(p: LoggerProps) {
@@ -29,6 +29,15 @@ export function Logger(p: LoggerProps) {
   const warm = p.kind === "warmup";
   // Names what is about to be saved. With a side the values above are enough, so nothing has to be squeezed.
   const logLabel = edit ? "Save changes" : warm ? "Log warm-up" : p.side ? `Log ${p.side.toLowerCase()} side${rirTxt}` : `Log ${sum}${rirTxt}`;
+
+  // the last value was tapped: the ruler's arrow becomes a tick until something changes
+  const [ready, setReady] = useState<string | null>(null);
+  const stamp = `${sel}:${values[sel] ?? ""}`;
+  const next = fields[fields.indexOf(sel) + 1];
+  const advance = () => {
+    Haptics.selectionAsync();
+    if (next) p.onSelect(next); else setReady(stamp);
+  };
 
   // grab-handle drag: up opens, down peeks/closes typing. Separate from the ruler region by construction.
   const toState = (s: "up" | "down") => {
@@ -107,12 +116,10 @@ export function Logger(p: LoggerProps) {
 
       {typing && sel !== "rir" ? (
         <Pad key={sel} field={sel} value={values[sel] ?? null} sm={sm} onChange={(v) => p.onAdjust(sel, v)} onDone={() => p.onState("open")} />
-      ) : sel === "rir" ? (
-        <RirChips value={values.rir ?? null} sm={sm} onRir={p.onRir} />
       ) : sel === "time" ? (
         <TimeAdjuster value={values.time ?? 0} onChange={(v) => p.onAdjust("time", v)} />
       ) : (
-        <Adjuster f={sel} value={values[sel] ?? 0} cfg={cfg} onChange={(v) => p.onAdjust(sel, v)} />
+        <Adjuster key={`${p.exercise}:${p.setLabel}:${p.side}:${sel}`} f={sel} value={values[sel] ?? null} ghost={p.ghost?.[sel] ?? null} cfg={cfg} ready={ready === stamp} onTap={advance} onChange={(v) => p.onAdjust(sel, v)} />
       )}
 
       <View style={{ flexDirection: "row", gap: 8 }}>
@@ -157,7 +164,7 @@ function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProp
   const { c } = useTheme();
   const v = p.values[f] ?? null;
   const fg = warm ? c.attn : v == null ? c.text2 : c.text;
-  const hint = f === "rir" ? (p.rirSource === "last" ? "last time" : p.rirSource === "plan" ? (p.rirPlan ? `goal ${p.rirPlan}` : "goal") : p.rirSource === "history" ? "your usual" : v == null ? "optional" : null) : f === "weight" && v == null && p.kind !== "warmup" ? "Bodyweight" : null;
+  const hint = f === "weight" && v == null && p.kind !== "warmup" ? "Bodyweight" : null;
   const line = hint ?? " ";
   const txt = f === "weight" && v == null && !p.fields.includes("reps") ? "–" : fieldValueText(f, v);
   const sub = f === "weight" ? p.unit : f === "distance" ? p.distanceUnit ?? "km" : null;
@@ -179,47 +186,36 @@ function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProp
   );
 }
 
-function RirChips({ value, sm, onRir }: { value: number | null; sm: boolean; onRir: (n: number) => void }) {
+/** -/+ around the ruler, one step a tap; holding repeats. */
+function Adjuster({ f, value, ghost, cfg, ready, onTap, onChange }: { f: FieldKey; value: number | null; ghost: number | null; cfg: ReturnType<typeof stepOf>; ready: boolean; onTap: () => void; onChange: (v: number) => void }) {
   const { c } = useTheme();
-  return (
-    <View style={{ gap: 8 }}>
-    <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup">
-      {RIR_CHIPS.map((n) => {
-        const on = value === n;
-        return (
-          <Pressable key={n} testID={`session-rir-${n}`} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={n === 5 ? "5 or more RIR" : `${n} RIR`} onPress={() => { Haptics.selectionAsync(); onRir(n); }}
-            style={{ flex: 1, height: sm ? 44 : 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.accent : c.hover }}>
-            <Text variant="title" style={{ color: on ? c.onAccent : c.text }}>{n === 5 ? "5+" : n}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-    </View>
-  );
-}
-
-/** -/+ buttons with hold-to-repeat around the drag ruler. */
-function Adjuster({ f, value, cfg, onChange }: { f: FieldKey; value: number; cfg: ReturnType<typeof stepOf>; onChange: (v: number) => void }) {
-  const { c } = useTheme();
+  const rest = ghost ?? (f === "rir" ? 2 : 0);
   const vref = useRef(value); vref.current = value;
   const timers = useRef<{ t?: ReturnType<typeof setTimeout>; i?: ReturnType<typeof setInterval> }>({});
   const stop = () => { clearTimeout(timers.current.t); clearInterval(timers.current.i); };
   useEffect(() => stop, []);
-  const bump = (dir: 1 | -1, mult = 1) => { const v = Math.round(Math.min(cfg.max, Math.max(0, vref.current + dir * cfg.button * mult)) * 1000) / 1000; vref.current = v; onChange(v); };
-  const hold = (dir: 1 | -1) => { bump(dir); Haptics.selectionAsync(); let n = 0; timers.current.t = setTimeout(() => { timers.current.i = setInterval(() => { n++; bump(dir, n > 12 ? 4 : 1); }, 110); }, 380); };
+  const bump = (dir: 1 | -1) => {
+    const v = stepBy(vref.current ?? rest, dir, cfg.button, 0, cfg.max);
+    if (v === vref.current) return;
+    vref.current = v; onChange(v); Haptics.selectionAsync();
+  };
+  const hold = (dir: 1 | -1) => { bump(dir); timers.current.t = setTimeout(() => { timers.current.i = setInterval(() => bump(dir), 110); }, 500); };
+  const name = f === "rir" ? "RIR" : f;
   // Called, not rendered as <B/>: a component made during render remounts on every change, and losing the button
   // mid-press loses onPressOut, which left hold-to-repeat running up to the maximum.
   const stepButton = ({ dir, label }: { dir: 1 | -1; label: string }) => (
-    <Pressable testID={`session-${dir > 0 ? "plus" : "minus"}`} accessibilityRole="button" accessibilityLabel={`${dir > 0 ? "Increase" : "Decrease"} ${f} by ${num(cfg.button)}`} onPressIn={() => hold(dir)} onPressOut={stop}
-      style={({ pressed }) => ({ width: 60, height: 48, borderRadius: radius.md, backgroundColor: pressed ? c.active : c.hover, alignItems: "center", justifyContent: "center" })}>
-      <Text variant="heading" weight="semibold">{label}</Text>
+    <Pressable testID={`session-${dir > 0 ? "plus" : "minus"}`} accessibilityRole="button" accessibilityLabel={`${dir > 0 ? "Increase" : "Decrease"} ${name} by ${num(cfg.button)}`} onPressIn={() => hold(dir)} onPressOut={stop}
+      // VoiceOver activates without a press in or out
+      onAccessibilityTap={() => bump(dir)}
+      style={({ pressed }) => ({ width: 56, height: 56, borderRadius: radius.md, backgroundColor: pressed ? c.active : c.secondary, alignItems: "center", justifyContent: "center" })}>
+      <Text variant="body" weight="bold" style={{ fontVariant: ["tabular-nums"] }}>{label}</Text>
     </Pressable>
   );
-  const fmt = f === "weight" || f === "distance" ? (v: number) => num(v) : undefined;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       {stepButton({ dir: -1, label: `−${num(cfg.button)}` })}
-      <Ruler value={value} step={cfg.step} min={0} max={cfg.max} labelEvery={cfg.labelEvery} onChange={onChange} format={fmt} />
+      <Ruler testID="session-ruler" label={`${LABEL[f]} ruler`} value={value} rest={rest} ghost={ghost} min={0} max={cfg.max} step={cfg.step} tick={cfg.tick} pps={cfg.pps} labelEvery={cfg.labelEvery}
+        plusAt={f === "rir" ? cfg.max : undefined} ready={ready} onTap={onTap} onChange={onChange} />
       {stepButton({ dir: 1, label: `+${num(cfg.button)}` })}
     </View>
   );
