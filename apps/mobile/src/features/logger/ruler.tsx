@@ -48,13 +48,13 @@ function edgeFade(x: number, w: number) {
   return clamp(Math.min(x, w - x) / (w * FADE), 0, 1);
 }
 
-type TapeProps = { pos: SharedValue<number>; width: number; tick: number; pps: number; labelEvery: number; min: number; max: number };
+type TapeProps = { pos: SharedValue<number>; width: number; step: number; pps: number; labelEvery: number; min: number; max: number };
 
-const Tick = memo(function Tick({ slot, n, pos, width, tick, pps, labelEvery, min, max, label, minor, accent }: TapeProps & { slot: number; n: number; label: string; minor: string; accent: string }) {
+const Tick = memo(function Tick({ slot, n, pos, width, step, pps, labelEvery, min, max, label, minor, accent }: TapeProps & { slot: number; n: number; label: string; minor: string; accent: string }) {
   const style = useAnimatedStyle(() => {
-    const c = pos.value / tick;
+    const c = pos.value / step;
     const k = slotIndex(c, slot, n);
-    const v = k * tick;
+    const v = k * step;
     const x = width / 2 + (k - c) * pps;
     const d = (x - width / 2) / LENS_R;
     const lens = Math.exp(-d * d);
@@ -73,18 +73,21 @@ const Tick = memo(function Tick({ slot, n, pos, width, tick, pps, labelEvery, mi
 });
 
 /** A number beside the pill; it fades by its near edge so a wide one never tucks under. */
-const Label = memo(function Label({ slot, n, pos, width, tick, pps, labelEvery, min, max, plusAt, pill, color }: TapeProps & { slot: number; n: number; plusAt?: number; pill: SharedValue<number>; color: string }) {
+const Label = memo(function Label({ slot, n, pos, width, step, pps, labelEvery, min, max, plusAt, pill, color }: TapeProps & { slot: number; n: number; plusAt?: number; pill: SharedValue<number>; color: string }) {
   const value = () => {
     "worklet";
-    return slotIndex(pos.value / (tick * labelEvery), slot, n) * labelEvery * tick;
+    return slotIndex(pos.value / (step * labelEvery), slot, n) * labelEvery * step;
   };
   const style = useAnimatedStyle(() => {
     const v = value();
-    const x = width / 2 + ((v - pos.value) / tick) * pps;
+    const x = width / 2 + ((v - pos.value) / step) * pps;
     const dc = Math.abs(x - width / 2);
-    const room = dc - digitsWidth(rulerText(v, plusAt), 15) / 2 - pill.value / 2 - 2;
+    const half = digitsWidth(rulerText(v, plusAt), 15) / 2;
+    const room = dc - half - pill.value / 2 - 2;
     const hidden = v < min - 1e-9 || v > max + 1e-9 || dc <= pill.value / 2 + 4;
-    return { opacity: hidden ? 0 : clamp(room / 14, 0, 1) * edgeFade(x, width), transform: [{ translateX: x - 28 }] };
+    // a number the edge would cut goes entirely: a cut "107.5" reads as 107
+    const inside = clamp((Math.min(x, width - x) - half) / 6, 0, 1);
+    return { opacity: hidden ? 0 : clamp((room + 2) / 8, 0, 1) * edgeFade(x, width) * inside, transform: [{ translateX: x - 28 }] };
   });
   const props = useAnimatedProps(() => ({ text: rulerText(value(), plusAt) }) as object);
   const [first] = useState(() => rulerText(value(), plusAt));
@@ -100,10 +103,8 @@ export type RulerProps = {
   rest: number;
   min: number;
   max: number;
-  /** What one move lands on (5 lb, 2.5 kg, 1 rep). */
+  /** One mark, and what one move lands on (5 lb, 2.5 kg, 1 rep). A number every `labelEvery` marks, `pps` px apart. */
   step: number;
-  /** The drawn marks: one every `tick`, `pps` px apart, a number every `labelEvery` of them. */
-  tick: number;
   pps: number;
   labelEvery: number;
   /** Last time's value: a hollow ring under its mark. */
@@ -119,7 +120,7 @@ export type RulerProps = {
   testID?: string;
 };
 
-export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghost, plusAt, label, onChange, onTap, onPillPress, testID }: RulerProps) {
+export function Ruler({ value, rest, min, max, step, pps, labelEvery, ghost, plusAt, label, onChange, onTap, onPillPress, testID }: RulerProps) {
   const { c } = useTheme();
   const reduced = useReducedMotion();
   const scale = Math.min(useWindowDimensions().fontScale, 1.2);
@@ -216,7 +217,7 @@ export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghos
       "worklet";
       const now = Date.now();
       samples.value = [...samples.value.slice(-23), { t: now, x: e.absoluteX }];
-      pos.value = clamp(origin.value.pos - ((e.absoluteX - origin.value.x) / pps) * tick, min, max);
+      pos.value = clamp(origin.value.pos - ((e.absoluteX - origin.value.x) / pps) * step, min, max);
     },
     onFinalize: () => {
       "worklet";
@@ -226,8 +227,8 @@ export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghos
         else pos.value = withTiming(home.value, { duration: 150 });
         return;
       }
-      const to = settleTarget(pos.value, reduced ? 0 : releaseVelocity(samples.value, Date.now()), { step, tick, pps, min, max });
-      const ms = reduced ? 0 : coastMs((Math.abs(to - pos.value) / tick) * pps);
+      const to = settleTarget(pos.value, reduced ? 0 : releaseVelocity(samples.value, Date.now()), { step, pps, min, max });
+      const ms = reduced ? 0 : coastMs((Math.abs(to - pos.value) / step) * pps);
       if (!ms) { pos.value = to; finish(); return; }
       coasting.value = true;
       pos.value = withTiming(to, { duration: ms, easing: (t: number) => { "worklet"; return coastEase(t, ms); } }, (done) => { "worklet"; if (done) finish(); });
@@ -255,11 +256,11 @@ export function Ruler({ value, rest, min, max, step, tick, pps, labelEvery, ghos
   const textStyle = useAnimatedStyle(() => ({ color: empty.value && !moving.value ? c.text2 : c.text }));
   const enter = useAnimatedStyle(() => ({ opacity: 0.35 + 0.65 * intro.value, transform: [{ translateX: 6 * (1 - intro.value) }] }));
   const ring = useAnimatedStyle(() => {
-    const x = width / 2 + (((ghost ?? 0) - pos.value) / tick) * pps;
+    const x = width / 2 + (((ghost ?? 0) - pos.value) / step) * pps;
     return { opacity: ghost == null ? 0 : edgeFade(x, width), transform: [{ translateX: x - 4.5 }] };
   });
 
-  const tape = { pos, width, tick, pps, labelEvery, min, max };
+  const tape = { pos, width, step, pps, labelEvery, min, max };
   const ticks = width ? Math.ceil(width / pps) + 4 : 0;
   const labels = width ? Math.ceil(width / (pps * labelEvery)) + 3 : 0;
   const labelInk = mix(c.subtle, c.text2, 0.8);
