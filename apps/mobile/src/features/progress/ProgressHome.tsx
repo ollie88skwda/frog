@@ -213,8 +213,8 @@ export function ProgressHome() {
                       />
                       <Text variant="caption" tone="secondary">
                         {g.unsure.length
-                          ? `Best guess from the last 12 weeks. Weights are estimated one-rep maxes. ${g.unsure.length} more need${g.unsure.length === 1 ? "s" : ""} a few more workouts.`
-                          : "Best guess from the last 12 weeks. Weights are estimated one-rep maxes."}
+                          ? `Best guess from the last 12 weeks. Weights are estimated maxes, the most you could probably lift once. ${g.unsure.length} more need${g.unsure.length === 1 ? "s" : ""} a few more workouts.`
+                          : "Best guess from the last 12 weeks. Weights are estimated maxes, the most you could probably lift once."}
                       </Text>
                     </>
                   )}
