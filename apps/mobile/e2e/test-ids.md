@@ -46,7 +46,7 @@ Rules for every screen
 | `session-draft-indicator` | present while unlogged draft exists |
 
 ## History / calendar (WP7)
-`screen-history`, `history-row-<id>` (accessibilityLabel includes title/date), `screen-history-detail`, `history-delete`, `screen-calendar`, `calendar-day-<YYYY-MM-DD>`.
+`screen-history`, `history-row-<id>` (accessibilityLabel includes title/date; an open workout opens the live one), `history-log-past` (+ `log-past-start`), `history-calendar`, `screen-history-detail`, `history-edit`, `history-edit-done`, `history-menu-btn`, `history-delete` (in the menu), `set-edit-<id>`, `set-edit-save`, `set-edit-delete`, `session-date-input`, `date-save`, `screen-calendar` (opens `?month=YYYY-MM`), `cal-view-<month|year>`, `calendar-day-<YYYY-MM-DD>`, `cal-log-workout`, `cal-future`.
 
 ## Plan (WP8)
 `screen-plan`, `plan-segment-routines|library|programs`, `routine-row-<id>`, `routine-start-<id>`, `screen-routine-edit`, `routine-name`, `routine-save`, `library-search`, `exercise-row-<id>`, `exercise-create`, `exercise-name`, `exercise-save`, `screen-exercise-detail`, `program-row-<id>`.
@@ -55,7 +55,7 @@ Rules for every screen
 `screen-progress`, `progress-search`, `progress-result-<id>`, `progress-summary`, `progress-pin-<id>`, `progress-segment-<name>` (rows that open `screen-insight-<name>`), `progress-range-<r>`, `coach-dismiss-<id>`, `coach-dismiss-all-<rule>`, `progress-chart-<n>`, `screen-measures`, `measure-add`.
 
 ## You / auth / settings (WP10)
-`screen-you`, `screen-auth`, `auth-email`, `auth-code`, `auth-submit`, `you-settings`, `you-history`, `you-calendar`, `you-body-log`, `you-machines`, `you-metrics`, `you-rules`, `you-changelog`, `you-help`, `screen-settings`, `settings-open-<units|workout|coach|notifications|export|account>`, `settings-import`, `settings-units`, `settings-sign-out`, `signout-warning` (unsynced ops warning), `signout-force`, `settings-delete-account`, `delete-confirm`, `screen-changelog`, `screen-privacy`.
+`screen-you`, `screen-auth`, `auth-email`, `auth-code`, `auth-submit`, `you-settings`, `you-history`, `you-calendar`, `you-body-log`, `you-machines`, `you-metrics`, `you-rules`, `you-changelog`, `you-help`, `screen-settings`, `settings-open-<units|workout|coach|export|account>`, `settings-import`, `settings-units`, `settings-sign-out`, `signout-warning` (unsynced ops warning), `signout-force`, `settings-delete-account`, `delete-confirm`, `screen-changelog`, `screen-privacy`, `profile-edit`, `screen-profile`, `profile-save`, `report-problem`, `support-link`, `privacy-link`, `review-confirm`.
 
 ## Widget / Live Activity (WP11, XCUITest, not Maestro)
 Widget bundle id `com.olivernguyen.frog.FrogWidget`. Elements by accessibilityIdentifier in the widget: `widget-exercise`, `widget-weight-reps`, `widget-log` (the one big Log button). Live Activity: `la-log`, `la-rest`. App group file: `group.com.olivernguyen.frog/widget-plan.json`.

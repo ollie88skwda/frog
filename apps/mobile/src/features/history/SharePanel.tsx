@@ -34,7 +34,7 @@ export function SharePanel({ sessionId, filename, testID = "share-panel", auto }
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         {GROUNDS.map((g) => <Chip key={g.value} label={g.label} selected={g.value === ground} onPress={() => setGround(g.value)} />)}
       </View>
-      <Button testID={testID} full kind="fern" loading={busy} label="Share as image" icon={<ShareNetwork size={20} />} onPress={() => void share(filename)} />
+      <Button testID={testID} full kind={auto ? "ghost" : "fern"} loading={busy} label="Share as image" icon={<ShareNetwork size={20} />} onPress={() => void share(filename)} />
       {error ? <Text variant="label" tone="danger" accessibilityRole="alert">{error}</Text> : null}
     </View>
   );

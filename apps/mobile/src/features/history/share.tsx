@@ -36,7 +36,7 @@ export function ShareCardSvg({ card, ground, width, svgRef }: { card: ShareCard;
       </G>
       <SvgText x={204} y={124} fontSize={44} fontFamily={fontFamily.semibold} fill={k.fg}>Frog</SvgText>
       {title.map((t, i) => (
-        <SvgText key={i} x={72} y={330 - (title.length - 1 - i) * 110} fontSize={104} fontFamily={fontFamily.bold} fill={k.fg}>{t}</SvgText>
+        <SvgText key={t} x={72} y={330 - (title.length - 1 - i) * 110} fontSize={104} fontFamily={fontFamily.bold} fill={k.fg}>{t}</SvgText>
       ))}
       {stats.map((s, i) => {
         const x = 72 + (i % 2) * 480, y = 420 + Math.floor(i / 2) * 210;

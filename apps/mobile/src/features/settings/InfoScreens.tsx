@@ -10,7 +10,6 @@ import { LEGAL, LEGAL_UPDATED, SUPPORT_EMAIL } from "../auth/legal-links";
 import changelog from "./changelog-data.json";
 import { PREF, getPref, setPref } from "./device-prefs";
 import { EVIDENCE_RULES, EVIDENCE_TIER_LABELS, type EvidenceRule } from "./evidence-rules";
-import { Block, } from "./ui";
 
 // ── Changelog ───────────────────────────────────────────────────────────────
 type Entry = { date: string; title: string | null; section: string; body: string; line: number };

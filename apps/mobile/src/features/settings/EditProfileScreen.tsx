@@ -2,7 +2,7 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { type Goal, type TrainingStatus } from "../../engine";
+import type { Goal, TrainingStatus } from "../../engine";
 import { Button, Chip, Page, Text, TextField, useToast, useUnsavedGuard } from "../../ui";
 import { InfoNote } from "../lessons/InfoTip";
 import { errMsg } from "../plan/parts";
