@@ -1,24 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { Trash } from "phosphor-react-native";
-import { useCall, type Json, type LoggedSet, type Metric, type SessionBlockView, type SessionView, type SetType, type WeightUnit } from "../../engine";
+import { useCall, type Json, type LoggedSet, type Metric, type SessionBlockView, type SessionView, type SetType } from "../../engine";
 import { Chip, Sheet, TextField, useToast, MenuRow, Stepper, NavGroup, Switch2 } from "../../ui";
+import { setTitle } from "./model";
 import { errMsg, Label, Wrap } from "./sheetParts";
 
 const TYPES: { v: SetType; label: string }[] = [{ v: "normal", label: "Normal" }, { v: "warmup", label: "Warm-up" }, { v: "failure", label: "Failure" }, { v: "drop", label: "Drop" }];
 const RPES = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
-export function SetMenuSheet({ visible, set, block, view, unit, onClose, onDelete }: { visible: boolean; set: LoggedSet | null; block: SessionBlockView; view: SessionView; unit: WeightUnit; onClose: () => void; onDelete: (s: LoggedSet) => void }) {
+export function SetMenuSheet({ visible, set, block, view, onClose }: { visible: boolean; set: LoggedSet | null; block: SessionBlockView; view: SessionView; onClose: () => void }) {
   const call = useCall();
   const toast = useToast();
-  void unit;
   const [mv, setMv] = useState<Record<string, Json>>({});
   const [note, setNote] = useState("");
-  const [confirm, setConfirm] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [rpeOpen, setRpeOpen] = useState(false);
   const [local, setLocal] = useState<Partial<LoggedSet>>({});
-  useEffect(() => { if (visible && set) { setMv((set.metricValues ?? {}) as Record<string, Json>); setNote(set.note ?? ""); setConfirm(false); setLocal({}); } }, [visible, set?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(() => { if (visible && set) { setMv((set.metricValues ?? {}) as Record<string, Json>); setNote(set.note ?? ""); setRpeOpen(false); setLocal({}); } }, [visible, set?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!set) return null;
   const cur = { ...set, ...local };
 
@@ -26,10 +23,6 @@ export function SetMenuSheet({ visible, set, block, view, unit, onClose, onDelet
     try { call("set.update", { setId: set.id, patch: p }); setLocal((l) => ({ ...l, ...(p as Partial<LoggedSet>) })); } catch (e) { toast(errMsg(e)); }
   };
   const setMetric = (id: string, v: Json) => { const next = { ...mv, [id]: v }; setMv(next); patch({ metricValues: next }); };
-  const del = () => {
-    if (!confirm) { setConfirm(true); timer.current = setTimeout(() => setConfirm(false), 3000); return; }
-    onDelete(set);
-  };
   const metrics = view.setMetrics.filter((m) => !m.exerciseIds?.length || m.exerciseIds.includes(block.exercise.id));
   const metricRow = (m: Metric) => {
     const v = mv[m.id];
@@ -43,24 +36,25 @@ export function SetMenuSheet({ visible, set, block, view, unit, onClose, onDelet
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={`Set ${set.setNo + 1}`}>
+    <Sheet visible={visible} onClose={onClose} title={setTitle(block, set)}>
       <ScrollView testID="session-set-menu" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={{ gap: 12 }}>
           <Label>Type</Label>
           <Wrap>{TYPES.map((t) => <Chip key={t.v} label={t.label} selected={cur.setType === t.v} onPress={() => patch({ setType: t.v })} />)}</Wrap>
-          <Label>Side</Label>
-          <Wrap>
-            <Chip label="Both" selected={cur.side == null} onPress={() => patch({ side: null })} />
-            <Chip label="Left" selected={cur.side === "left"} onPress={() => patch({ side: "left" })} />
-            <Chip label="Right" selected={cur.side === "right"} onPress={() => patch({ side: "right" })} />
-          </Wrap>
-          <TextField testID="set-note" label="Note" value={note} onChangeText={setNote} onEndEditing={() => patch({ note: note.trim() || null })} />
-          <Label>Effort out of 10 (RPE)</Label>
-          <Wrap>
-            {RPES.map((r) => <Chip key={r} label={String(r)} selected={cur.rpe === r} onPress={() => patch({ rpe: cur.rpe === r ? null : r })} />)}
-          </Wrap>
+          {block.exercise.laterality === "unilateral" || cur.side != null ? (
+            <>
+              <Label>Side</Label>
+              <Wrap>
+                <Chip label="Both" selected={cur.side == null} onPress={() => patch({ side: null })} />
+                <Chip label="Left" selected={cur.side === "left"} onPress={() => patch({ side: "left" })} />
+                <Chip label="Right" selected={cur.side === "right"} onPress={() => patch({ side: "right" })} />
+              </Wrap>
+            </>
+          ) : null}
+          <TextField testID="set-note" label="Set note" value={note} onChangeText={setNote} onEndEditing={() => patch({ note: note.trim() || null })} />
           {metrics.length ? <View style={{ gap: 8 }}><Label>What you track</Label>{metrics.map(metricRow)}</View> : null}
-          <MenuRow testID="set-delete" icon={Trash} danger label={confirm ? "Tap again to delete" : "Delete set"} onPress={del} />
+          <MenuRow testID="set-rpe" label="Effort out of 10 (RPE)" value={cur.rpe == null ? "Not set" : String(cur.rpe)} onPress={() => setRpeOpen((v) => !v)} />
+          {rpeOpen ? <Wrap>{RPES.map((r) => <Chip key={r} label={String(r)} selected={cur.rpe === r} onPress={() => patch({ rpe: cur.rpe === r ? null : r })} />)}</Wrap> : null}
         </View>
       </ScrollView>
     </Sheet>

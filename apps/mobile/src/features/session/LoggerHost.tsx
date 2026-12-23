@@ -6,7 +6,7 @@ import { View } from "react-native";
 import { useCall, type EngineError, type LoggedSet, type SessionBlockView, type SessionView, type SetLogResult } from "../../engine";
 import { Logger, type FieldKey, type LoggerState, type LoggerValues } from "../logger";
 import { loadDrafts, saveDrafts, type Draft, type Drafts } from "./draft";
-import { Button, Sheet, TextField, TextScaleCap } from "../../ui";
+import { Sheet, TextField, TextScaleCap } from "../../ui";
 import { baseValues, fieldsOf, groupSets, nextSide, planRir, rirOf, setInput, setTitle, valuesOfSet, validate, workDone, type WarmSet } from "./model";
 import { mark, markLogStart } from "./perf";
 import { blockUnit } from "./units";
@@ -18,9 +18,11 @@ export type Logged = { result: SetLogResult; setId: string; warm: boolean; side:
  * Owns the unlogged values (draft), so dragging the ruler re-renders only this subtree, never the page.
  * Log mode: values = engine prefill + draft. Edit mode: values = the tapped set; Save = set.update.
  */
-export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, onLogged, onSaved, onDeleted, onExitEdit, onTouch, onError, onMenu, apply, getRestSec, extra }: {
+export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, onLogged, onSaved, onDeleted, onExitEdit, onTouch, onError, onMenu, apply, getRestSec, extra, onWeight }: {
   /** every planned set is in: logging more is the quiet choice, the next lift the loud one. */
   extra?: boolean;
+  /** the weight now on the ruler, for Plates and Warm-up. */
+  onWeight?: (blockId: string, weight: number | null) => void;
   view: SessionView; block: SessionBlockView; edit: LoggedSet | null; warmHead: WarmSet | null; bottomInset: number; compact: boolean;
   onLogged: (l: Logged) => void; onSaved: () => void; onDeleted: (set: LoggedSet) => void; onExitEdit: () => void; onTouch: () => void;
   onError: (e: { message: string; retry: () => void } | null) => void; onMenu: (s: LoggedSet) => void;
@@ -52,6 +54,8 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   const [slot, setSlot] = useState<{ key: string; v: Draft }>(() => ({ key, v: edit ? {} : drafts.current[dkey] ?? {} }));
   if (slot.key !== key) setSlot({ key, v: edit ? {} : drafts.current[dkey] ?? {} });
   const values: LoggerValues = { ...base, ...(slot.key === key ? slot.v : {}) };
+
+  useEffect(() => { if (!edit && !warmHead) onWeight?.(blk.id, values.weight ?? null); }, [blk.id, values.weight, !!edit, !!warmHead]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [state, setState] = useState<LoggerState>("open");
   const [selected, setSelected] = useState<FieldKey>("weight");
@@ -152,7 +156,6 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
     <Sheet visible={noteOpen} onClose={() => setNoteOpen(false)} title={`Note for ${setLabel.toLowerCase()}`}>
       <View style={{ gap: 12 }}>
         <TextField testID="session-set-note-input" label="Note" value={note} onChangeText={putNote} autoFocus returnKeyType="done" onSubmitEditing={() => setNoteOpen(false)} />
-        <Button testID="session-set-note-done" label="Done" kind="fern" full onPress={() => setNoteOpen(false)} />
       </View>
     </Sheet>
     </>

@@ -73,7 +73,7 @@ export function planRir(b: SessionBlockView, workDone: number): string | null {
 
 export function workSetTotal(b: SessionBlockView, extra: number): number {
   const done = new Set(b.sets.filter((s) => s.setType !== "warmup").map((s) => s.setNo)).size;
-  return Math.max(b.prefill.of ?? 0, done) + extra;
+  return Math.max((b.prefill.of ?? 0) + extra, done);
 }
 /** Sets he added himself that the new lift still has to offer after a swap: the engine's own count for it is what was planned minus what is done. */
 export function extraAfterSwap(b: SessionBlockView, extra: number): number {

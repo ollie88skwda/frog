@@ -1,12 +1,13 @@
 "use no memo";
 import * as Haptics from "expo-haptics";
-import { CaretDown, Check, DotsThree, Minus, Notepad, PencilSimple, Play, Plus, Stop, Trash, Backspace, X } from "phosphor-react-native";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, DotsThree, Minus, Notepad, PencilSimple, Play, Plus, Stop, Trash, Backspace, X } from "phosphor-react-native";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { FadeIn, runOnJS } from "react-native-reanimated";
 import { edge, gutter, radius, useTheme } from "../../theme";
 import { Glass, Text } from "../../ui";
+import { rirBump } from "../session/logic";
 import { stepBy } from "./drum";
 import { clock, fieldValueText, num, stepOf, summary } from "./format";
 import { Ruler } from "./ruler";
@@ -26,8 +27,10 @@ export function Logger(p: LoggerProps) {
   const sum = summary(values, fields, p.unit, dkm);
   const rirTxt = fields.includes("rir") && values.rir != null ? ` · ${values.rir}${values.rir >= 5 ? "+" : ""} RIR` : "";
   const warm = p.kind === "warmup";
-  // Names what is about to be saved. With a side the values above are enough, so nothing has to be squeezed.
-  const logLabel = edit ? "Save changes" : warm ? "Log warm-up" : p.side ? `Log ${p.side.toLowerCase()} side${rirTxt}` : `Log ${sum}${rirTxt}`;
+  // Names everything that is about to be saved: weight, reps and RIR. Each part stays whole when the line wraps.
+  const whole = (x: string) => x.replace(/ /g, "\u00a0");
+  const what = `${p.side ? `${p.side.toLowerCase()} ` : warm ? "warm-up " : ""}${whole(sum)}`;
+  const logLabel = edit ? "Save changes" : `Log ${what}${rirTxt ? ` · ${whole(rirTxt.slice(3))}` : ""}`;
 
   // grab-handle drag: up opens, down peeks/closes typing. Separate from the ruler region by construction.
   const toState = (s: "up" | "down") => {
@@ -50,17 +53,11 @@ export function Logger(p: LoggerProps) {
         </GestureDetector>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
           <Pressable testID="session-logger-peek" accessibilityRole="button" accessibilityLabel={`${sum}${rirTxt}. Change`} onPress={() => p.onState("open")}
-            style={{ flex: 1, minHeight: 56, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.secondary, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 4, gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <Text variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontVariant: ["tabular-nums"] }}>{sum}</Text>
-              {rirTxt ? <Text variant="caption" tone="secondary" numberOfLines={1}>{rirTxt.replace(" · ", "")}</Text> : null}
-            </View>
-            <View style={{ alignItems: "center" }}>
-              <PencilSimple size={18} color={c.text} />
-              <Text variant="caption" weight="semibold">Change</Text>
-            </View>
+            style={{ minHeight: 56, minWidth: 64, paddingHorizontal: 8, borderRadius: radius.lg, backgroundColor: c.secondary, alignItems: "center", justifyContent: "center" }}>
+            <PencilSimple size={20} color={c.text} />
+            <Text variant="caption" weight="semibold" maxFontSizeMultiplier={1.3}>Change</Text>
           </Pressable>
-          <LogButton testID="session-log" label={edit ? "Save" : p.extra ? "Extra set" : "Log"} full={logLabel} onPress={p.onLog} quiet={p.extra} width={p.extra ? 136 : 112} height={56} />
+          <LogButton testID="session-log" label={logLabel} full={logLabel} onPress={p.onLog} quiet={p.extra} flex height={56} />
         </View>
         {p.error ? <Text variant="caption" tone="danger">{p.error}</Text> : null}
       </Glass>
@@ -74,24 +71,28 @@ export function Logger(p: LoggerProps) {
     <Glass tone="surface" style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: gutter, paddingBottom: Math.max(p.bottomInset, 12), gap: 12 }}>
       <GestureDetector gesture={handle}>
         <View collapsable={false}>
-          <View style={{ alignItems: "center", height: 8, justifyContent: "center" }}><View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: c.field, opacity: 0.5 }} /></View>
-          <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, gap: 8, marginTop: 8 }}>
-            {edit || warm || p.side ? <Text testID="session-set-label" variant="heading" numberOfLines={1} style={{ flexShrink: 1, color: warm ? c.attn : c.text }}>{edit || warm ? p.setLabel : `${p.side} side`}</Text> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Shrink the logger" testID="session-logger-close" onPress={() => p.onState("peek")} hitSlop={{ top: 12, bottom: 12 }}
+            style={{ alignItems: "center", height: 20, justifyContent: "center" }}><View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: c.field, opacity: 0.5 }} /></Pressable>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", minHeight: 44, gap: 8, marginTop: 4 }}>
+            {/* delete sits at the far end from Save */}
+            {edit && p.onDelete ? <IconBtn testID="session-edit-delete" label="Delete set" danger onPress={p.onDelete}><Trash size={22} color={c.danger} /></IconBtn> : null}
+            {edit || warm || p.side ? <Text testID="session-set-label" variant="heading" style={{ flexShrink: 1, color: warm ? c.attn : c.text }}>{edit || warm ? p.setLabel : `${p.side} side`}</Text> : null}
             {edit && p.onMenu ? null : (
               <Pressable testID="session-set-note" accessibilityRole="button" accessibilityLabel={p.note ? "Edit the note for this set" : "Add a note for this set"} onPress={p.onNote}
                 style={{ minHeight: 44, paddingHorizontal: 12, borderRadius: radius.sm, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: p.note ? c.accentSelected : c.secondary }}>
                 <Notepad size={20} color={p.note ? c.accentText : c.text} weight={p.note ? "fill" : "regular"} />
-                <Text variant="label" tone={p.note ? "accent" : "primary"}>{p.note ? "Set note" : "Add set note"}</Text>
+                <Text variant="label" tone={p.note ? "accent" : "primary"}>Set note</Text>
               </Pressable>
             )}
-            {p.draft ? <View testID="session-draft-indicator" accessible accessibilityLabel="Not logged yet" style={{ width: 8, height: 8, borderRadius: radius.xs, backgroundColor: c.accentText }} /> : null}
+            {p.draft ? <View testID="session-draft-indicator" accessible accessibilityLabel="Not logged yet" style={{ width: 1, height: 1 }} /> : null}
             <View style={{ flex: 1 }} />
             {edit && p.onMenu ? (
-              <Pressable testID="session-set-menu-open" accessibilityRole="button" accessibilityLabel="More options for this set" onPress={p.onMenu} style={{ minHeight: 44, paddingHorizontal: 12, borderRadius: radius.sm, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: c.secondary }}>
-                <DotsThree size={24} color={c.text} weight="bold" /><Text variant="label">Options</Text>
+              <Pressable testID="session-set-menu-open" accessibilityRole="button" accessibilityLabel="More options for this set" onPress={p.onMenu} style={{ width: 44, height: 44, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: c.secondary }}>
+                <DotsThree size={24} color={c.text} weight="bold" />
               </Pressable>
             ) : null}
-            <IconBtn label={typing ? "Close number pad" : edit ? "Cancel, keep the set as it was" : "Make this smaller"} testID="session-logger-close" onPress={() => p.onState(typing ? "open" : "peek")}>{edit && !typing ? <X size={22} color={c.text} /> : <CaretDown size={22} color={c.text} />}</IconBtn>
+            {typing ? <IconBtn testID="session-pad-close" label="Close number pad" onPress={() => p.onState("open")}><X size={22} color={c.text} /></IconBtn>
+              : edit ? <IconBtn testID="session-edit-cancel" label="Cancel, keep the set as it was" onPress={() => p.onState("peek")}><X size={22} color={c.text} /></IconBtn> : null}
           </View>
         </View>
       </GestureDetector>
@@ -101,8 +102,7 @@ export function Logger(p: LoggerProps) {
         {p.error ? <Text variant="caption" tone="danger" accessibilityLiveRegion="polite" testID="session-log-error">{p.error}</Text> : null}
       </SetValues>
 
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {edit && p.onDelete ? <DeleteButton onConfirm={p.onDelete} h={sm ? 48 : 52} /> : null}
+      <View style={{ flexDirection: "row" }}>
         <LogButton testID="session-log" label={logLabel} full={logLabel} onPress={p.onLog} quiet={p.extra} flex height={sm ? 48 : 52} />
       </View>
     </Glass>
@@ -110,31 +110,18 @@ export function Logger(p: LoggerProps) {
   );
 }
 
-function IconBtn({ children, label, onPress, testID }: { children: React.ReactNode; label: string; onPress: () => void; testID?: string }) {
+function IconBtn({ children, label, onPress, testID, danger }: { children: React.ReactNode; label: string; onPress: () => void; testID?: string; danger?: boolean }) {
   const { c } = useTheme();
-  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: radius.sm, backgroundColor: c.secondary, alignItems: "center", justifyContent: "center" }}>{children}</Pressable>;
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: radius.sm, backgroundColor: danger ? c.dangerSoft : c.secondary, alignItems: "center", justifyContent: "center" }}>{children}</Pressable>;
 }
 
-function LogButton({ label, full, onPress, flex, width, height, testID, quiet }: { quiet?: boolean; label: string; full: string; onPress: () => void; flex?: boolean; width?: number; height: number; testID: string }) {
+function LogButton({ label, full, onPress, flex, height, testID, quiet }: { quiet?: boolean; label: string; full: string; onPress: () => void; flex?: boolean; height: number; testID: string }) {
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={full} onPress={onPress}
-      style={({ pressed }) => [{ height, width, flex: flex ? 1 : undefined, borderRadius: radius.sm, backgroundColor: quiet ? c.secondary : c.accent, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 12, opacity: pressed ? 0.8 : 1 }]}>
+      style={({ pressed }) => [{ minHeight: height, flex: flex ? 1 : undefined, borderRadius: radius.sm, backgroundColor: quiet ? c.secondary : c.accent, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 4, opacity: pressed ? 0.8 : 1 }]}>
       {quiet ? <Plus size={20} color={c.text} /> : <Check size={22} color={c.onAccent} />}
-      <Text testID="session-log-label" variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: quiet ? c.text : c.onAccent, fontVariant: ["tabular-nums"], flexShrink: 1 }}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function DeleteButton({ onConfirm, h }: { onConfirm: () => void; h: number }) {
-  const { c } = useTheme();
-  const [armed, setArmed] = useState(false);
-  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 3000); return () => clearTimeout(t); }, [armed]);
-  return (
-    <Pressable testID="session-edit-delete" accessibilityRole="button" accessibilityLabel={armed ? "Confirm delete set" : "Delete set"} onPress={() => (armed ? onConfirm() : setArmed(true))}
-      style={{ height: h, minWidth: armed ? 104 : 52, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: c.dangerSoft, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 }}>
-      <Trash size={22} color={c.danger} />
-      {armed ? <Text variant="label" weight="semibold" tone="danger">Delete?</Text> : null}
+      <Text testID="session-log-label" variant="heading" weight="semibold" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: quiet ? c.text : c.onAccent, fontVariant: ["tabular-nums"], flexShrink: 1, textAlign: "center" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -203,7 +190,7 @@ function Card({ f, p, on, flex }: { f: FieldKey; p: ValuesProps; on: boolean; fl
 }
 
 /** -/+ around the ruler, one step a tap; holding repeats. */
-function Adjuster({ f, value, ghost, cfg, onTap, onType, onChange }: { f: FieldKey; value: number | null; ghost: number | null; cfg: ReturnType<typeof stepOf>; onTap: () => void; onType: () => void; onChange: (v: number) => void }) {
+function Adjuster({ f, value, ghost, cfg, onTap, onType, onChange }: { f: FieldKey; value: number | null; ghost: number | null; cfg: ReturnType<typeof stepOf>; onTap: () => void; onType: () => void; onChange: (v: number | null) => void }) {
   const { c } = useTheme();
   const rest = ghost ?? (f === "rir" ? 2 : 0);
   const vref = useRef(value); vref.current = value;
@@ -211,7 +198,7 @@ function Adjuster({ f, value, ghost, cfg, onTap, onType, onChange }: { f: FieldK
   const stop = () => { clearTimeout(timers.current.t); clearInterval(timers.current.i); };
   useEffect(() => stop, []);
   const bump = (dir: 1 | -1) => {
-    const v = stepBy(vref.current ?? rest, dir, cfg.button, 0, cfg.max);
+    const v = f === "rir" ? rirBump(vref.current, dir) : stepBy(vref.current ?? rest, dir, cfg.button, 0, cfg.max);
     if (v === vref.current) return;
     vref.current = v; onChange(v); Haptics.selectionAsync();
   };
