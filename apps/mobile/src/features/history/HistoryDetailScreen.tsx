@@ -15,6 +15,7 @@ import { displayWeight, fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, liftD
 import { useMediaUrl } from "../media/useMediaUrl";
 import { openSession } from "./nav";
 import { rirValue } from "../session/model";
+import { kgToUnit } from "../session/units";
 import { plainWords } from "../words";
 import { Page } from "./Page";
 import { PostSaveSummary } from "./PostSaveSummary";
@@ -316,7 +317,7 @@ function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { se
   useEffect(() => {
     if (!entry) return;
     setConfirm(false);
-    setV({ weight: entry.set.weightKg == null ? null : displayWeight(entry.set.weightKg, units), reps: entry.set.reps, rir: entry.set.rir });
+    setV({ weight: kgToUnit(entry.set.weightKg, units), reps: entry.set.reps, rir: entry.set.rir });
     setSel("weight");
     setTyping(false);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -331,7 +332,7 @@ function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { se
       <Button testID="set-edit-save" full label="Save" kind="fern" onPress={() => {
         const w = v.weight ?? null, was = entry?.set.weightKg ?? null;
         // an untouched weight keeps its exact stored kilos
-        const weightKg = w == null ? null : was != null && w === displayWeight(was, units) ? was : units === "lb" ? w * KG_PER_LB : w;
+        const weightKg = w == null ? null : was != null && w === kgToUnit(was, units) ? was : units === "lb" ? w * KG_PER_LB : w;
         onSave({ weightKg, reps: v.reps ?? null, rir: v.rir ?? null });
       }} />
       <Button testID="set-edit-delete" full label={confirm ? "Delete? tap again" : "Delete set"} kind="ghost" onPress={() => (confirm ? onDelete() : setConfirm(true))} />

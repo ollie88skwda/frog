@@ -230,7 +230,7 @@ function Adjuster({ f, value, ghost, cfg, onTap, onType, onChange }: { f: FieldK
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       {stepButton({ dir: -1, label: `−${num(cfg.button)}` })}
-      <Ruler testID="session-ruler" label={`${LABEL[f]} ruler`} value={value} rest={rest} ghost={ghost} min={0} max={cfg.max} step={cfg.step} tick={cfg.tick} pps={cfg.pps} labelEvery={cfg.labelEvery}
+      <Ruler testID="session-ruler" label={`${LABEL[f]} ruler`} value={value} rest={rest} ghost={ghost} min={0} max={cfg.max} step={cfg.step} pps={cfg.pps} labelEvery={cfg.labelEvery}
         plusAt={f === "rir" ? cfg.max : undefined} onTap={onTap} onPillPress={onType} onChange={onChange} />
       {stepButton({ dir: 1, label: `+${num(cfg.button)}` })}
     </View>
