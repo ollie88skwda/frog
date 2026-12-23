@@ -1,8 +1,8 @@
-import { CaretLeft, CaretRight } from "phosphor-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useTheme } from "../../theme";
-import { IconButton, Text } from "../../ui";
+import { Text } from "../../ui";
+import { ArrowRow } from "../charts/ArrowRow";
 import { localDate } from "./defs";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -21,11 +21,8 @@ export function DayPicker({ value, marked, onPick }: { value: string; marked: Se
   const rows = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
   return (
     <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <IconButton testID="measure-month-prev" icon={CaretLeft} label="Previous month" onPress={() => shift(-1)} />
-        <Text variant="bodyStrong">{new Date(ym.y, ym.m, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</Text>
-        <IconButton testID="measure-month-next" icon={CaretRight} label="Next month" onPress={() => !nextDisabled && shift(1)} />
-      </View>
+      <ArrowRow testID="measure-month" prevLabel="Previous month" nextLabel="Next month" onPrev={() => shift(-1)} onNext={nextDisabled ? undefined : () => shift(1)}
+        label={new Date(ym.y, ym.m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })} />
       {rows.map((r, i) => (
         <View key={i} style={{ flexDirection: "row" }}>
           {r.map((d, j) => {

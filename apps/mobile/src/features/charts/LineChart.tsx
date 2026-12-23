@@ -5,6 +5,7 @@ import Svg, { Circle, Line, Path } from "react-native-svg";
 import type { SeriesPoint } from "../../engine";
 import { useTheme } from "../../theme";
 import { Text } from "../../ui";
+import { chartDate } from "./dates";
 
 const PAD = 8;
 export function LineChart({ points, height = 160, format, testID, label }: {
@@ -36,9 +37,9 @@ export function LineChart({ points, height = 160, format, testID, label }: {
     <View testID={testID} accessible accessibilityLabel={`${label}: latest ${format(points[points.length - 1]!.v)}, low ${format(g.lo)}, high ${format(g.hi)}`} style={{ gap: 4 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
         <Text variant="num">{format(s.v)}</Text>
-        <Text variant="caption" tone="secondary">{new Date(s.t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "2-digit" })}</Text>
+        <Text variant="caption" tone="secondary">{chartDate(s.t)}</Text>
       </View>
-      <View style={{ height }} onLayout={(e) => setW(e.nativeEvent.layout.width)} onStartShouldSetResponder={() => true} onResponderGrant={pick} onResponderMove={pick} onResponderRelease={() => setSel(null)}>
+      <View style={{ height }} onLayout={(e) => setW(e.nativeEvent.layout.width)} onStartShouldSetResponder={() => true} onResponderGrant={pick} onResponderMove={pick} onResponderRelease={() => setSel(null)} onResponderTerminate={() => setSel(null)}>
         {w > 0 ? (
           <Svg width={w} height={height}>
             <Line x1={PAD} x2={w - PAD} y1={y(g.lo)} y2={y(g.lo)} stroke={c.chartTick} strokeOpacity={0.3} strokeWidth={1} />
@@ -48,6 +49,10 @@ export function LineChart({ points, height = 160, format, testID, label }: {
             <Circle cx={x(s.t)} cy={y(s.v)} r={5} fill={c.chartMark} />
           </Svg>
         ) : null}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <Text variant="caption" tone="secondary">{chartDate(g.t0)}</Text>
+        <Text variant="caption" tone="secondary">{chartDate(points[points.length - 1]!.t)}</Text>
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <Text variant="caption" tone="secondary">{format(g.lo)} low</Text>
