@@ -145,7 +145,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
           onPress={() => (saved ? rebuild() : active ? setConfirm(true) : save())} /></View>}>
       {!preview ? <Text tone="secondary">Couldn't build a preview. Go back and change an answer.</Text> : preview.kind === "legacy" ? (
         <>
-          <Text tone="secondary">We'll make a simple split for this schedule.</Text>
+          <Text tone="secondary">We’ll make a simple split for this schedule.</Text>
         </>
       ) : (
         <>

@@ -68,7 +68,7 @@ export function ExerciseEditorScreen({ id, presetName, returnTo }: { id: string 
 
   const form = JSON.stringify([name, type, equipment, primary, secondary, unilateral, repsMin, repsMax, rest, notes, aliases, instructions, machineId, tiers, pending?.uri ?? null, clearMedia]);
   const [clean, setClean] = useState<string | null>(null);
-  useEffect(() => { if (seeded && clean == null) setClean(form); }, [seeded, clean, form]);
+  if (seeded && clean == null) setClean(form);
   const guard = useUnsavedGuard(clean != null && form !== clean);
 
   const toggle = (list: string[], set: (l: string[]) => void, other: string[], setOther: (l: string[]) => void, k: string) => {
