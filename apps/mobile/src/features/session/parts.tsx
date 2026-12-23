@@ -1,30 +1,33 @@
 "use no memo";
-import { CaretDown, CaretRight, Check, Gear, List, Microphone, NotePencil, PencilSimple, Plus, Trophy, WarningCircle, X } from "phosphor-react-native";
+import { CaretDown, CaretRight, Check, Gear, List, Microphone, NotePencil, PencilSimple, Plus, Trophy, WarningCircle } from "phosphor-react-native";
 import { memo, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { edge, fontFamily, gutter, radius, useTheme } from "../../theme";
 import { Glass, ListName, Text, TextScaleCap } from "../../ui";
+import { isPastDayLog } from "./logic";
+import { dayLabel } from "./Started";
 import { fmtClock } from "./units";
 import type { SetGroup } from "./model";
 
-/** Ticks locally; never re-renders the page. */
-export function Clock({ startedAt, pausedMs, pausedAt, onPress }: { startedAt: number; pausedMs: number; pausedAt: number | null; onPress: () => void }) {
+/** Ticks locally; never re-renders the page. A workout logged for an earlier day shows its date instead. Never cut short. */
+export function Clock({ startedAt, createdAt, pausedMs, pausedAt, onPress }: { startedAt: number; createdAt: number; pausedMs: number; pausedAt: number | null; onPress: () => void }) {
   const { c } = useTheme();
-  const { width } = useWindowDimensions();
   const [, tick] = useState(0);
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
+  const past = isPastDayLog({ startedAt, createdAt });
   const now = Date.now();
   const sec = Math.max(0, (now - startedAt - pausedMs - (pausedAt ? now - pausedAt : 0)) / 1000);
+  const text = past ? dayLabel(startedAt) : `${fmtClock(sec)}${pausedAt ? " ⏸" : ""}`;
   return (
-    <Pressable testID="session-timer" accessibilityRole="button" accessibilityLabel={`Workout time ${fmtClock(sec)}${pausedAt ? ", paused" : ""}. Workout details`} onPress={onPress}
-      style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: c.secondary, flexShrink: 1 }}>
-      <Text variant="bodyStrong" tone="secondary" numberOfLines={1} style={{ fontVariant: ["tabular-nums"], flexShrink: 1 }}>{fmtClock(sec)}{pausedAt ? (width < 390 ? " ⏸" : " · paused") : ""}</Text>
+    <Pressable testID="session-timer" accessibilityRole="button" accessibilityLabel={`${past ? `Workout on ${text}` : `Workout time ${fmtClock(sec)}${pausedAt ? ", paused" : ""}`}. Workout details`} onPress={onPress}
+      style={{ minHeight: 44, flexDirection: "row", alignItems: "center", paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: c.secondary, flexShrink: 0 }}>
+      <Text variant="bodyStrong" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{text}</Text>
     </Pressable>
   );
 }
 
 /** Workout bar: minimise, clock, position (opens the exercise list), Finish. */
-export function TopBar({ clock, position, onClose, onOverview, onFinish }: { clock: React.ReactNode; position: string; onClose: () => void; onOverview: () => void; onFinish: () => void }) {
+export function TopBar({ clock, position, onClose, onOverview, onFinish }: { clock: React.ReactNode; /** "2 of 5"; null with no exercises yet */ position: string | null; onClose: () => void; onOverview: () => void; onFinish: () => void }) {
   const { c } = useTheme();
   return (
     <TextScaleCap value={1.15}>
@@ -34,8 +37,8 @@ export function TopBar({ clock, position, onClose, onOverview, onFinish }: { clo
       </View>
       {clock}
       <View style={{ flex: 1 }} />
-      <Pressable testID="session-progress" accessibilityRole="button" accessibilityLabel={`Exercise ${position}. All exercises`} onPress={onOverview} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: c.secondary }}>
-        <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{position}</Text>
+      <Pressable testID="session-progress" accessibilityRole="button" accessibilityLabel={position ? `Exercise ${position}. All exercises` : "All exercises"} onPress={onOverview} style={{ minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 8, flexShrink: 1, borderRadius: radius.sm, backgroundColor: c.secondary }}>
+        {position ? <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"], flexShrink: 1, textAlign: "center" }}>{position}</Text> : null}
         <List size={22} color={c.text} />
       </Pressable>
       <Pressable testID="session-finish" accessibilityRole="button" accessibilityLabel="Finish workout" onPress={onFinish} style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: pressed ? c.accentSelected : c.accentSoft })}>
@@ -168,18 +171,19 @@ export function RestBar({ startedAt, onSkip, onUndo }: { startedAt: number; onSk
   );
 }
 
-/** Record ribbon: a short headline that always fits, the detail wraps below and the box grows. */
+/** Record ribbon: one short line, gone after 5 s or at the next touch, so the current set stays on screen. */
 export function PrBar({ detail, onClose }: { detail: string; onClose: () => void }) {
   const { c } = useTheme();
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => { const t = setTimeout(() => close.current(), 5000); return () => clearTimeout(t); }, [detail]);
+  const text = detail ? `New record: ${detail.split("\n").map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join(", ")}` : "New record";
   return (
-    <View testID="session-pr-banner" accessible accessibilityRole="alert" accessibilityLabel={`New record. ${detail}`} style={{ borderRadius: radius.lg, backgroundColor: c.accentSoft, borderWidth: edge, borderColor: c.accentText, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 12, paddingRight: 4, paddingVertical: 4 }}>
-      <Trophy size={24} color={c.accentText} weight="fill" />
-      <View style={{ flex: 1, paddingVertical: 8 }}>
-        <Text variant="bodyStrong">New record</Text>
-        {detail ? <Text variant="label" weight="regular">{detail}</Text> : null}
-      </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><X size={20} color={c.text} /></Pressable>
-    </View>
+    <Pressable testID="session-pr-banner" accessibilityRole="alert" accessibilityLabel={text} accessibilityHint="Dismiss" onPress={onClose}
+      style={{ minHeight: 44, borderRadius: radius.lg, backgroundColor: c.accentSoft, borderWidth: edge, borderColor: c.accentText, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+      <Trophy size={20} color={c.accentText} weight="fill" />
+      <Text variant="label" style={{ flex: 1 }}>{text}</Text>
+    </Pressable>
   );
 }
 
@@ -224,7 +228,7 @@ export function NextRow({ name, onPress }: { name: string; onPress: () => void }
   return (
     <Pressable testID="session-next-exercise" accessibilityRole="button" accessibilityLabel={`Next exercise: ${name}`} onPress={onPress} style={({ pressed }) => ({ minHeight: 60, borderRadius: radius.lg, backgroundColor: c.accent, opacity: pressed ? 0.85 : 1, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 8, gap: 12 })}>
       <View style={{ flex: 1 }}>
-        <Text variant="label" style={{ color: c.onAccent }}>Next lift</Text>
+        <Text variant="label" style={{ color: c.onAccent }}>Next exercise</Text>
         <ListName style={{ color: c.onAccent }}>{name}</ListName>
       </View>
       <CaretRight size={22} color={c.onAccent} />
