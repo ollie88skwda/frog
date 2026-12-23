@@ -111,7 +111,7 @@ function Session({ view }: { view: SessionView }) {
     setRestAt((r) => { if (r != null) restMeasured.current = Math.round((Date.now() - r) / 1000); return null; });
     cancelRestReminder();
   }, []);
-  const onTouch = useCallback(() => { if (restAt != null) stopRest(); }, [restAt, stopRest]);
+  const onTouch = useCallback(() => { if (restAt != null) { stopRest(); setUndo((u) => (u?.logged ? null : u)); } }, [restAt, stopRest]);
   const getRestSec = useCallback(() => { const m = restMeasured.current ?? (restAt != null ? Math.round((Date.now() - restAt) / 1000) : null); restMeasured.current = null; return m; }, [restAt]);
 
   const showUndo = (message: string, run: () => void, logged = false) => {
@@ -201,7 +201,7 @@ function Session({ view }: { view: SessionView }) {
     if (ends && block.exercise.exerciseType.includes("reps")) { setRestAt(Date.now()); scheduleRestReminder(block.exercise.name); }
     if (l.result.pr.length && !l.warm && view.liveRecords && (getPref(PREF.livePrBanner) ?? "1") !== "0") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setPr(l.result.pr.map((r) => recordName(r.label)).join(", "));
+      setPr(l.result.pr.map((r) => recordName(r.label)).join("\n"));
     } else setPr(null);
     showUndo(`${l.warm ? "Warm-up" : `Set ${set.setNo + 1}`}${l.side ? ` ${l.side}` : ""} logged`, () => { try { call("set.delete", { setId: l.setId }); setRestAt(null); setPr(null); if (l.warm) setWarmQ((q) => ({ ...q, [block.id]: [...(q[block.id] ?? [])] })); setUndo(null); } catch (e) { toast(errMsg(e)); } }, true);
     if (ends && block.supersetGroup != null && (getPref(PREF.smartSupersetScroll) ?? "1") !== "0") {
@@ -336,7 +336,7 @@ function Session({ view }: { view: SessionView }) {
             {allDone && !blocks[i + 1] ? <Button testID="session-finish-inline" label="Finish workout" kind="fern" onPress={() => setSheet("finish")} /> : null}
             {!blocks[i + 1] ? <Button testID="session-add-exercise-inline" label="Add exercise" kind="ghost" icon={<Plus size={20} color={c.text} />} onPress={() => setPicker("add")} /> : null}
           </ScrollView>
-          {restAt != null ? <View style={{ paddingHorizontal: gutter, paddingBottom: 8 }}><RestBar startedAt={restAt} onSkip={stopRest} onUndo={undo?.logged ? undo.run : null} /></View> : null}
+          {restAt != null ? <View style={{ paddingHorizontal: gutter, paddingVertical: 8 }}><RestBar startedAt={restAt} onSkip={stopRest} onUndo={undo?.logged ? undo.run : null} /></View> : null}
           {undo && !(undo.logged && restAt != null) ? <View style={{ paddingHorizontal: gutter, paddingBottom: 8 }}><UndoBar message={undo.message} onUndo={undo.run} /></View> : null}
         </View>
       </GestureDetector>
