@@ -179,7 +179,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {TEMPLATES.map((t) => <Chip key={t.id} label={t.id === "frog-default" ? "Frog default" : t.name.replace("Research ", "R").split(":")[0]!} selected={preview.template.id === t.id} onPress={() => { setTemplateId(t.id); setPhilosophy(null); setOverrides([]); setEveryWeeks(null); setUndo(null); }} />)}
             </View>
-            <Switch2 first testID="sw-top" label="Top set first" value={preview.template.philosophy.firstSet !== "off"} onChange={(on) => setPhilosophy({ ...preview.template.philosophy, firstSet: on ? "top" : "off" })} />
+            <Switch2 first testID="sw-top" label="Heaviest set first" value={preview.template.philosophy.firstSet !== "off"} onChange={(on) => setPhilosophy({ ...preview.template.philosophy, firstSet: on ? "top" : "off" })} />
             <Switch2 testID="sw-rep" label="4-8 reps on isolation" value={preview.template.philosophy.repBias === "heavy"} onChange={(on) => setPhilosophy({ ...preview.template.philosophy, repBias: on ? "heavy" : "research" })} />
             <Text variant="label" tone="secondary" weight="semibold">Group exercises by</Text>
             <SegBar prefix="group" value={grouping} onChange={setGrouping} options={[{ value: "joint", label: "Joint action" }, { value: "region", label: "Region" }]} />
@@ -192,7 +192,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
                 <Button label="+" kind="ghost" onPress={() => setEveryWeeks(Math.min(8, (everyWeeks ?? preview.template.deloadEveryWeeks) + 1))} />
               </View>
             )}
-            <Text variant="caption" tone="secondary">Deload: half the sets, same loads, 3-4 reps to spare. Top set first is a method, not a research rule.</Text>
+            <Text variant="caption" tone="secondary">Deload: half the sets, same loads, 3-4 reps to spare. Heaviest set first is a method, not a research rule.</Text>
           </>
         ) : null}
       </Sheet>

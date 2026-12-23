@@ -65,7 +65,7 @@ export function Tiles({ range, go }: { range: ProgressRange; go: (s: string) => 
           : <DeltaChip delta={t.delta} noise={t.id === "sessions_7d" ? 0 : 1} basis={t.deltaLabel ?? ""} />;
         return (
           <View key={t.id} style={{ width: "47%", flexGrow: 1 }}>
-            <StatTile label={plainWords(t.label)} value={t.value} unit={t.id === "streak_weeks" ? (t.value === "1" ? "wk" : "wks") : undefined} basis={t.deltaLabel ? plainWords(t.deltaLabel) : undefined} delta={chip}
+            <StatTile label={plainWords(t.label)} value={t.value} basis={t.deltaLabel ? plainWords(t.deltaLabel) : undefined} delta={chip}
               info={meta ? <InfoNote testID={`tile-info-${t.id}`} title={plainWords(t.label)} lines={meta.info} /> : undefined} onPress={meta?.go ? () => go(meta.go!) : undefined} />
           </View>
         );
@@ -126,10 +126,10 @@ export function Volume({ range }: { range: ProgressRange }) {
   const sel = data.muscleSets.find((m) => m.muscle === open);
   return (
     <View style={{ gap: 12 }}>
-      <Card>
+      {data.weeklyVolume.some((p) => p.v > 0) ? <Card>
         <Text variant="label" tone="secondary" style={{ marginBottom: 8 }}>Hard sets per week</Text>
         <BarChart testID="progress-chart-1" label="Hard sets per week" bars={data.weeklyVolume.map((p) => ({ key: String(p.t), v: p.v, label: `Week of ${shortDate(p.t)}` }))} format={(v) => `${fmtSets(v)} sets`} />
-      </Card>
+      </Card> : null}
       {data.notCounted && (data.notCounted.noRirSets > 0 || data.notCounted.unmapped > 0) ? (
         <Pressable testID="volume-note" accessibilityRole="button" accessibilityLabel="Some sets are not fully counted. Tap for details." onPress={() => setNote(true)} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Info size={20} color={c.text2} /><Text variant="label" tone="secondary">Some sets not fully counted</Text>
@@ -179,8 +179,8 @@ export function Effort({ range }: { range: ProgressRange }) {
   if (!data) return null;
   return (
     <View style={{ gap: 12 }}>
-      <Text tone="secondary" testID="effort-coverage">{data.coverage == null ? "No sets in this time." : `You filled in reps to spare on ${Math.round(data.coverage * 100)}% of ${data.n} sets. Below: the last set of each recent workout, oldest first.`}</Text>
-      {data.lifts.length === 0 ? <EmptyState title="Nothing to show" body="Fill in To spare when you log a set and it shows here." /> : (
+      {data.coverage == null ? null : <Text tone="secondary" testID="effort-coverage">{`You filled in reps to spare on ${Math.round(data.coverage * 100)}% of ${data.n} sets. Below: the last set of each recent workout, oldest first.`}</Text>}
+      {data.lifts.length === 0 ? <EmptyState title="No sets in this time" body="Fill in To spare when you log a set and it shows here." /> : (
         <Card padded={false} style={{ paddingHorizontal: 16 }}>
           {data.lifts.map((l) => (
             <Row key={l.exerciseId} title={l.name} right={
@@ -188,7 +188,7 @@ export function Effort({ range }: { range: ProgressRange }) {
           ))}
         </Card>
       )}
-      <Text variant="caption" tone="secondary">Reps to spare is your own guess, give or take 1. "–" means not logged.</Text>
+      {data.lifts.length ? <Text variant="caption" tone="secondary">Reps to spare is your own guess, give or take 1. "–" means not logged.</Text> : null}
     </View>
   );
 }
@@ -209,12 +209,13 @@ export function Body({ units }: { units: Units }) {
         <LineChart testID="progress-chart-2" label="Bodyweight" points={bw.map((p) => ({ t: p.t, v: units.weight === "lb" ? p.v * 2.20462262 : p.v }))} format={(v) => `${Math.round(v * 10) / 10} ${units.weight}`} />
       </Card> : null}
       <Card padded={false} style={{ paddingHorizontal: 16 }}>
-        {bw.length > 1 ? null : <SparkRow title="Bodyweight" sub="need 2 entries" points={values(bw)} value={last == null ? "–" : `${fmtWeight(last, units.weight, 0.1)} ${units.weight}`} />}
+        {bw.length > 1 ? null : <SparkRow title="Bodyweight" points={values(bw)} value={last == null ? "–" : `${fmtWeight(last, units.weight, 0.1)} ${units.weight}`} />}
         {([["waistCm", "Waist"], ["chestCm", "Chest"], ["bicepLCm", "Biceps"], ["thighLCm", "Thigh"]] as const).map(([k, label]) => {
           const pts = girth(k);
-          return <SparkRow key={k} title={label} sub={pts.length < 2 ? "need 2 entries" : `${pts.length} entries`} points={pts.slice(-20)} value={pts.length ? `${units.measurement === "in" ? Math.round((pts[pts.length - 1]! / 2.54) * 10) / 10 : pts[pts.length - 1]} ${units.measurement}` : "–"} />;
+          return <SparkRow key={k} title={label} sub={pts.length < 2 ? undefined : `${pts.length} entries`} points={pts.slice(-20)} value={pts.length ? `${units.measurement === "in" ? Math.round((pts[pts.length - 1]! / 2.54) * 10) / 10 : pts[pts.length - 1]} ${units.measurement}` : "–"} />;
         })}
       </Card>
+      {bw.length < 2 ? <Text variant="caption" tone="secondary">Two entries draw a line.</Text> : null}
       <Button testID="measure-add-link" label="Log measurements" kind="ghost" onPress={() => router.push("/measures" as never)} />
     </View>
   );
@@ -267,6 +268,7 @@ export function Coach() {
   );
 }
 
+const ESTMAX = / estimated max$/;
 export function Lab() {
   const f = useEngine("findings.get", {}).data as FindingsView | undefined;
   const [open, setOpen] = useState<Finding | null>(null);
@@ -276,10 +278,11 @@ export function Lab() {
   const empty = f.findings.length === 0;
   return (
     <View style={{ gap: 12 }}>
+      {f.findings.some((x) => ESTMAX.test(plainWords(x.title))) ? <Text tone="secondary">Lifts are judged by their estimated max.</Text> : null}
       {empty ? <EmptyState title="No findings yet" body={`Log a condition (sleep, carbs, stress) on a few workouts. ${f.sessionCount} of ${f.minSessions} workouts so far.`} /> : (
         <Card padded={false} style={{ paddingHorizontal: 16 }}>
           {f.findings.map((x) => (
-            <Row key={x.id} title={plainWords(x.title)} sub={`${plainWords(x.body)} (${x.confidence} confidence)`} onPress={() => setOpen(x)} />
+            <Row key={x.id} title={plainWords(x.title).replace(ESTMAX, "")} sub={`${plainWords(x.body)} (${x.confidence} confidence)`} onPress={() => setOpen(x)} />
           ))}
         </Card>
       )}

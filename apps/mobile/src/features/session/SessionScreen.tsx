@@ -26,7 +26,7 @@ import { SetupSheet } from "./SetupSheet";
 import { VoicePicker } from "./VoicePicker";
 import { WarmupSheet } from "./WarmupSheet";
 import { clearDrafts, loadPausedAt, savePausedAt } from "./draft";
-import { avgRest, recordName, repsLeft, bestE1rmKg, groupSets, planRir, planText, rirText, keptText, sessionProgress, setText, swappedAway, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
+import { avgRest, recordName, recordName as plainWords, repsLeft, bestE1rmKg, groupSets, planRir, planText, rirText, keptText, sessionProgress, setText, swappedAway, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
 import { mark, markRowVisible } from "./perf";
 import { Clock, ErrorBar, LastTime, LoggedRow, MicButton, NextRow, NoteField, PrBar, RestBar, SetRow, SetupLine, SideBar, TopBar, UndoBar, type Chip } from "./parts";
 import { cancelRestReminder, endWidgetPlan, scheduleRestReminder, useKeepAwakePref, useWidgetPlan } from "./surfaces";
@@ -393,7 +393,7 @@ function Session({ view }: { view: SessionView }) {
         onCreate={(name) => { try { const ex = call("exercise.create", { input: { name } }); addBlock({ id: ex.id } as ExerciseListItem); } catch (e) { toast(errMsg(e)); } }} />
       <Dialog visible={confirmRemove} onClose={() => setConfirmRemove(false)} title="Remove exercise?" body={`${menuBlock.exercise.name} has ${menuBlock.sets.length} logged set${menuBlock.sets.length === 1 ? "" : "s"}. They will be deleted.`} confirm="Remove" danger onConfirm={() => removeBlock(menuBlock.id)} />
       <Sheet visible={sheet === "why"} onClose={() => setSheet(null)} title="Why this goal">
-        <Text>{block.prescription ?? "Your plan for this exercise."}</Text>
+        <Text>{block.prescription ? plainWords(block.prescription) : "Your plan for this exercise."}</Text>
         {block.nudge ? <Text tone="secondary">{block.nudge}</Text> : null}
       </Sheet>
       {voicePick ? <VoicePicker options={voicePick} onClose={() => setVoicePick(null)} onPick={(bid) => { setVoicePick(null); useVoice(bid, voiceVals?.w ?? null, voiceVals?.r ?? null); }} /> : null}

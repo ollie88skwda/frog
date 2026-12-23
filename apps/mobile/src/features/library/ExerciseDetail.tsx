@@ -9,7 +9,7 @@ import { View } from "react-native";
 import { useCall, useEngine, type ExerciseDetailView } from "../../engine";
 import { LineChart } from "../charts/LineChart";
 import { Chip, Dialog, EmptyState, IconButton, Segmented, Sheet, Text, useToast } from "../../ui";
-import { displayWeight } from "../history/format";
+import { displayWeight, setName } from "../history/format";
 import { fmtWeight, useWeightUnit } from "../plan/format";
 import { Page } from "../plan/Page";
 import { Block, MenuRow, Switch2, useAttempt } from "../plan/parts";
@@ -70,7 +70,7 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
             {d.machine.notes ? <Text tone="secondary">{d.machine.notes}</Text> : null}</Block>
         ) : null}
         {mediaUrl ? <Image testID="exercise-media" source={{ uri: mediaUrl }} accessibilityLabel={`${e.name} demo`} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 12 }} contentFit="cover" /> : null}
-        {series.length === 0 ? <Text testID="summary-empty" tone="secondary">No data yet.</Text> : (
+        {series.length === 0 ? <Text testID="summary-empty" tone="secondary">No sets logged yet. Your chart and records show up here.</Text> : (
           <LineChart testID="exercise-chart" label={metric} points={series} format={(v) => (metric === "reps" ? `${Math.round(v)}` : `${Math.round(v * 10) / 10} ${u}`)} />
         )}
         {d.history.length ? (
@@ -78,10 +78,10 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
             {([["e1rm", "Estimated max"], ["volume", "Volume"], ["weight", "Top weight"], ["reps", "Top reps"]] as const).map(([k, l]) => <View key={k} testID={`exercise-metric-${k}`}><Chip label={l} selected={metric === k} onPress={() => setMetric(k)} /></View>)}
           </View>
         ) : null}
-        <Text variant="heading" style={{ marginTop: 8 }}>Records</Text>
-        {d.records.length === 0 ? <Text testID="records-empty" tone="secondary">No records yet.</Text> : d.records.map((r) => (
+        {d.records.length ? <Text variant="heading" style={{ marginTop: 8 }}>Records</Text> : null}
+        {d.records.map((r) => (
           <View key={r.label} style={{ flexDirection: "row", justifyContent: "space-between", minHeight: 44, alignItems: "center" }}>
-            <Text style={{ flex: 1 }}>{plainWords(r.label)}</Text><Text variant="bodyStrong">{r.value}</Text>
+            <Text style={{ flex: 1 }}>{plainWords(r.label)}</Text><Text variant="bodyStrong">{plainWords(r.value)}</Text>
           </View>
         ))}
         {d.history.length ? <Chip label="Best weight for each rep count" selected={setRecs} onPress={() => setSetRecs(!setRecs)} /> : null}
@@ -95,7 +95,7 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
         <Block key={h.sessionId}>
           <View testID={`history-session-${h.sessionId}`} style={{ gap: 4 }}>
             <Text variant="bodyStrong">{new Date(h.startedAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</Text>
-            {h.sets.map((s) => <Text key={s.id} tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{s.setNo}. {s.weightKg != null ? fmtWeight(s.weightKg, u) : ""}{s.reps != null ? ` × ${s.reps}` : ""}{s.rir != null ? ` · ${repsLeft(s.rir)}` : ""}</Text>)}
+            {h.sets.map((s) => <Text key={s.id} tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{setName(h.sets, s)} {s.weightKg != null ? fmtWeight(s.weightKg, u) : ""}{s.reps != null ? ` × ${s.reps}` : ""}{s.rir != null ? ` · ${repsLeft(s.rir)}` : ""}</Text>)}
           </View>
         </Block>
       ))) : null}

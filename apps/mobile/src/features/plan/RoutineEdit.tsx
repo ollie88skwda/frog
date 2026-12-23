@@ -359,7 +359,7 @@ function MeterRail({ m, folderName, open, onToggle }: { m: RoutineMeter; folderN
     <View testID="meter-rail" style={{ borderRadius: 12, backgroundColor: c.subtle }}>
       <Pressable testID="meter-rail-toggle" accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle} style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 8 }}>
         <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" numberOfLines={1}>Weekly sets{folderName ? ` · ${folderName}` : ""}</Text>
+          <Text variant="bodyStrong" numberOfLines={1}>{folderName ? "Weekly sets, whole folder" : "Weekly sets"}</Text>
           <Text variant="label" tone="secondary">{m.inBand} of {m.rows.length} muscles in 10-20{m.headsUps.length ? ` · ${m.headsUps.length} heads-up${m.headsUps.length === 1 ? "" : "s"}` : ""}</Text>
         </View>
         {open ? <CaretUp size={20} color={c.text2} /> : <CaretDown size={20} color={c.text2} />}
@@ -405,7 +405,7 @@ function ExMenu(p: {
         <Text variant="label" tone="secondary" weight="semibold" style={head}>Set every set to</Text>
         <View style={wrap}>{REP_PRESETS.map((r) => <Chip key={r.label} label={r.label} onPress={done(() => p.reps(r.min, r.max))} />)}</View>
         <View style={[wrap, { marginTop: 4 }]}>{RIR_PRESETS.map((r) => <Chip key={r.label} label={r.label} onPress={done(() => p.rir(r.min, r.max))} />)}</View>
-        <MenuRow testID="menu-topset" label="Top set first" sub="Stop set 1 with 1 to spare, the rest with 2 or 3" onPress={done(p.topSet)} />
+        <MenuRow testID="menu-topset" label="Heaviest set first" sub="Stop set 1 with 1 to spare, the rest with 2 or 3" onPress={done(p.topSet)} />
       </> : null}
       <Text variant="label" tone="secondary" weight="semibold" style={head}>Sides in this routine</Text>
       <View style={wrap}>

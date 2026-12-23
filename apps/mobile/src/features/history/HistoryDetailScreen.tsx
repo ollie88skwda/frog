@@ -47,8 +47,8 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
 
   if (!d) {
     return (
-      <Page id="screen-history-detail" title="Session" back>
-        <EmptyState title="Session not found." body="It may have been deleted." action="Back to history" onAction={() => router.replace("/history")} />
+      <Page id="screen-history-detail" title="Workout" back>
+        <EmptyState title="Workout not found" body="It may have been deleted." action="Back to history" onAction={() => router.replace("/history")} />
       </Page>
     );
   }
@@ -57,7 +57,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
   const noBlocks = d.blocks.length === 0;
 
   function doDelete() {
-    try { call("session.delete", { sessionId: id }); router.replace("/history"); toast("Session deleted"); }
+    try { call("session.delete", { sessionId: id }); router.replace("/history"); toast("Workout deleted"); }
     catch (e) { setError(errText(e)); }
   }
   function doSaveRoutine() {

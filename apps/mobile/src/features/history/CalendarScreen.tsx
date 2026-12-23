@@ -51,8 +51,8 @@ export function CalendarScreen() {
       <View testID="streak-card"><Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Flame size={28} color={c.accentText} weight="fill" />
         <View style={{ flex: 1 }}>
-          <Text variant="num" testID="streak-weeks">{weeks} {weeks === 1 ? "week" : "weeks"}</Text>
-          <Text variant="label" tone="secondary">{today?.lastSession ? `last workout ${fmtDate(today.lastSession.startedAt)}` : "No workouts yet"}</Text>
+          {today?.lastSession ? <Text variant="num" testID="streak-weeks">{weeks} {weeks === 1 ? "week" : "weeks"} in a row</Text> : null}
+          <Text variant="label" tone="secondary">{today?.lastSession ? `Last workout ${fmtDate(today.lastSession.startedAt)}` : "No workouts yet"}</Text>
         </View>
       </Card></View>
 
