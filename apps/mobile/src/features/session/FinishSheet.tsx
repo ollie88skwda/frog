@@ -149,7 +149,7 @@ export function FinishSheet({ visible, view, onClose, onSaved, onDiscarded }: { 
                 })}
               </View>
               {view.media.length < MAX_PHOTOS ? (
-                <View style={{ flexDirection: "row", gap: 8 }}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                   <Button label="Add photo" kind="ghost" onPress={() => addPhoto(false)} />
                   <Button label="Take photo" kind="ghost" onPress={() => addPhoto(true)} />
                 </View>
