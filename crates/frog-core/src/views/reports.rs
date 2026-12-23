@@ -83,12 +83,14 @@ pub fn year_with(cache: &Cache, src: &dyn ViewSource, env: &ViewEnv, year: i64) 
     let r = year_review(&h.history, &h.muscles, year, o, latest_bodyweight(src), &env.tz);
     let from = month_start(year, 0, &env.tz);
     let to = month_start(year + 1, 0, &env.tz);
+    let all = frog_domain::stats::aggregate::distribution_between(&h.history, &h.muscles, from, to, o, latest_bodyweight(src));
     let ids: Vec<(String, i64)> = r.top_exercises.iter().map(|t| (t.exercise_id.clone(), t.sessions)).collect();
     let out = YearReview {
         year, sessions: r.workouts, sets: r.sets, volume_kg: r.volume_kg, hours_trained: r.active_ms as f64 / 3_600_000.0, pr_count: r.pr_events.len() as i64,
         best_month: r.most_productive_month.as_ref().map(|m| format!("{year}-{:02}", m.month + 1)),
         top_exercises: top_with_sets(&h, &ids, from, to, o.include_warmups), streak_weeks: r.longest_streak_weeks,
-        region_sets: Some(r.top_regions.iter().filter_map(|t| serde_json::to_value(t.region).ok().and_then(|v| v.as_str().map(|s| MuscleSetsPair { muscle: s.to_string(), sets: t.sets }))).collect()),
+        // All six regions for the body map; `detail.topRegions` stays the web's top three.
+        region_sets: Some(all.region_sets.entries().iter().filter_map(|(region, sets)| serde_json::to_value(region).ok().and_then(|v| v.as_str().map(|s| MuscleSetsPair { muscle: s.to_string(), sets: *sets }))).collect()),
         detail: serde_json::to_value(&r).ok(),
     };
     h.year_out.borrow_mut().insert(year, out.clone());

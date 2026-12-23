@@ -48,6 +48,8 @@ fn reports_parity() {
     }
     for y in fx["years"].as_array().unwrap() {
         let r = frog_core::views::reports::year_with(&cache, &src, &env, y["year"].as_i64().unwrap()).unwrap();
+        // The body map draws all six regions, so an untrained one is a real 0, never "outside the top three".
+        assert_eq!(r.region_sets.as_ref().unwrap().len(), 6, "every region is sent");
         close(&r.detail.clone().unwrap(), &y["r"], "year");
         assert_eq!(r.sessions, y["r"]["workouts"].as_i64().unwrap());
         n += 1;

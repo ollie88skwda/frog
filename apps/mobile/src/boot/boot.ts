@@ -7,13 +7,8 @@ export type BootResult = { engine: Engine; info: BootInfo; bootMs: number };
 
 let cached: BootResult | null = null;
 
-function firstWeekday(): number {
-  try {
-    const wi = (new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale) as unknown as { weekInfo?: { firstDay: number } }).weekInfo;
-    if (wi) return wi.firstDay % 7; // Intl: 1=Mon..7=Sun -> 0=Sun..6=Sat
-  } catch {}
-  return 1;
-}
+/** Weeks start on Sunday everywhere in Frog (packages/core FIRST_WEEKDAY), whatever the phone's region says. */
+export const FIRST_WEEKDAY = 0;
 
 /** Idempotent process singleton; safe to call from module scope or render. */
 export function bootEngine(): BootResult {
@@ -24,7 +19,7 @@ export function bootEngine(): BootResult {
   const info = engine.boot({
     dbDir: useFake ? "" : nativeDbDir(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-    firstWeekday: firstWeekday(),
+    firstWeekday: FIRST_WEEKDAY,
   });
   cached = { engine, info, bootMs: performance.now() - t0 };
   return cached;

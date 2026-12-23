@@ -53,6 +53,8 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
   }, [d, metric, u]);
   if (!d) return <Page fallback="/plan" testID="screen-exercise-detail" title="Exercise"><EmptyState title="Exercise not found" body="It may have been archived." /></Page>;
   const e = d.exercise;
+  // Timed and distance exercises have records but no weight or reps to chart.
+  const charted = d.history.some((h) => h.sets.some((s) => s.reps != null || s.weightKg != null));
   const verdict = progress?.segment === "strength" ? progress.lifts.find((l) => l.exerciseId === e.id)?.verdict : undefined;
   /** A record carries the start time of the workout that set it. */
   const workoutAt = (at: number) => d.history.find((h) => h.startedAt === at)?.sessionId;
@@ -86,8 +88,8 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
             {d.machine.notes ? <Text tone="secondary">{d.machine.notes}</Text> : null}</Block>
         ) : null}
         {mediaUrl ? <Image testID="exercise-media" source={{ uri: mediaUrl }} accessibilityLabel={`${e.name} demo`} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 12 }} contentFit="cover" /> : null}
-        {d.history.length ? <Button testID="exercise-metric" label={METRICS.find(([k]) => k === metric)![1]} accessibilityLabel={`Chart shows ${METRICS.find(([k]) => k === metric)![1]}. Change`} kind="ghost" icon={<CaretDown size={18} color={c.text} />} onPress={() => setMetricMenu(true)} /> : null}
-        {series.length === 0 ? <Text testID="summary-empty" tone="secondary">No sets logged yet. Your chart and records show up here.</Text> : (
+        {charted ? <Button testID="exercise-metric" label={METRICS.find(([k]) => k === metric)![1]} accessibilityLabel={`Chart shows ${METRICS.find(([k]) => k === metric)![1]}. Change`} kind="ghost" icon={<CaretDown size={18} color={c.text} />} onPress={() => setMetricMenu(true)} /> : null}
+        {series.length === 0 ? (d.history.length && !charted ? null : <Text testID="summary-empty" tone="secondary">{charted ? "Nothing to chart here yet. Choose another chart above." : "No sets logged yet. Your chart and records show up here."}</Text>) : (
           <LineChart testID="exercise-chart" label={metric} points={series} format={(v) => (metric === "reps" ? `${Math.round(v)}` : `${Math.round(v * 10) / 10} ${u}`)} />
         )}
         {verdict?.scorePct != null ? <NavGroup><MenuRow testID="confidence-open" label="How sure is this?" value={`${verdict.scorePct}%`} onPress={() => setSure(true)} /></NavGroup> : null}
@@ -106,7 +108,7 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
             })}
           </NavGroup>
         ) : null}
-        {d.history.length ? (
+        {d.history.some((h) => h.sets.some((s) => s.reps != null && s.weightKg != null)) ? (
           <NavGroup><MenuRow testID="exercise-rep-bests" label="Best weight for each rep count" value={setRecs ? "Hide" : "Show"} icon={setRecs ? CaretUp : CaretDown} onPress={() => setSetRecs(!setRecs)} /></NavGroup>
         ) : null}
         {setRecs ? Object.entries(d.history.flatMap((h) => h.sets).reduce<Record<number, number>>((acc, s) => { if (s.reps != null && s.weightKg != null && s.weightKg > (acc[s.reps] ?? 0)) acc[s.reps] = s.weightKg; return acc; }, {})).sort((a, b) => Number(a[0]) - Number(b[0])).map(([reps, kg]) => (

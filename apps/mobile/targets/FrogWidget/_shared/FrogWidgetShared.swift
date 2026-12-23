@@ -292,7 +292,7 @@ actor WidgetGate {
   /// (accepted by the engine, set number used). Never throws; any failure falls back to the queue.
   private static func engineLog(slot s: WidgetSlot, id: String, kg: Double?, sessionId: String) async -> (Bool, Int) {
     let tz = TimeZone.current.identifier
-    let boot: [String: Any] = ["dbDir": FrogEngineHost.dbDir, "timeZone": tz, "firstWeekday": Calendar.current.firstWeekday - 1]
+    let boot: [String: Any] = ["dbDir": FrogEngineHost.dbDir, "timeZone": tz, "firstWeekday": 0] // Sunday, as in the app
     guard let bj = String(data: (try? JSONSerialization.data(withJSONObject: boot)) ?? Data(), encoding: .utf8) else { return (false, s.setNo) }
     _ = FrogEngineHost.shared.boot(argsJson: bj) // idempotent; no-op when the app already booted it
     // Re-read the block's next set number: the JS screen may have logged since the plan was written.
