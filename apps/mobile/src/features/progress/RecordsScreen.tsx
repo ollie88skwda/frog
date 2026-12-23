@@ -6,7 +6,7 @@ import { Card, EmptyState, Row, Text } from "../../ui";
 import { fmtWeight } from "./format";
 import { ReportScreen } from "./ReportScreen";
 
-const KIND: Record<string, string> = { e1rm: "Est. 1RM", weight: "Heaviest", reps: "Most reps in a set", "session-reps": "Most reps in a workout", volume: "Best set volume", "session-volume": "Best workout volume", time: "Longest time", distance: "Longest distance", pace: "Best pace" };
+const KIND: Record<string, string> = { e1rm: "Estimated max", weight: "Heaviest", reps: "Most reps in a set", "session-reps": "Most reps in a workout", volume: "Best set volume", "session-volume": "Best workout volume", time: "Longest time", distance: "Longest distance", pace: "Best pace" };
 
 /** All-time records, grouped by exercise (best of each kind), newest first. */
 export function RecordsScreen() {

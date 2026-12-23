@@ -302,24 +302,59 @@ impl Exercise {
     }
 }
 
+/// The id `exercise.fork` gives the nth private copy of `source`. It can be worked out again from the original, so the id
+/// itself proves where the row came from, without a stored link. The owner is part of it: ids are unique across accounts.
+pub fn copy_id(owner: &str, source: &str, n: u32) -> String {
+    // FNV-1a, 128 bit: small, and the same on every phone and version (std's hasher promises neither)
+    let mut h: u128 = 0x6c62272e07bb014262b821756295c58d;
+    for b in format!("frog-copy\0{owner}\0{source}\0{n}").bytes() {
+        h = (h ^ b as u128).wrapping_mul(0x0000000001000000000000000000013b);
+    }
+    let x = format!("{h:032x}");
+    // version 8 (custom), RFC 9562 variant
+    format!("{}-{}-8{}-a{}-{}", &x[0..8], &x[8..12], &x[13..16], &x[17..20], &x[20..32])
+}
+/// How many copies of one lift `exercise.fork` numbers; later ones get a random id.
+pub const COPY_IDS: u32 = 8;
+
 /// Exercise id -> the id that stands for the same lift; only ids that differ are listed.
+///
+/// Two proofs that a row is a copy: its id is the one `exercise.fork` derives from the original (1.1 (21) on), or, for
+/// older copies, every field equals an original that carries something nobody types.
 ///
 /// Built-in lifts are read-only, so changing sides, setup notes or the machine makes a private copy. The copy and the
 /// built-in are one lift to the user. A lift made by hand is not, even with the same name: nothing stored says where a
 /// row came from, so only a row equal to the built-in in every other field counts as its copy. When in doubt they stay
 /// apart: a split history does less harm than two lifts mixed together.
 pub fn copy_aliases(live: &[Exercise], gone: &[Exercise]) -> HashMap<String, String> {
-    let names: std::collections::HashSet<&str> = live.iter().chain(gone).filter(|e| e.is_copy()).map(|e| e.name.as_str()).collect();
+    let mine: Vec<&Exercise> = live.iter().chain(gone).filter(|e| e.is_copy()).collect();
+    let names: std::collections::HashSet<&str> = mine.iter().map(|e| e.name.as_str()).collect();
+    let ids: std::collections::HashSet<&str> = mine.iter().map(|e| e.id.as_str()).collect();
+    let owner = mine.iter().find_map(|e| e.owner_id.as_deref()).unwrap_or_default();
     let mut groups: HashMap<String, (Vec<&Exercise>, Vec<&Exercise>)> = HashMap::new();
-    for e in live.iter().filter(|e| e.owner_id.is_none() && names.contains(e.name.as_str()) && e.traceable()) {
-        groups.entry(e.make()).or_default().0.push(e);
+    // copy id -> the group key of its original
+    let mut linked: HashMap<String, String> = HashMap::new();
+    for e in live.iter().filter(|e| e.owner_id.is_none() && names.contains(e.name.as_str())) {
+        let copies: Vec<String> = (0..COPY_IDS).map(|n| copy_id(owner, &e.id, n)).filter(|id| ids.contains(id.as_str())).collect();
+        if !e.traceable() && copies.is_empty() {
+            continue;
+        }
+        // a lift that could have been typed by hand only takes copies with a linked id
+        let key = if e.traceable() { e.make() } else { format!("{}|{}", e.id, e.make()) };
+        linked.extend(copies.into_iter().map(|id| (id, key.clone())));
+        groups.entry(key).or_default().0.push(e);
     }
+    // A linked copy he turned into another lift (name, type, equipment, muscles) is no longer the same one.
+    let key_of = |e: &Exercise| match linked.get(&e.id) {
+        Some(k) if groups_match(k, e) => k.clone(),
+        _ => e.make(),
+    };
     let mut map = HashMap::new();
     if groups.is_empty() {
         return map;
     }
     for e in live.iter().filter(|e| e.is_copy()) {
-        if let Some(g) = groups.get_mut(&e.make()) {
+        if let Some(g) = groups.get_mut(&key_of(e)) {
             g.1.push(e);
         }
     }
@@ -330,12 +365,16 @@ pub fn copy_aliases(live: &[Exercise], gone: &[Exercise]) -> HashMap<String, Str
     }
     // a deleted copy's workouts go where the lift lives now
     for e in gone.iter().filter(|e| e.is_copy()) {
-        if let Some((originals, copies)) = groups.get(&e.make()) {
+        if let Some((originals, copies)) = groups.get(&key_of(e)) {
             let to = copies.iter().max_by_key(|e| (e.created_at, &e.id)).unwrap_or(&originals[0]);
             map.insert(e.id.clone(), to.id.clone());
         }
     }
     map
+}
+
+fn groups_match(key: &str, e: &Exercise) -> bool {
+    key == e.make() || key.split_once('|').is_some_and(|(_, make)| make == e.make())
 }
 
 impl MemSource {

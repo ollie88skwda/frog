@@ -126,14 +126,14 @@ export function SignInScreen() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView testID="screen-auth" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: top + 32, paddingBottom: bottom + 24, paddingHorizontal: 24, gap: 16 }}>
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           <Text variant="title" accessibilityRole="header" testID="auth-title">{title}</Text>
           <Text tone="secondary">{t("A training lab notebook.", "A training lab notebook that a frog wandered into and now runs.")}</Text>
         </View>
 
         {step === "form" && mode !== "forgot" && (social.apple || social.google) ? (
-          <View style={{ gap: 10 }}>
-            {social.apple ? <Button testID="auth-apple" kind="ink" full label="Continue with Apple" icon={<AppleLogo size={22} weight="fill" color={c.onAction} />} loading={busy === "apple"} disabled={!!busy} onPress={apple} /> : null}
+          <View style={{ gap: 12 }}>
+            {social.apple ? <Button testID="auth-apple" kind="fern" full label="Continue with Apple" icon={<AppleLogo size={22} weight="fill" color={c.onAction} />} loading={busy === "apple"} disabled={!!busy} onPress={apple} /> : null}
             {social.google ? <Button testID="auth-google" kind="ghost" full label="Continue with Google" icon={<GoogleLogo size={22} weight="bold" color={c.text} />} loading={busy === "google"} disabled={!!busy} onPress={google} style={{ backgroundColor: c.secondary }} /> : null}
             <Text variant="label" tone="secondary" style={{ textAlign: "center" }}>or use email</Text>
           </View>

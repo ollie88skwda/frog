@@ -5,9 +5,9 @@ import { CaretDown, CaretRight, DotsThree, FolderSimple, Play } from "phosphor-r
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useCall, useEngine, type Id, type RoutineFolder, type RoutineListItem } from "../../engine";
-import { TAB_BAR_CLEAR, useTheme } from "../../theme";
+import { TAB_BAR_CLEAR, edge, radius, useTheme } from "../../theme";
 import { ImportLink } from "../history/ImportLink";
-import { Button, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
+import { Button, Dialog, EmptyState, IconButton, ListName, Sheet, Text, TextField, useToast } from "../../ui";
 import { DragList } from "./DragList";
 import { ago } from "./format";
 import { MenuRow, useAttempt } from "./parts";
@@ -26,7 +26,7 @@ function LinkRow({ title, sub, onPress, testID }: { title: string; sub?: string;
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={title} onPress={onPress}
-      style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: pressed ? c.hover : c.surface })}>
+      style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, marginBottom: 8, backgroundColor: pressed ? c.hover : c.surface })}>
       <View style={{ flex: 1 }}>
         <Text variant="label" weight="semibold">{title}</Text>
         {sub ? <Text variant="caption" tone="secondary">{sub}</Text> : null}
@@ -56,8 +56,7 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
   const [delF, setDelF] = useState<RoutineFolder | null>(null);
   const [name, setName] = useState("");
   const [reorder, setReorder] = useState(false);
-  const { width, fontScale } = useWindowDimensions();
-  const rowRoom = width - 40 - 24 - 104; // page padding, row padding, the two buttons
+  const { fontScale } = useWindowDimensions();
 
   const menuId = menu?.routine?.id;
   const menuName = menu?.routine?.name;
@@ -71,22 +70,23 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
   const ordered = [...folders.filter((f) => f.id === prog?.folderId), ...folders.filter((f) => f.id !== prog?.folderId)];
 
   const row = (r: RoutineListItem) => !r?.routine ? null : (
-    <View key={r.routine.id} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+    <View key={r.routine.id} style={{ borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.surface, padding: 12, gap: 8, marginBottom: 8 }}>
       <Pressable testID={`routine-row-${r.routine.id}`} accessibilityRole="button" accessibilityLabel={`${r.routine.name}, ${r.exerciseCount} exercises`} onPress={() => router.push(`/routines/${r.routine.id}`)}
-        style={({ pressed }) => [{ flex: 1, minHeight: 64, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, justifyContent: "center" }, pressed && { backgroundColor: c.hover }]}>
-        <Text variant="bodyStrong" wordWidth={rowRoom} numberOfLines={1}>{r.routine.name}</Text>
-        <Text variant="label" tone="secondary" wordWidth={rowRoom} numberOfLines={1}>{count(r.exerciseCount, "lift")} · {count(r.setCount, "set")} · {ago(r.lastPerformedAt)}</Text>
-        {r.exerciseNames.length ? <Text variant="caption" tone="secondary" wordWidth={rowRoom} numberOfLines={1}>{r.exerciseNames.join(", ")}</Text> : null}
-      </Pressable>
-      <IconButton testID={`routine-start-${r.routine.id}`} icon={Play} label={`Start ${r.routine.name}`} tone="filled" onPress={() => start(r.routine.id)} />
-      <IconButton testID={`routine-menu-${r.routine.id}`} icon={DotsThree} label={`${r.routine.name} options`} onPress={() => setMenu(r)} />
+        style={({ pressed }) => [{ minHeight: 48, padding: 4, borderRadius: radius.sm, justifyContent: "center", gap: 4 }, pressed && { backgroundColor: c.hover }]}>
+        <ListName>{r.routine.name}</ListName>
+        <Text variant="label" tone="secondary" weight="regular">{count(r.exerciseCount, "lift")} · {count(r.setCount, "set")} · {ago(r.lastPerformedAt)}</Text>
+              </Pressable>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button testID={`routine-start-${r.routine.id}`} label="Start" accessibilityLabel={`Start ${r.routine.name}`} kind="ghost" icon={<Play size={18} color={c.text} weight="fill" />} onPress={() => start(r.routine.id)} style={{ flex: 1 }} />
+        <IconButton testID={`routine-menu-${r.routine.id}`} icon={DotsThree} label={`${r.routine.name} options`} onPress={() => setMenu(r)} />
+      </View>
     </View>
   );
 
   return (
     <>
       <ScrollView testID="screen-plan-scroll" contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 8 }}>
-        {reorder ? <View style={{ flexDirection: "row" }}><Button testID="routine-reorder-done" label="Done" kind="ink" onPress={() => setReorder(false)} /></View> : null}
+        {reorder ? <View style={{ flexDirection: "row" }}><Button testID="routine-reorder-done" label="Done" kind="fern" onPress={() => setReorder(false)} /></View> : null}
         {!reorder && !prog ? (
           <LinkRow testID="plan-build-btn" title="Build my program" sub="Pick how you train. Takes a minute." onPress={() => router.push("/programs/build")} />
         ) : null}
@@ -117,7 +117,7 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
         ) : null}
         {!reorder && routines.length === 0 && folders.length === 0 ? (
           <>
-          <EmptyState title="No routines yet" body="Build one to make every session start pre-filled." action="Build a routine" onAction={() => router.push("/routines/new")} />
+          <EmptyState title="No routines yet" body="Build one to start each workout with your lifts ready." action="Build a routine" onAction={() => router.push("/routines/new")} />
           <ImportLink />
           </>
         ) : null}
@@ -132,8 +132,8 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
                   {closed ? <CaretRight size={20} color={c.text2} /> : <CaretDown size={20} color={c.text2} />}
                   {/* at the accessibility sizes the tag goes under the name, which needs the whole line */}
                   <View style={fontScale > 1.35 ? { flex: 1 } : { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <Text variant="heading" wordWidth={rowRoom} numberOfLines={1} style={{ flexShrink: 1 }}>{f.name}</Text>
-                    {prog?.folderId === f.id ? <Text variant="caption" tone="accent" weight="semibold">PROGRAM</Text> : null}
+                    <Text variant="heading" numberOfLines={2} style={{ flexShrink: 1 }}>{f.name}</Text>
+                    {prog?.folderId === f.id ? <Text variant="caption" tone="accent" weight="semibold">Current program</Text> : null}
                   </View>
                   <Text variant="label" tone="secondary">{list.length}</Text>
                 </Pressable>
@@ -169,7 +169,7 @@ export function RoutinesList({ more, onCloseMore }: { more: boolean; onCloseMore
         ))}
         {folders.length === 0 ? <Text tone="secondary">No folders yet. Make one first.</Text> : null}
       </Sheet>
-      <Dialog visible={!!delR} onClose={() => setDelR(null)} title="Delete routine?" body={delR?.routine ? `"${delR?.routine?.name}" will be removed. Past sessions keep their data.` : undefined} confirm="Delete" danger
+      <Dialog visible={!!delR} onClose={() => setDelR(null)} title="Delete routine?" body={delR?.routine ? `"${delR?.routine?.name}" will be removed. Past workouts keep their data.` : undefined} confirm="Delete" danger
         onConfirm={() => { const did = delR?.routine?.id; if (did) attempt(() => call("routine.delete", { routineId: did })); toast("Routine deleted"); }} />
       <Sheet visible={!!folderMenu} onClose={() => setFolderMenu(null)} title={folderMenu?.name}>
         <MenuRow testID="folder-menu-rename" label="Rename folder" onPress={() => { setName(folderMenu?.name ?? ""); setRenaming(folderMenu); setFolderMenu(null); }} />

@@ -52,7 +52,7 @@ export function MetricsScreen() {
           <TextField testID="metric-name" label="Name" value={name} onChangeText={setName} autoFocus />
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>{TYPES.map((t) => <Chip key={t.v} label={t.l} selected={type === t.v} onPress={() => setType(t.v)} />)}</View>
           <TextField label="Unit (optional)" value={unit} onChangeText={setUnit} />
-          <Button testID="metric-create" label="Add" kind="ink" full disabled={!name.trim()} onPress={create} />
+          <Button testID="metric-create" label="Add" kind="fern" full disabled={!name.trim()} onPress={create} />
         </View>
       </Sheet>
       <Dialog visible={!!del} onClose={() => setDel(null)} title={`Delete "${del?.name ?? ""}"?`} body="Logged values stay in your history." confirm="Delete" danger onConfirm={() => { const id = del?.id; if (id) attempt(() => call("metric.delete", { id })); }} />

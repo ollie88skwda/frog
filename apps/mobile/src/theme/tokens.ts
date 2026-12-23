@@ -3,6 +3,10 @@ import type { TextStyle } from "react-native";
 /** Web corner roles: controls and chips 8 (sm/md), panels, menus and dialogs 12 (lg/xl). */
 export const radius = { xs: 4, sm: 8, md: 8, lg: 12, xl: 12, full: 9999 } as const;
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 } as const;
+/** The one side margin: screens, sheets, workout. */
+export const gutter = 20;
+/** Edge of cards, groups and rows, so neighbours never blend. */
+export const edge = 1;
 export const hit = 44; // minimum touch target (pt)
 /** Clearance under tab-screen content for the floating glass tab bar (bar top sits ~80pt above the bottom safe edge). */
 export const TAB_BAR_CLEAR = 84;

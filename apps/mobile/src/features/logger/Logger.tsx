@@ -1,17 +1,17 @@
 "use no memo";
 import * as Haptics from "expo-haptics";
-import { CaretDown, CaretUp, Check, DotsThree, Minus, Notepad, Play, Plus, Stop, Trash, Backspace } from "phosphor-react-native";
+import { CaretDown, CaretUp, Check, DotsThree, Minus, Notepad, Play, Plus, Stop, Trash, Backspace, X } from "phosphor-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { FadeIn, runOnJS } from "react-native-reanimated";
-import { radius, useTheme } from "../../theme";
+import { gutter, radius, useTheme } from "../../theme";
 import { Glass, Text } from "../../ui";
 import { clock, fieldValueText, num, stepOf, summary } from "./format";
 import { Ruler } from "./ruler";
 import type { FieldKey, LoggerProps } from "./types";
 
-const LABEL: Record<FieldKey, string> = { weight: "Weight", reps: "Reps", time: "Time", distance: "Distance", rir: "RIR" };
+const LABEL: Record<FieldKey, string> = { weight: "Weight", reps: "Reps", time: "Time", distance: "Distance", rir: "Reps left" };
 /** Literal ids so the e2e runner (greps src for testIDs) finds the templated ones. */
 export const TAB_IDS = { weight: "session-tab-weight", reps: "session-tab-reps", rir: "session-tab-rir", time: "session-tab-time", distance: "session-tab-distance" } as const;
 const RIR_CHIPS = [0, 1, 2, 3, 4, 5];
@@ -25,10 +25,10 @@ export function Logger(p: LoggerProps) {
   const sel: FieldKey = fields.includes(selected) ? selected : fields[0]!;
   const cfg = stepOf(sel, p.unit, dkm);
   const sum = summary(values, fields, p.unit, dkm);
-  const rirTxt = fields.includes("rir") && values.rir != null ? ` · RIR ${values.rir}` : "";
+  const rirTxt = fields.includes("rir") && values.rir != null ? ` · ${values.rir}${values.rir >= 5 ? "+" : ""} left` : "";
   const warm = p.kind === "warmup";
-  const logWord = edit ? "Save" : warm ? "Log warm-up" : p.side ? `Log ${p.side.toLowerCase()} ·` : "Log";
-  const logLabel = `${logWord} ${sum}`.trim();
+  // Names what is about to be saved. With a side the values above are enough, so nothing has to be squeezed.
+  const logLabel = edit ? "Save changes" : warm ? "Log warm-up" : p.side ? `Log ${p.side.toLowerCase()} side` : `Log ${sum}`;
 
   // grab-handle drag: up opens, down peeks/closes typing. Separate from the ruler region by construction.
   const toState = (s: "up" | "down") => {
@@ -43,10 +43,10 @@ export function Logger(p: LoggerProps) {
   if (state === "peek") {
     return (
       <Animated.View entering={FadeIn.duration(120)} style={{ shadowColor: "#3b2921", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 }}>
-      <Glass tone="surface" style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: 16, paddingBottom: Math.max(p.bottomInset, 12), gap: 8 }}>
+      <Glass tone="surface" style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: gutter, paddingBottom: Math.max(p.bottomInset, 12), gap: 12 }}>
         <GestureDetector gesture={handle}>
           <Pressable accessibilityRole="button" accessibilityLabel="Open logger" onPress={() => p.onState("open")} style={{ height: 20, alignItems: "center", justifyContent: "center" }}>
-            <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: c.field, opacity: 0.5 }} />
+            <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: c.field, opacity: 0.5 }} />
           </Pressable>
         </GestureDetector>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
@@ -57,7 +57,7 @@ export function Logger(p: LoggerProps) {
             <View style={{ flex: 1 }} />
             {rirTxt ? null : <CaretUp size={22} color={c.text2} />}
           </Pressable>
-          <LogButton testID="session-log" label={edit ? "Save" : "Log"} full={logLabel} onPress={p.onLog} width={120} height={52} />
+          <LogButton testID="session-log" label={edit ? "Save" : p.extra ? "Extra set" : "Log"} full={logLabel} onPress={p.onLog} quiet={p.extra} width={p.extra ? 136 : 120} height={52} />
         </View>
         {p.error ? <Text variant="caption" tone="danger">{p.error}</Text> : null}
       </Glass>
@@ -68,29 +68,27 @@ export function Logger(p: LoggerProps) {
   const typing = state === "typing";
   return (
     <Animated.View entering={FadeIn.duration(120)} testID="session-logger" style={{ shadowColor: "#3b2921", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 }}>
-    <Glass tone="surface" style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: 16, paddingBottom: Math.max(p.bottomInset, 12), gap: 8 }}>
+    <Glass tone="surface" style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 8, paddingHorizontal: gutter, paddingBottom: Math.max(p.bottomInset, 12), gap: 12 }}>
       <GestureDetector gesture={handle}>
         <View collapsable={false}>
-          <View style={{ alignItems: "center", height: 8, justifyContent: "center" }}><View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: c.field, opacity: 0.5 }} /></View>
-          <View style={{ flexDirection: "row", alignItems: "center", minHeight: 52, gap: 8, marginHorizontal: -16, paddingLeft: 16, paddingRight: 8, marginTop: 6, backgroundColor: c.accentSoft }}>
-            <View style={{ width: 24, height: 24, borderRadius: radius.xs, backgroundColor: warm ? c.attnSoft : c.accent, alignItems: "center", justifyContent: "center" }}>
-              <Text variant="caption" weight="bold" style={{ color: warm ? c.attn : c.onAccent, fontVariant: ["tabular-nums"] }}>{warm ? "W" : p.setNumber}</Text>
-            </View>
-            <Pressable testID="session-now-menu" accessibilityRole="button" accessibilityLabel={`${p.setLabel}. Choose a set`} onPress={p.onNow} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Text variant="bodyStrong" testID="session-set-label" numberOfLines={1}>{edit ? p.setLabel : warm ? "Warm-up" : "Now"}</Text>
-              <CaretDown size={16} color={c.accentText} />
-            </Pressable>
-            {p.side ? <View style={{ height: 28, paddingHorizontal: 8, borderRadius: radius.xs, backgroundColor: c.accent, justifyContent: "center" }}><Text variant="caption" weight="semibold" style={{ color: c.onAccent }}>{p.side}</Text></View> : null}
-            {p.draft ? <View testID="session-draft-indicator" accessibilityLabel="Unlogged draft" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.accentText }} /> : null}
+          <View style={{ alignItems: "center", height: 8, justifyContent: "center" }}><View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: c.field, opacity: 0.5 }} /></View>
+          <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, gap: 8, marginTop: 8 }}>
+            {edit || warm || p.side ? <Text testID="session-set-label" variant="heading" numberOfLines={1} style={{ flexShrink: 1, color: warm ? c.attn : c.text }}>{edit || warm ? p.setLabel : `${p.side} side`}</Text> : null}
+            {edit && p.onMenu ? null : (
+              <Pressable testID="session-set-note" accessibilityRole="button" accessibilityLabel={p.note ? "Edit the note for this set" : "Add a note for this set"} onPress={p.onNote}
+                style={{ minHeight: 44, paddingHorizontal: 12, borderRadius: radius.sm, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: p.note ? c.accentSelected : c.secondary }}>
+                <Notepad size={20} color={p.note ? c.accentText : c.text} weight={p.note ? "fill" : "regular"} />
+                <Text variant="label" tone={p.note ? "accent" : "primary"}>{p.note ? "Set note" : "Add set note"}</Text>
+              </Pressable>
+            )}
+            {p.draft ? <View testID="session-draft-indicator" accessible accessibilityLabel="Not logged yet" style={{ width: 8, height: 8, borderRadius: radius.xs, backgroundColor: c.accentText }} /> : null}
             <View style={{ flex: 1 }} />
-            <Pressable testID="session-set-note" accessibilityRole="button" accessibilityLabel={p.note ? "Edit set note" : "Add set note"} onPress={p.onNote}
-              style={{ minHeight: 44, paddingHorizontal: 10, borderRadius: radius.sm, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: p.note ? c.accentSelected : c.surface }}>
-              <Notepad size={18} color={p.note ? c.accentText : c.text2} weight={p.note ? "fill" : "regular"} />
-              <Text variant="label" tone={p.note ? "accent" : "secondary"}>Note</Text>
-            </Pressable>
-            {p.topSet && !warm ? <Text testID="session-top-set" variant="caption" weight="bold" tone="accent" numberOfLines={1} style={{ letterSpacing: 1 }}>TOP SET</Text> : null}
-            {edit && p.onMenu ? <IconBtn label="Set menu" testID="session-set-menu-open" onPress={p.onMenu}><DotsThree size={24} color={c.text} /></IconBtn> : null}
-            <IconBtn label="Collapse logger" testID="session-logger-close" onPress={() => p.onState(typing ? "open" : "peek")}><CaretDown size={22} color={c.text} /></IconBtn>
+            {edit && p.onMenu ? (
+              <Pressable testID="session-set-menu-open" accessibilityRole="button" accessibilityLabel="More options for this set" onPress={p.onMenu} style={{ minHeight: 44, paddingHorizontal: 12, borderRadius: radius.sm, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: c.secondary }}>
+                <DotsThree size={24} color={c.text} weight="bold" /><Text variant="label">Options</Text>
+              </Pressable>
+            ) : null}
+            <IconBtn label={typing ? "Close number pad" : edit ? "Cancel, keep the set as it was" : "Make this smaller"} testID="session-logger-close" onPress={() => p.onState(typing ? "open" : "peek")}>{edit && !typing ? <X size={22} color={c.text} /> : <CaretDown size={22} color={c.text} />}</IconBtn>
           </View>
         </View>
       </GestureDetector>
@@ -115,7 +113,7 @@ export function Logger(p: LoggerProps) {
 
       <View style={{ flexDirection: "row", gap: 8 }}>
         {edit && p.onDelete ? <DeleteButton onConfirm={p.onDelete} h={sm ? 48 : 52} /> : null}
-        <LogButton testID="session-log" label={logLabel} full={logLabel} onPress={p.onLog} flex height={sm ? 48 : 52} />
+        <LogButton testID="session-log" label={logLabel} full={logLabel} onPress={p.onLog} quiet={p.extra} flex height={sm ? 48 : 52} />
       </View>
     </Glass>
     </Animated.View>
@@ -123,16 +121,17 @@ export function Logger(p: LoggerProps) {
 }
 
 function IconBtn({ children, label, onPress, testID }: { children: React.ReactNode; label: string; onPress: () => void; testID?: string }) {
-  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>{children}</Pressable>;
+  const { c } = useTheme();
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: radius.sm, backgroundColor: c.secondary, alignItems: "center", justifyContent: "center" }}>{children}</Pressable>;
 }
 
-function LogButton({ label, full, onPress, flex, width, height, testID }: { label: string; full: string; onPress: () => void; flex?: boolean; width?: number; height: number; testID: string }) {
+function LogButton({ label, full, onPress, flex, width, height, testID, quiet }: { quiet?: boolean; label: string; full: string; onPress: () => void; flex?: boolean; width?: number; height: number; testID: string }) {
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={full} onPress={onPress}
-      style={({ pressed }) => [{ height, width, flex: flex ? 1 : undefined, borderRadius: radius.sm, backgroundColor: c.accent, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 12, opacity: pressed ? 0.8 : 1 }]}>
-      <Check size={22} color={c.onAccent} />
-      <Text testID="session-log-label" variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: c.onAccent, fontVariant: ["tabular-nums"], flexShrink: 1 }}>{label}</Text>
+      style={({ pressed }) => [{ height, width, flex: flex ? 1 : undefined, borderRadius: radius.sm, backgroundColor: quiet ? c.secondary : c.accent, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 12, opacity: pressed ? 0.8 : 1 }]}>
+      {quiet ? <Plus size={20} color={c.text} /> : <Check size={22} color={c.onAccent} />}
+      <Text testID="session-log-label" variant="heading" weight="semibold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: quiet ? c.text : c.onAccent, fontVariant: ["tabular-nums"], flexShrink: 1 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -143,7 +142,7 @@ function DeleteButton({ onConfirm, h }: { onConfirm: () => void; h: number }) {
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 3000); return () => clearTimeout(t); }, [armed]);
   return (
     <Pressable testID="session-edit-delete" accessibilityRole="button" accessibilityLabel={armed ? "Confirm delete set" : "Delete set"} onPress={() => (armed ? onConfirm() : setArmed(true))}
-      style={{ height: h, minWidth: armed ? 104 : 52, paddingHorizontal: 12, borderRadius: radius.lg, backgroundColor: c.dangerSoft, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 }}>
+      style={{ height: h, minWidth: armed ? 104 : 52, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: c.dangerSoft, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 }}>
       <Trash size={22} color={c.danger} />
       {armed ? <Text variant="label" weight="semibold" tone="danger">Delete?</Text> : null}
     </Pressable>
@@ -154,12 +153,11 @@ function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProp
   const { c } = useTheme();
   const v = p.values[f] ?? null;
   const fg = warm ? c.attn : v == null ? c.text2 : c.text;
-  const hint = f === "rir" ? (p.rirSource === "last" ? "last time" : p.rirSource === "plan" ? (p.rirPlan ? `plan ${p.rirPlan}` : "plan") : p.rirSource === "history" ? "your usual" : null) : f === "weight" && v == null && p.kind !== "warmup" ? "Bodyweight" : null;
-  const cmp = hint ? null : p.compare?.[f] ?? null;
-  const line = hint ?? cmp?.text ?? " ";
+  const hint = f === "rir" ? (p.rirSource === "last" ? "last time" : p.rirSource === "plan" ? (p.rirPlan ? `goal ${p.rirPlan}` : "goal") : p.rirSource === "history" ? "your usual" : v == null ? "optional" : null) : f === "weight" && v == null && p.kind !== "warmup" ? "Bodyweight" : null;
+  const line = hint ?? " ";
   const txt = f === "weight" && v == null && !p.fields.includes("reps") ? "–" : fieldValueText(f, v);
   const sub = f === "weight" ? p.unit : f === "distance" ? p.distanceUnit ?? "km" : null;
-  const a11yName = f === "rir" ? "RIR" : f === "weight" ? "Weight" : f === "reps" ? "Reps" : f === "time" ? "Time" : "Distance";
+  const a11yName = f === "rir" ? "Reps left" : f === "weight" ? "Weight" : f === "reps" ? "Reps" : f === "time" ? "Time" : "Distance";
   return (
     <Pressable
       testID={TAB_IDS[f]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${a11yName}${sub ? `, ${sub}` : ""}`} accessibilityValue={{ text: txt }} accessibilityHint={line.trim() || undefined}
@@ -171,8 +169,8 @@ function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProp
         {sub && v != null ? <Text variant="label" tone="secondary" style={{ paddingBottom: sm ? 4 : 6 }}>{sub}</Text> : null}
       </View>
       <Text variant="label" tone={on ? "primary" : "secondary"}>{LABEL[f]}</Text>
-      <Text variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={1} style={{ color: cmp?.state === "up" ? c.accentText : c.text2 }}>{line}</Text>
-      <View style={{ alignSelf: "stretch", marginHorizontal: 8, marginTop: 4, height: 3, borderRadius: 2, backgroundColor: on ? c.accent : "transparent" }} />
+      <Text variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} tone="secondary">{line}</Text>
+      <View style={{ alignSelf: "stretch", marginHorizontal: 8, marginTop: 4, height: 4, borderRadius: 2, backgroundColor: on ? c.accent : "transparent" }} />
     </Pressable>
   );
 }
@@ -180,16 +178,19 @@ function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProp
 function RirChips({ value, sm, onRir }: { value: number | null; sm: boolean; onRir: (n: number) => void }) {
   const { c } = useTheme();
   return (
+    <View style={{ gap: 8 }}>
+    <Text variant="label" weight="regular" tone="secondary">How many more reps could you have done?</Text>
     <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup">
       {RIR_CHIPS.map((n) => {
         const on = value === n;
         return (
-          <Pressable key={n} testID={`session-rir-${n}`} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={n === 5 ? "RIR 5 or more" : `RIR ${n}`} onPress={() => { Haptics.selectionAsync(); onRir(n); }}
+          <Pressable key={n} testID={`session-rir-${n}`} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={n === 5 ? "5 or more reps left" : n === 1 ? "1 rep left" : `${n} reps left`} onPress={() => { Haptics.selectionAsync(); onRir(n); }}
             style={{ flex: 1, height: sm ? 44 : 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.accent : c.hover }}>
             <Text variant="title" style={{ color: on ? c.onAccent : c.text }}>{n === 5 ? "5+" : n}</Text>
           </Pressable>
         );
       })}
+    </View>
     </View>
   );
 }

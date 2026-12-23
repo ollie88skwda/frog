@@ -1,5 +1,5 @@
-import { Children, createContext, type ReactNode, useContext } from "react";
-import { Text as RNText, useWindowDimensions, type TextProps } from "react-native";
+import { Children, createContext, type ReactNode, useContext, useState } from "react";
+import { Pressable, Text as RNText, useWindowDimensions, View, type TextProps } from "react-native";
 import { fontFamily, type Variant, type Palette, type Font, useTheme, type } from "../theme";
 
 export type Tone = "primary" | "secondary" | "accent" | "danger" | "success" | "attn" | "disabled" | "inverse";
@@ -27,4 +27,56 @@ export function Text({ variant = "body", tone = "primary", weight, style, number
   const fit = fontScale > 1.35 ? wordCap(children, t.fontSize ?? 17, wordWidth ?? width - 72) : undefined;
   const max = cap == null ? fit : fit == null ? cap : Math.min(cap, fit);
   return <RNText maxFontSizeMultiplier={max} numberOfLines={lines} {...p} style={[t, { fontFamily: fontFamily[weight ?? font], color: toneColor(c, tone) }, style]}>{children}</RNText>;
+}
+
+/*
+ * Overflow rules, one component per kind of text (docs/DECISIONS.md, 2026-12-22):
+ * TitleName and ListName for names, Figure for numbers, NoteText for what the user wrote.
+ * Everything else wraps in full; a tight one-line spot uses numberOfLines={1}.
+ */
+
+/** Exercise or routine name as a title: two lines, then one size smaller, then "...". Put nothing beside it. */
+export function TitleName({ children, testID, from = "display" }: { children: string; testID?: string; from?: "display" | "title" }) {
+  const { width, fontScale } = useWindowDimensions();
+  const scale = Math.min(fontScale, 1.3);
+  // Geologica averages ~0.56 em per character at these weights; long words waste the end of a line.
+  const lines = (size: number) => (children.length * size * scale * 0.56) / (width - 48);
+  const longest = Math.max(0, ...children.split(/[\s-]+/).map((w) => w.length));
+  const small = lines(type[from].fontSize ?? 28) > 1.8 || longest * (type[from].fontSize ?? 28) * scale * 0.6 > width - 40;
+  return (
+    <Text testID={testID} variant={small ? (from === "display" ? "title" : "heading") : from} numberOfLines={2} maxFontSizeMultiplier={1.3} accessibilityRole="header" accessibilityLabel={children}>
+      {children}
+    </Text>
+  );
+}
+
+/** Name in a list: wraps to three lines and the row grows, so names that differ at the end stay apart. */
+export function ListName({ children, variant = "bodyStrong", ...p }: Parameters<typeof Text>[0]) {
+  return <Text variant={variant} numberOfLines={3} {...p}>{children}</Text>;
+}
+
+/** A number with its unit: never cut, never split. The text beside it gives way. */
+export function Figure({ children, style, ...p }: Parameters<typeof Text>[0]) {
+  const text = typeof children === "string" ? children.replace(/ /g, "\u00a0") : children;
+  return <Text variant="bodyStrong" {...p} style={[{ flexShrink: 0, fontVariant: ["tabular-nums"] }, style]}>{text}</Text>;
+}
+
+/** What the user wrote: three lines, then "More". */
+export function NoteText({ children, ...p }: Omit<Parameters<typeof Text>[0], "children"> & { children: string }) {
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  return (
+    <View>
+      <Text tone="secondary" {...p} numberOfLines={open ? undefined : 3}>{children}</Text>
+      {/* measured out of sight: a cut Text does not say that it was cut */}
+      <View pointerEvents="none" accessibilityElementsHidden style={{ position: "absolute", left: 0, right: 0, opacity: 0 }}>
+        <Text {...p} onTextLayout={(e) => setLong(e.nativeEvent.lines.length > 3)}>{children}</Text>
+      </View>
+      {long ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={open ? "Show less" : "Show the whole note"} onPress={() => setOpen(!open)} style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start", paddingRight: 16 }}>
+          <Text variant="label" tone="accent">{open ? "Less" : "More"}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }

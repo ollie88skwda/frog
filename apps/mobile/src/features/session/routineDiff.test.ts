@@ -18,7 +18,7 @@ test("templateChanges: added, removed, reordered", () => {
 
 test("beatText: a lighter set with more reps does not beat last time", () => {
   expect(beatText([compareToLast(100, 170, "kg"), compareToLast(5, 3, "")])).toBeNull();
-  expect(beatText([compareToLast(100, 100, "kg"), compareToLast(6, 5, "")])).toBe("▲ +1 on last · beat last time");
+  expect(beatText([compareToLast(100, 100, "kg"), compareToLast(6, 5, "")])).toBe("▲ +1 on last time");
 });
 
 test("A4: saving a finished workout to its routine keeps rest, superset, rep class, warm-ups and rep ranges", () => {
@@ -47,4 +47,11 @@ test("N2: saving to the routine keeps every planned set that was not logged", ()
   const swap = structureInput([blk("bench", "dips", [log(0, "left")])] as never, detail).exercises[0]!;
   expect(swap.sets.map((x) => x.targetWeightKg)).toEqual([100, null, null, null]);
   expect(swap.sets[0]!.laterality).toBe("unilateral");
+});
+
+test("M4: a swapped lift is named, a private copy of the same lift is not a swap", () => {
+  const detail = { routine: { name: "R" }, exercises: [{ id: "a", exerciseId: "sq", exerciseName: "Squat", orderIndex: 0, sets: [] }] } as never;
+  const blk = (id: string, name: string) => [{ routineExerciseId: "a", exercise: { id, name }, sets: [] }] as never;
+  expect(templateChanges(blk("lp", "Leg Press"), detail)).toEqual(["Swapped Squat for Leg Press"]);
+  expect(templateChanges(blk("sq-copy", "Squat"), detail)).toEqual([]);
 });

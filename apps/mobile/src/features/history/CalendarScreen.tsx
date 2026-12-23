@@ -101,7 +101,7 @@ export function CalendarScreen() {
             {daySessions.map((id) => <SessionRow key={id} id={id} onPress={() => { setDay(null); openHistory(router, id); }} />)}
           </View>
         )}
-        <Button testID="cal-log-workout" full kind="ink" icon={<Plus size={20} color={c.onAction} />} label={daySessions.length > 0 ? "Log another workout" : "Log a workout"} onPress={() => day && retroLog(day)} />
+        <Button testID="cal-log-workout" full kind="fern" icon={<Plus size={20} color={c.onAction} />} label={daySessions.length > 0 ? "Log another workout" : "Log a workout"} onPress={() => day && retroLog(day)} />
       </Sheet>
     </Page>
   );

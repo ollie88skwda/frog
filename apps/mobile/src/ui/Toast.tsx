@@ -28,9 +28,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {t ? (
         <Animated.View key={t.id} entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(150)} accessibilityLiveRegion="polite"
-          style={{ position: "absolute", left: 16, right: 16, bottom: bottom + 64 }}>
+          style={{ position: "absolute", left: 20, right: 20, bottom: bottom + 64 }}>
          <Glass tone="action" interactive style={{ flexDirection: "row", alignItems: "center", minHeight: 52, paddingLeft: 16, borderRadius: radius.lg, overflow: "hidden" }}>
-          <View style={{ flex: 1, paddingVertical: 8 }}><Text variant="label" tone="inverse">{t.message}</Text></View>
+          <View style={{ flex: 1, paddingVertical: 12, paddingRight: 16 }}><Text variant="label" tone="inverse">{t.message}</Text></View>
           {t.undo ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Undo" onPress={() => { t.undo?.(); setT(null); }} style={{ minHeight: 44, minWidth: 64, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 }}>
               <Text variant="label" weight="bold" tone="inverse">Undo</Text>

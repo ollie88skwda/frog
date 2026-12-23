@@ -53,7 +53,7 @@ export function SignOutSection() {
       <Sheet visible={warn != null} onClose={() => setWarn(null)} title="Some changes haven't synced">
         <Text testID="signout-warning">{warn === 1 ? "1 change on this phone hasn't" : `${warn} changes on this phone haven't`} reached your account yet. Signing out now will lose {warn === 1 ? "it" : "them"}.</Text>
         {error ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
-        <Button testID="signout-sync" label="Sync now, then sign out" kind="ink" full loading={busy === "sync"} disabled={!!busy} onPress={() => void syncNow()} />
+        <Button testID="signout-sync" label="Sync now, then sign out" kind="fern" full loading={busy === "sync"} disabled={!!busy} onPress={() => void syncNow()} />
         <Button testID="signout-force" label="Sign out and lose them" kind="danger" full loading={busy === "out"} disabled={!!busy} onPress={() => void out(true)} />
         <Button label="Cancel" kind="ghost" full disabled={!!busy} onPress={() => setWarn(null)} />
       </Sheet>
@@ -127,7 +127,7 @@ export function AccountMismatch() {
       <Text>This phone still has {n} unsynced change{n === 1 ? "" : "s"} from another Frog account. You're signed in as someone else, so Frog won't mix them.</Text>
       <Text tone="secondary">Sign out and sign back in as the original account to sync those changes, or discard them and use this account.</Text>
       {error ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
-      <Button testID="mismatch-signout" label="Sign out and switch back" kind="ink" full loading={busy} onPress={() => void leave()} />
+      <Button testID="mismatch-signout" label="Sign out and switch back" kind="fern" full loading={busy} onPress={() => void leave()} />
       <Button testID="mismatch-discard" label="Discard those changes" kind="danger" full disabled={busy} onPress={() => setConfirm(true)} />
       <Dialog visible={confirm} onClose={() => setConfirm(false)} title="Discard unsynced changes?" body={`${n} change${n === 1 ? "" : "s"} from the other account will be deleted from this phone and can't be recovered.`} confirm="Discard" danger onConfirm={() => void discard()} />
     </View>

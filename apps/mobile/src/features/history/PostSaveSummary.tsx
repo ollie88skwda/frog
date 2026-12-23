@@ -104,7 +104,7 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
             ))}
           </View>
         ) : null}
-        <View style={{ paddingHorizontal: 20 }}><Button testID="summary-done" full kind="ink" label="Done" onPress={onDismiss} /></View>
+        <View style={{ paddingHorizontal: 20 }}><Button testID="summary-done" full kind="fern" label="Done" onPress={onDismiss} /></View>
       </View>
     </Modal>
   );

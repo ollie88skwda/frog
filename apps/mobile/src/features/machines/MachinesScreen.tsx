@@ -40,7 +40,7 @@ export function MachinesScreen() {
       ))}
       <Sheet visible={adding} onClose={() => setAdding(false)} title="Add machine">
         <TextField testID="machine-new-name" label="Name" value={name} onChangeText={setName} autoFocus returnKeyType="done" onSubmitEditing={() => name.trim() && create()} />
-        <Button testID="machine-new-confirm" label="Add" kind="ink" full disabled={!name.trim()} onPress={create} />
+        <Button testID="machine-new-confirm" label="Add" kind="fern" full disabled={!name.trim()} onPress={create} />
       </Sheet>
     </Page>
   );
@@ -83,7 +83,7 @@ export function MachineEditScreen({ id }: { id: string }) {
     if (attempt(() => (call("machine.update", { id, patch: { name: name.trim() || m.name, brand: brand.trim() || null, notes: notes.trim() || null, settings: st.length ? st : null } }), true), "Couldn't save.")) router.back();
   };
   return (
-    <Page testID="machine-edit-screen" title={m.name} footer={<Button testID="machine-save" label="Save" kind="ink" full onPress={save} />}
+    <Page testID="machine-edit-screen" title={m.name} footer={<Button testID="machine-save" label="Save" kind="fern" full onPress={save} />}
       right={<IconButton testID="machine-delete" icon={Trash} label="Delete machine" onPress={() => setDel(true)} />}>
       <View style={{ gap: 8 }}>
         {m.photoPath && photo ? <Image testID="machine-photo" source={{ uri: photo }} accessibilityLabel={`${m.name} photo`} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 12 }} contentFit="cover" /> : m.photoPath ? <Text tone="secondary">Loading photo…</Text> : null}

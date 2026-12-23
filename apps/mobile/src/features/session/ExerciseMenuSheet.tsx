@@ -20,7 +20,7 @@ export function ExerciseMenuSheet({ visible, block, view, onClose, onAction }: {
   const perSide = block.exercise.laterality === "unilateral";
   const tile = (k: ExerciseMenuAction, I: typeof Note, label: string) => (
     <Pressable key={k} testID={`session-menu-${k}`} accessibilityRole="button" accessibilityLabel={label} onPress={() => onAction(k)}
-      style={({ pressed }) => ({ flex: 1, minHeight: 68, borderRadius: radius.md, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: pressed ? c.active : c.secondary })}>
+      style={({ pressed }) => ({ flex: 1, minHeight: 72, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: pressed ? c.active : c.secondary })}>
       <I size={24} color={c.text} />
       <TextScaleCap value={1.1}><Text variant="label" numberOfLines={1}>{label}</Text></TextScaleCap>
     </Pressable>
@@ -35,18 +35,18 @@ export function ExerciseMenuSheet({ visible, block, view, onClose, onAction }: {
             {tile("plates", Calculator, "Plates")}
             {tile("history", ClockCounterClockwise, "History")}
           </View>
-          <View style={{ gap: 4 }}>
-            {row("setup", Note, "Setup notes", setup ? (setup.length > 24 ? `${setup.slice(0, 24)}…` : setup) : "Add")}
+          <View style={{ gap: 8 }}>
+            {row("setup", Note, "Setup notes", setup ? setup : "Add")}
             {row("machine", Wrench, "Machine", block.machine?.name ?? "None")}
-            {row("sides", ArrowsLeftRight, "Sides", perSide ? "Per side" : "Both")}
+            {row("sides", ArrowsLeftRight, "Sides", perSide ? "One at a time" : "Both together")}
             {perSide ? row("firstSide", ArrowsLeftRight, "Start with", firstPref === "right" ? "Right" : "Left") : null}
-            {row("rest", Timer, "Rest timer", block.restSec ? `${block.restSec}s` : "Auto")}
+            {row("rest", Timer, "Rest reminder", block.restSec ? `${block.restSec} sec` : "Auto")}
             {row("unit", Scales, "Weight unit", unit)}
-            {row("superset", LinkSimple, "Superset with next", block.supersetGroup != null ? "On" : "Off")}
+            {row("superset", LinkSimple, "Pair with next lift (superset)", block.supersetGroup != null ? "On" : "Off")}
           </View>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <View style={{ flex: 1 }}>{row("later", Hourglass, "Do later")}</View>
-            <View style={{ flex: 1 }}>{row("remove", Trash, "Remove", undefined, true)}</View>
+          <View style={{ gap: 8 }}>
+            {row("later", Hourglass, "Do this lift last")}
+            {row("remove", Trash, "Remove from this workout", undefined, true)}
           </View>
         </View>
       </ScrollView>

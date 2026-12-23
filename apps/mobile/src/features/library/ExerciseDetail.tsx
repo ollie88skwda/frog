@@ -71,7 +71,7 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
         )}
         {d.history.length ? (
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-            {([["e1rm", "Est. 1RM"], ["volume", "Volume"], ["weight", "Top weight"], ["reps", "Top reps"]] as const).map(([k, l]) => <View key={k} testID={`exercise-metric-${k}`}><Chip label={l} selected={metric === k} onPress={() => setMetric(k)} /></View>)}
+            {([["e1rm", "Estimated max"], ["volume", "Volume"], ["weight", "Top weight"], ["reps", "Top reps"]] as const).map(([k, l]) => <View key={k} testID={`exercise-metric-${k}`}><Chip label={l} selected={metric === k} onPress={() => setMetric(k)} /></View>)}
           </View>
         ) : null}
         <Text variant="heading">Records</Text>

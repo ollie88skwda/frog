@@ -100,7 +100,7 @@ export function ExerciseEditorScreen({ id, presetName }: { id: string | null; pr
   const m = machines.find((x) => x.id === machineId);
   return (
     <Page testID="screen-exercise-editor" title={id ? "Edit exercise" : "New exercise"}
-      footer={<Button testID="exercise-save" label={id ? "Save" : "Add exercise"} kind="ink" full onPress={save} />}>
+      footer={<Button testID="exercise-save" label={id ? "Save" : "Add exercise"} kind="fern" full onPress={save} />}>
       <TextField testID="exercise-name" label="Name" value={name} onChangeText={setName} autoFocus={!id} returnKeyType="done" error={err ?? undefined} />
       <Text variant="label" tone="secondary" weight="semibold">Type</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{EXERCISE_TYPES.map((t) => <Chip key={t.key} label={t.label} selected={type === t.key} onPress={() => setType(t.key)} />)}</View>

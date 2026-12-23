@@ -52,7 +52,7 @@ export function SetupSheet({ visible, block, onClose }: { visible: boolean; bloc
           <ValueRow label={label} value={String(cur)} onMinus={() => bump(-1)} onPlus={() => bump(1)} />
           <TextField testID="setup-notes" label="NOTES" value={note} onChangeText={setNote} multiline placeholder="Seat 4 · Pad 3" />
           <Text variant="caption" tone="secondary">Shown under the title every session.</Text>
-          <Button testID="setup-save" kind="ink" full label="Save" onPress={save} />
+          <Button testID="setup-save" kind="fern" full label="Save" onPress={save} />
           {block.machine && settings.length ? (
             <View style={{ gap: 8 }}>
               <Label>MACHINE MEMORY</Label>

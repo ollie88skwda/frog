@@ -26,7 +26,7 @@ const dateFmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(und
 
 function EntryCard({ e, testID }: { e: Entry; testID?: string }) {
   return (
-    <Block testID={testID} style={{ gap: 6 }}>
+    <Block testID={testID} style={{ gap: 8 }}>
       <Text variant="caption" tone="secondary" weight="medium">{dateFmt(e.date)} · {e.section}</Text>
       {e.title ? <Text variant="bodyStrong">{e.title}</Text> : null}
       <Text variant="label" tone="secondary"><Inline text={e.body} /></Text>
@@ -74,7 +74,7 @@ export function RulesScreen() {
           return (
             <Pressable key={r.id} testID={`rule-${r.id}`} accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={`Rule ${r.id}, evidence tier ${r.tier}. ${r.plain}`} onPress={() => setOpen(on ? null : r)}
               style={({ pressed }) => ({ backgroundColor: pressed ? c.hover : c.surface, borderRadius: radius.lg, padding: 16, gap: 8, minHeight: 56 })}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Text variant="bodyStrong" style={{ minWidth: 44 }}>{r.id}</Text>
                 <View style={{ minHeight: 24, paddingHorizontal: 8, justifyContent: "center", borderRadius: radius.xs, backgroundColor: c.accentSoft }}>
                   <Text variant="caption" tone="accent" weight="semibold">{r.tier}</Text>
@@ -82,7 +82,7 @@ export function RulesScreen() {
               </View>
               <Text variant="label" tone="secondary">{r.plain}</Text>
               {on ? (
-                <View style={{ gap: 6 }}>
+                <View style={{ gap: 8 }}>
                   <Text variant="label" weight="semibold">{EVIDENCE_TIER_LABELS[r.tier]}</Text>
                   <Text variant="label" tone="secondary">{r.tierNote}</Text>
                   {r.cites.map((x) => (

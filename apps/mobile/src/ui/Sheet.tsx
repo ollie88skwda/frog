@@ -3,7 +3,9 @@ import { KeyboardAvoidingView, Modal, Pressable, View, useWindowDimensions } fro
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { motion, radius, useTheme } from "../theme";
+import { X } from "phosphor-react-native";
 import { Button } from "./Button";
+import { IconButton } from "./IconButton";
 import { useModalGate } from "./modalGate";
 import { Glass } from "./Glass";
 import { Text } from "./Text";
@@ -31,9 +33,14 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
           <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
         </Animated.View>
         <Animated.View accessibilityViewIsModal style={[{ maxHeight: height * 0.85 }, a]}>
-          <Glass style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: 20, paddingBottom: 20 + bottom, gap: 12 }}>
-            <View style={{ alignSelf: "center", width: 36, height: 5, borderRadius: 3, backgroundColor: c.field, opacity: 0.5 }} />
-            {title ? <Text variant="heading" accessibilityRole="header">{title}</Text> : null}
+          <Glass style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 + bottom, gap: 16 }}>
+            <View style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: c.field, opacity: 0.5 }} />
+            {title ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <Text variant="title" accessibilityRole="header" numberOfLines={3} style={{ flex: 1 }}>{title}</Text>
+                <IconButton icon={X} label="Close" onPress={onClose} />
+              </View>
+            ) : null}
             {children}
           </Glass>
         </Animated.View>
@@ -51,9 +58,9 @@ export function Dialog({ visible, onClose, title, body, confirm, onConfirm, dang
         <Glass tone="bg" style={{ width: "100%", maxWidth: 400, borderRadius: radius.xl, padding: 24, gap: 12 }}>
           <Text variant="heading" accessibilityRole="header">{title}</Text>
           {body ? <Text tone="secondary">{body}</Text> : null}
-          <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
             <Button label="Cancel" kind="ghost" onPress={onClose} />
-            <Button label={confirm} kind={danger ? "danger" : "ink"} onPress={() => { onConfirm(); onClose(); }} />
+            <Button label={confirm} kind={danger ? "danger" : "fern"} onPress={() => { onConfirm(); onClose(); }} />
           </View>
         </Glass>
       </View>

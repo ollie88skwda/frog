@@ -13,6 +13,7 @@ import { ExercisePicker } from "../library/Picker";
 import { displayWeight, fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, unitLabel } from "./format";
 import { useMediaUrl } from "../media/useMediaUrl";
 import { openSession } from "./nav";
+import { repsLeft } from "../session/model";
 import { Page } from "./Page";
 import { PostSaveSummary } from "./PostSaveSummary";
 import { SharePanel } from "./SharePanel";
@@ -159,11 +160,11 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
             {b.prs.length > 0 ? <Text variant="label" tone="accent" style={{ paddingHorizontal: 16 }}>{b.prs.map((p) => p.label).join(" · ")}</Text> : null}
             {b.sets.length === 0 ? <Text tone="secondary" style={{ padding: 16 }}>No sets logged.</Text> : b.sets.map((set) => { const n = [...new Set(b.sets.filter((x) => x.setType !== "warmup").map((x) => x.setNo))].sort((a, z) => a - z).indexOf(set.setNo) + 1; return (
               <Pressable key={set.id} testID={edit ? `set-edit-${set.id}` : undefined} disabled={!edit} onPress={() => setSetSheet({ set, n })} accessibilityRole={edit ? "button" : undefined}
-                accessibilityLabel={`${set.setType === "warmup" ? "Warm-up" : `Set ${n}`}${set.side ? ` ${set.side}` : ""}, ${setLine(set, u)}${set.rir != null ? `, RIR ${set.rir}` : ""}${edit ? ". Edit" : ""}`}
+                accessibilityLabel={`${set.setType === "warmup" ? "Warm-up" : `Set ${n}`}${set.side ? ` ${set.side}` : ""}, ${setLine(set, u)}${set.rir != null ? `, ${repsLeft(set.rir)}` : ""}${edit ? ". Edit" : ""}`}
                 style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, backgroundColor: edit && pressed ? c.hover : "transparent" })}>
                 <Text tone="secondary" style={{ width: 40, fontVariant: ["tabular-nums"] }}>{set.setType === "warmup" ? "W" : n}{set.side ? ` ${set.side === "left" ? "L" : "R"}` : ""}</Text>
                 <Text variant="bodyStrong" style={{ flex: 1, fontVariant: ["tabular-nums"] }}>{setLine(set, u)}</Text>
-                <Text tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{set.rir != null ? `RIR ${set.rir}` : ""}</Text>
+                <Text tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{set.rir != null ? repsLeft(set.rir) : ""}</Text>
                 {edit ? <PencilSimple size={18} color={c.text2} /> : null}
               </Pressable>
             ); })}
@@ -301,7 +302,7 @@ function MenuRow({ title, left, onPress, testID }: { title: string; left: React.
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={title} onPress={onPress}
-      style={({ pressed }) => ({ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 4, borderRadius: radius.md, backgroundColor: pressed ? c.hover : "transparent" })}>
+      style={({ pressed }) => ({ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 4, borderRadius: radius.md, backgroundColor: pressed ? c.hover : "transparent" })}>
       {left}
       <Text variant="bodyStrong">{title}</Text>
     </Pressable>
@@ -332,9 +333,9 @@ function SetEditSheet({ entry, units, onClose, onSave, onDelete }: { entry: { se
       <View style={{ flexDirection: "row", gap: 12 }}>
         <View style={{ flex: 1 }}><TextField testID="set-edit-weight" label={`Weight (${unitLabel(units)})`} value={w} onChangeText={setW} keyboardType="decimal-pad" selectTextOnFocus /></View>
         <View style={{ flex: 1 }}><TextField testID="set-edit-reps" label="Reps" value={r} onChangeText={setR} keyboardType="number-pad" selectTextOnFocus /></View>
-        <View style={{ flex: 1 }}><View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}><InfoTip id="rir" /></View><TextField testID="set-edit-rir" label="RIR" value={rir} onChangeText={setRir} keyboardType="decimal-pad" selectTextOnFocus /></View>
+        <View style={{ flex: 1 }}><View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}><InfoTip id="rir" /></View><TextField testID="set-edit-rir" label="Reps left" value={rir} onChangeText={setRir} keyboardType="decimal-pad" selectTextOnFocus /></View>
       </View>
-      <Button testID="set-edit-save" full label="Save" kind="ink" onPress={() => { const wv = parseNum(w); onSave({ weightKg: wv == null ? null : units === "lb" ? wv * KG_PER_LB : wv, reps: parseNum(r), rir: parseNum(rir) }); }} />
+      <Button testID="set-edit-save" full label="Save" kind="fern" onPress={() => { const wv = parseNum(w); onSave({ weightKg: wv == null ? null : units === "lb" ? wv * KG_PER_LB : wv, reps: parseNum(r), rir: parseNum(rir) }); }} />
       <Button testID="set-edit-delete" full label={confirm ? "Delete? tap again" : "Delete set"} kind="ghost" onPress={() => (confirm ? onDelete() : setConfirm(true))} />
     </Sheet>
   );

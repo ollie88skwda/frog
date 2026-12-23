@@ -43,12 +43,12 @@ export function useProgress<S extends "overview" | "strength" | "lab">(segment: 
 
 /** Where each tile drills to, and the web's explanation behind its "i" (web progress/sections.tsx). */
 const TILE: Record<string, { go?: string; info: string[] }> = {
-  hard_sets_7d: { go: "volume", info: ["Working sets at your hard-set RIR or closer, plus sets with no RIR logged, compared with the 7 days before. Warm-ups never count."] },
-  sessions_7d: { info: ["Sessions logged in the last 7 days, compared with the 7 before."] },
-  lifts_progressing: { go: "strength", info: ["A best guess per lift, with a confidence percentage that rises as you log more sessions of each lift."] },
-  rir_logged: { go: "effort", info: ["Share of working sets in this scope that have an RIR logged."] },
+  hard_sets_7d: { go: "volume", info: ["Sets that were close to your limit, plus sets with no reps left logged, compared with the 7 days before. Warm-ups never count."] },
+  sessions_7d: { info: ["Workouts logged in the last 7 days, compared with the 7 before."] },
+  lifts_progressing: { go: "strength", info: ["A best guess per lift, with a confidence percentage that rises as you log more workouts with each lift."] },
+  rir_logged: { go: "effort", info: ["How many of your sets have reps left filled in."] },
   bodyweight: { go: "body", info: ["Mean of your weigh-ins in the last 7 days, with the weekly rate of change. The average needs 4 weigh-ins."] },
-  streak_weeks: { go: "lab", info: ["Consecutive weeks (Sunday start) with at least one session."] },
+  streak_weeks: { go: "lab", info: ["Consecutive weeks (Sunday start) with at least one workout."] },
 };
 
 export function Tiles({ range, go }: { range: ProgressRange; go: (s: string) => void }) {
@@ -79,24 +79,24 @@ export function Strength({ range }: { range: ProgressRange }) {
   const units = useEngine("today.get", {}).data?.units;
   const [why, setWhy] = useState<{ name: string; id: string; v: LiftVerdict } | null>(null);
   if (!data || !units) return null;
-  if (!data.lifts.length) return <EmptyState title="No lifts in this range" body="Log a weighted exercise twice to see its first strength read." />;
+  if (!data.lifts.length) return <EmptyState title="No lifts in this time" body="Log a weighted exercise twice to see how it is going." />;
   return (
     <>
       <Card padded={false} style={{ paddingHorizontal: 16 }}>
         {data.lifts.map((l) => (
-          <SparkRow key={l.exerciseId} title={l.name} sub={l.bestE1rmKg == null ? "needs 10 or fewer total reps" : l.stalled ? "stalled" : "best e1RM"} points={values(l.series)}
+          <SparkRow key={l.exerciseId} title={l.name} sub={l.bestE1rmKg == null ? "needs a set of 10 reps or fewer" : l.stalled ? "stalled" : "estimated max"} points={values(l.series)}
             value={`${fmtWeight(l.bestE1rmKg, units.weight)} ${units.weight}`} delta={l.deltaKg != null ? <DeltaChip delta={l.deltaKg} noise={1} unit={` ${units.weight}`} basis="over range" /> : undefined}
             glyph={l.verdict?.scorePct != null ? <ConfidencePill pct={l.verdict.scorePct} low={l.verdict.scoreLevel === "low"} onPress={() => setWhy({ name: l.name, id: l.exerciseId, v: l.verdict! })} /> : undefined}
             onPress={() => router.push(`/exercises/${l.exerciseId}` as never)} />
         ))}
       </Card>
       <Sheet visible={why != null} onClose={() => setWhy(null)} title={why ? `How sure is this about ${why.name}?` : ""}>
-        {why ? <View testID="evidence-sheet" style={{ gap: 10 }}>
+        {why ? <View testID="evidence-sheet" style={{ gap: 12 }}>
           <Text>{why.v.word}: {why.v.scorePct}% confident{why.v.scoreLevel === "low" ? ", so take it as a first guess" : ""}.</Text>
           {why.v.scoreBasis ? <Text tone="secondary">{why.v.scoreBasis}</Text> : null}
-          {why.v.scoreRaise ? <><Text variant="label" tone="secondary" weight="semibold">WHAT WOULD RAISE IT</Text><Text>{why.v.scoreRaise}</Text></> : null}
+          {why.v.scoreRaise ? <><Text variant="label" tone="secondary" weight="semibold">What would raise it</Text><Text>{why.v.scoreRaise}</Text></> : null}
           {why.v.scoreFormula ? <Text variant="caption" tone="secondary">{why.v.scoreFormula}</Text> : null}
-          <Text variant="caption" tone="secondary">An e1RM with RIR is an estimate, about ±1 rep. The percentage is a statistic on your own data, not a promise. A change under 10% reads as normal swing.</Text>
+          <Text variant="caption" tone="secondary">Estimated max is the most you could probably lift once. It is worked out from your sets, give or take 1 rep. The percentage is a statistic on your own data, not a promise. A change under 10% reads as normal swing.</Text>
         </View> : null}
         <Button label="Close" kind="ghost" onPress={() => setWhy(null)} />
       </Sheet>
@@ -108,8 +108,7 @@ function ConfidencePill({ pct, low, onPress }: { pct: number; low: boolean; onPr
   const { c } = useTheme();
   if (!onPress) return <View style={{ minHeight: 24, paddingHorizontal: 8, justifyContent: "center", borderRadius: radius.xs, backgroundColor: low ? c.attnSoft : c.accentSoft }}><Text variant="caption" weight="semibold" accessibilityLabel={`${pct}% confident`} style={{ color: low ? c.attn : c.accentText, fontVariant: ["tabular-nums"] }}>{pct}%</Text></View>;
   return (
-    <Pressable testID="confidence-badge" accessibilityRole="button" accessibilityLabel={`${pct}% confident${low ? ", tentative" : ""}. Tap for evidence.`} onPress={onPress} hitSlop={6}
-      style={{ minHeight: 24, paddingHorizontal: 8, justifyContent: "center", borderRadius: radius.xs, backgroundColor: low ? c.attnSoft : c.accentSoft }}>
+    <Pressable testID="confidence-badge" accessibilityRole="button" accessibilityLabel={`${pct}% confident${low ? ", tentative" : ""}. Tap for evidence.`} onPress={onPress} style={{ minHeight: 44, minWidth: 48, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, backgroundColor: low ? c.attnSoft : c.accentSoft }}>
       <Text variant="caption" weight="semibold" style={{ color: low ? c.attn : c.accentText, fontVariant: ["tabular-nums"] }}>{pct}%</Text>
     </Pressable>
   );
@@ -143,7 +142,7 @@ export function Volume({ range }: { range: ProgressRange }) {
         data.muscleSets.length === 0 ? <EmptyState title="No hard sets in the last 7 days" body="Working sets count. Warm-ups never do." /> :
         <Card padded={false} style={{ paddingHorizontal: 16 }}>
           {data.muscleSets.map((m) => (
-            <Pressable key={m.muscle} accessibilityRole="button" accessibilityLabel={`${name(m.label)} ${fmtSets(m.sets)} sets, ${m.band}`} onPress={() => setOpen(m.muscle)} style={{ minHeight: 56, justifyContent: "center", gap: 6, paddingVertical: 8 }}>
+            <Pressable key={m.muscle} accessibilityRole="button" accessibilityLabel={`${name(m.label)} ${fmtSets(m.sets)} sets, ${m.band}`} onPress={() => setOpen(m.muscle)} style={{ minHeight: 56, justifyContent: "center", gap: 8, paddingVertical: 8 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                 <Text variant="bodyStrong">{name(m.label)}</Text>
                 <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{fmtSets(m.sets)} sets</Text>
@@ -156,13 +155,13 @@ export function Volume({ range }: { range: ProgressRange }) {
         </Card>
       )}
       <Sheet visible={note} onClose={() => setNote(false)} title="Sets not fully counted">
-        {data.notCounted && data.notCounted.noRirSets > 0 ? <Text>{Math.round(data.notCounted.noRirSets)} sets without RIR counted as hard.</Text> : null}
+        {data.notCounted && data.notCounted.noRirSets > 0 ? <Text>{Math.round(data.notCounted.noRirSets)} sets had no reps left filled in, so they count as hard.</Text> : null}
         {data.notCounted && data.notCounted.unmapped > 0 ? <Text>{Math.round(data.notCounted.unmapped)} sets on exercises with no muscle map are not shown.</Text> : null}
         <Button label="Close" kind="ghost" onPress={() => setNote(false)} />
       </Sheet>
       <Sheet visible={sel != null} onClose={() => setOpen(null)} title={sel ? name(sel.label) : ""}>
         {sel ? <>
-          <Text>{fmtSets(sel.sets)} hard sets in this window.</Text>
+          <Text>{fmtSets(sel.sets)} hard sets in this time.</Text>
           {sel.target ? <Text tone="secondary">Target band {sel.target[0]} to {sel.target[1]} sets a week. {sel.band === "low" ? "Below the band." : sel.band === "high" ? "Above the band." : "Inside the band."} A starting range, not a target.</Text> : null}
         </> : null}
         <Button label="Close" kind="ghost" onPress={() => setOpen(null)} />
@@ -178,16 +177,16 @@ export function Effort({ range }: { range: ProgressRange }) {
   const cov = o?.rirCoverage;
   return (
     <View style={{ gap: 12 }}>
-      <Text tone="secondary" testID="effort-coverage">{cov?.coverage == null ? "No working sets in this range." : `RIR logged on ${Math.round(cov.coverage * 100)}% of ${cov.n} working sets`}</Text>
-      {data.lifts.length === 0 ? <EmptyState title="Nothing to show" body="Log RIR on working sets and it appears here per lift." /> : (
+      <Text tone="secondary" testID="effort-coverage">{cov?.coverage == null ? "No sets in this time." : `You filled in reps left on ${Math.round(cov.coverage * 100)}% of ${cov.n} sets`}</Text>
+      {data.lifts.length === 0 ? <EmptyState title="Nothing to show" body="Fill in Reps left when you log a set and it shows here." /> : (
         <Card padded={false} style={{ paddingHorizontal: 16 }}>
           {data.lifts.map((l) => (
-            <Row key={l.exerciseId} title={l.name} sub="Last set RIR, oldest to newest" right={
+            <Row key={l.exerciseId} title={l.name} sub="Reps left on the last set, oldest first" right={
               <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{(l.lastRirs ?? []).map((x) => (x == null ? "–" : String(Math.round(x * 10) / 10))).join("  ") || "–"}</Text>} />
           ))}
         </Card>
       )}
-      <Text variant="caption" tone="secondary">RIR is an estimate, about ±1 rep. "–" means not logged.</Text>
+      <Text variant="caption" tone="secondary">Reps left is your own guess, give or take 1. "–" means not logged.</Text>
     </View>
   );
 }
@@ -298,7 +297,7 @@ function ConditionDetail({ f }: { f: Finding }) {
   const isCond = f.kind === "condition" && d.highMean != null && d.lowMean != null;
   const max = Math.max(d.highMean ?? 0, d.lowMean ?? 0, 1);
   return (
-    <View testID="findings-sheet" style={{ gap: 10 }}>
+    <View testID="findings-sheet" style={{ gap: 12 }}>
       <Text>{f.body}</Text>
       {isCond ? (
         <View testID="lab-condition-detail" style={{ gap: 8 }}>

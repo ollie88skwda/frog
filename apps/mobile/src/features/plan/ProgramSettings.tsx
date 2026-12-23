@@ -35,7 +35,7 @@ export function ProgramSettingsSheet({ visible, program, onClose }: { visible: b
           </ScrollView>
         ) : <Text tone="secondary">This program was saved from the catalog. Edit its routines in the Plan tab, or remove it below.</Text>}
         <View style={{ gap: 8 }}>
-          {generated ? <Button testID="program-settings-save" label="Save settings" kind="ink" full onPress={save} /> : null}
+          {generated ? <Button testID="program-settings-save" label="Save settings" kind="fern" full onPress={save} /> : null}
           {generated ? <Button testID="regenerate-btn" label="Regenerate program" kind="ghost" full onPress={() => setConfirm("regen")} /> : null}
           <Button testID="remove-program-btn" label="Remove program" kind="ghost" full onPress={() => setConfirm("remove")} />
         </View>

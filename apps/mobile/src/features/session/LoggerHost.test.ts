@@ -135,7 +135,6 @@ const render = (b: object) => {
         compact: false,
         apply: { n: 0, values: {} },
         topSet: false,
-        onNow: noop,
         onLogged: noop,
         onSaved: noop,
         onDeleted: noop,

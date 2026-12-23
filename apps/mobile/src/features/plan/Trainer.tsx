@@ -199,7 +199,7 @@ function ProgressReport({ r, u }: { r: TrainerReport; u: "kg" | "lb" }) {
       </>) : null}
       {r.exerciseFlags.length ? (<>
         <Text variant="label" tone="secondary">Exercise progression</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {r.exerciseFlags.map((f) => <Pill key={f.exerciseId} label={`${f.name} · ${f.status === "no_data" ? "no data" : f.status}`} tone={flagTone(f.status)} />)}
         </View>
       </>) : null}

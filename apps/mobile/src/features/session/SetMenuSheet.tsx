@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ScrollView, Switch, View } from "react-native";
 import { Trash } from "phosphor-react-native";
 import { useCall, type Json, type LoggedSet, type Metric, type SessionBlockView, type SessionView, type SetType, type WeightUnit } from "../../engine";
-import { useTheme } from "../../theme";
+import { edge, radius, useTheme } from "../../theme";
 import { Chip, Sheet, Text, TextField, useToast } from "../../ui";
 import { errMsg, Label, Row, ValueRow, Wrap } from "./sheetParts";
 
@@ -36,7 +36,7 @@ export function SetMenuSheet({ visible, set, block, view, unit, onClose, onDelet
   const metricRow = (m: Metric) => {
     const v = mv[m.id];
     if (m.type === "checkbox") return (
-      <View key={m.id} style={{ minHeight: 52, paddingHorizontal: 14, borderRadius: 12, flexDirection: "row", alignItems: "center", backgroundColor: c.subtle }}>
+      <View key={m.id} style={{ minHeight: 56, paddingHorizontal: 16, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, flexDirection: "row", alignItems: "center", backgroundColor: c.surface }}>
         <Text style={{ flex: 1 }}>{m.name}</Text>
         <Switch accessibilityLabel={m.name} value={v === true} onValueChange={(x) => setMetric(m.id, x)} trackColor={{ true: c.accent, false: c.field }} />
       </View>
@@ -51,21 +51,21 @@ export function SetMenuSheet({ visible, set, block, view, unit, onClose, onDelet
     <Sheet visible={visible} onClose={onClose} title={`Set ${set.setNo + 1}`}>
       <ScrollView testID="session-set-menu" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={{ gap: 12 }}>
-          <Label>TYPE</Label>
+          <Label>Type</Label>
           <Wrap>{TYPES.map((t) => <Chip key={t.v} label={t.label} selected={cur.setType === t.v} onPress={() => patch({ setType: t.v })} />)}</Wrap>
-          <Label>SIDES</Label>
+          <Label>Side</Label>
           <Wrap>
             <Chip label="Both" selected={cur.side == null} onPress={() => patch({ side: null })} />
-            <Chip label="Mark as Left" selected={cur.side === "left"} onPress={() => patch({ side: "left" })} />
-            <Chip label="Mark as Right" selected={cur.side === "right"} onPress={() => patch({ side: "right" })} />
+            <Chip label="Left" selected={cur.side === "left"} onPress={() => patch({ side: "left" })} />
+            <Chip label="Right" selected={cur.side === "right"} onPress={() => patch({ side: "right" })} />
           </Wrap>
-          <TextField testID="set-note" label="NOTE" value={note} onChangeText={setNote} onEndEditing={() => patch({ note: note.trim() || null })} />
-          <Label>RPE</Label>
+          <TextField testID="set-note" label="Note" value={note} onChangeText={setNote} onEndEditing={() => patch({ note: note.trim() || null })} />
+          <Label>Effort out of 10 (RPE)</Label>
           <Wrap>
             {RPES.map((r) => <Chip key={r} label={String(r)} selected={cur.rpe === r} onPress={() => patch({ rpe: cur.rpe === r ? null : r })} />)}
           </Wrap>
-          {metrics.length ? <View style={{ gap: 8 }}><Label>MORE FIELDS</Label>{metrics.map(metricRow)}</View> : null}
-          <Row testID="set-delete" icon={Trash} danger label={confirm ? "Delete? tap again" : "Delete set"} onPress={del} />
+          {metrics.length ? <View style={{ gap: 8 }}><Label>What you track</Label>{metrics.map(metricRow)}</View> : null}
+          <Row testID="set-delete" icon={Trash} danger label={confirm ? "Tap again to delete" : "Delete set"} onPress={del} />
         </View>
       </ScrollView>
     </Sheet>

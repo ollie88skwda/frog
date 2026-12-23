@@ -24,13 +24,13 @@ import { Field, LinkButton, Section, SegBar, Switch2, SubPage } from "./ui";
 import { useVoice, type Register } from "./voice";
 
 const COACH_TOGGLES: { label: string; ids: string[]; rule: string }[] = [
-  { label: "Load progression", ids: ["C2c-progress", "C2c-overshoot"], rule: "C2c" },
-  { label: "Stall check", ids: ["C2c-stall", "C2", "C3"], rule: "C2" },
-  { label: "Missed-target notes", ids: ["C1"], rule: "C1" },
-  { label: "Rep-target drift", ids: ["C4", "C5", "C4/C5"], rule: "C4" },
+  { label: "When to go heavier", ids: ["C2c-progress", "C2c-overshoot"], rule: "C2c" },
+  { label: "When a lift is stuck", ids: ["C2c-stall", "C2", "C3"], rule: "C2" },
+  { label: "When you miss a goal", ids: ["C1"], rule: "C1" },
+  { label: "Too many or too few reps", ids: ["C4", "C5", "C4/C5"], rule: "C4" },
   { label: "Readiness", ids: ["C7", "C9b", "C9d", "C10"], rule: "C7" },
-  { label: "Deload and restart", ids: ["C14", "C15"], rule: "C14" },
-  { label: "Weekly volume band", ids: ["C11", "C12"], rule: "C11" },
+  { label: "Easy weeks and coming back", ids: ["C14", "C15"], rule: "C14" },
+  { label: "Sets per muscle each week", ids: ["C11", "C12"], rule: "C11" },
   { label: "Pre-workout carbs", ids: ["C19"], rule: "C19" },
 ];
 
@@ -182,7 +182,7 @@ function WorkoutsSection() {
       </Field>
       <Switch2 testID="warmups-stats" label="Count warm-ups in stats" value={prefs.includeWarmupsInStats} onChange={(v) => safe(() => update({ includeWarmupsInStats: v }))} />
       <Switch2 testID="smart-scroll" label="Smart superset scrolling" value={smart} onChange={setSmart} />
-      <Switch2 testID="live-pr" label="Live PR banner" value={livePr} onChange={setLivePr} />
+      <Switch2 testID="live-pr" label="Show new records while training" value={livePr} onChange={setLivePr} />
       <Switch2 testID="keep-awake" label="Keep screen awake" sub="While a workout is open." value={awake} onChange={setAwake} />
       <WarmupEditor />
     </Section>

@@ -36,7 +36,7 @@ export function WarmupSheet({ visible, block, view, unit, onClose, onApply }: { 
         <TextField testID="warmup-weight" label={`Working weight (${unit})`} value={text} onChangeText={setText} keyboardType="decimal-pad" />
         <View style={{ gap: 4 }}>
           {ramp.map((s, i) => (
-            <View key={i} style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: c.subtle, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <View key={i} style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: radius.md, backgroundColor: c.subtle, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text>{fmtNum(kgToUnit(s.weightKg, unit))} {unit} × {fmtNum(s.reps)}</Text>
               <Text variant="label" tone="secondary">{workKg ? `${Math.round((s.weightKg / workKg) * 100)}%` : ""}</Text>
             </View>

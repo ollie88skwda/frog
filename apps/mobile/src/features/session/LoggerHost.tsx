@@ -6,11 +6,10 @@ import { View } from "react-native";
 import { useCall, type EngineError, type LoggedSet, type SessionBlockView, type SessionView, type SetLogResult } from "../../engine";
 import { Logger, type FieldKey, type LoggerState, type LoggerValues } from "../logger";
 import { loadDrafts, saveDrafts, type Draft, type Drafts } from "./draft";
-import { compareToLast } from "./routineDiff";
 import { Button, Sheet, TextField, TextScaleCap } from "../../ui";
-import { baseValues, fieldsOf, groupSets, mToDist, nextSide, planRir, rirOf, setInput, valuesOfSet, validate, workDone, type WarmSet } from "./model";
+import { baseValues, fieldsOf, groupSets, nextSide, planRir, rirOf, setInput, valuesOfSet, validate, workDone, type WarmSet } from "./model";
 import { mark, markLogStart } from "./perf";
-import { blockUnit, kgToUnit } from "./units";
+import { blockUnit } from "./units";
 import { PREF, usePref } from "../settings/device-prefs";
 
 export type Logged = { result: SetLogResult; setId: string; warm: boolean; side: "left" | "right" | null; text: string };
@@ -19,8 +18,9 @@ export type Logged = { result: SetLogResult; setId: string; warm: boolean; side:
  * Owns the unlogged values (draft), so dragging the ruler re-renders only this subtree, never the page.
  * Log mode: values = engine prefill + draft. Edit mode: values = the tapped set; Save = set.update.
  */
-export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, onLogged, onSaved, onDeleted, onExitEdit, onTouch, onError, onMenu, apply, getRestSec, onNow, topSet }: {
-  onNow: () => void; topSet: boolean;
+export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, onLogged, onSaved, onDeleted, onExitEdit, onTouch, onError, onMenu, apply, getRestSec, extra }: {
+  /** every planned set is in: logging more is the quiet choice, the next lift the loud one. */
+  extra?: boolean;
   view: SessionView; block: SessionBlockView; edit: LoggedSet | null; warmHead: WarmSet | null; bottomInset: number; compact: boolean;
   onLogged: (l: Logged) => void; onSaved: () => void; onDeleted: (set: LoggedSet) => void; onExitEdit: () => void; onTouch: () => void;
   onError: (e: { message: string; retry: () => void } | null) => void; onMenu: (s: LoggedSet) => void;
@@ -127,21 +127,13 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
   };
 
   const w = warm;
-  const setLabel = edit ? `Edit set ${edit.setNo + 1}${edit.side ? ` · ${edit.side === "left" ? "L" : "R"}` : ""}` : w ? `Warm-up ${groupSets(blk.sets).filter((g) => g.warm).length + 1}` : `Set ${workDone(blk) + (side != null && side !== firstSide ? 0 : 1)}`;
+  const setLabel = edit ? `Fix set ${edit.setNo + 1}${edit.side ? ` · ${edit.side}` : ""}` : w ? `Warm-up ${groupSets(blk.sets).filter((g) => g.warm).length + 1}` : `Set ${workDone(blk) + (side != null && side !== firstSide ? 0 : 1)}`;
   const rirP = (() => { const p = planRir(blk, workDone(blk)); return p ? p : null; })();
-  const workNo = workDone(blk) + (side != null && side !== firstSide ? 0 : 1);
-  const ghost = warm || edit ? null : blk.ghost[Math.max(0, Math.min(workNo - 1, blk.ghost.length - 1))] ?? null;
-  const cmp = (cur: number | null | undefined, last: number | null | undefined, u: string) => compareToLast(cur ?? null, last ?? null, u);
-  const compare = warm || edit ? undefined : {
-    weight: cmp(values.weight, kgToUnit(ghost?.weightKg ?? null, unit), unit), reps: cmp(values.reps, ghost?.reps, ""),
-    time: cmp(values.time, ghost?.durationSec, "s"), distance: cmp(values.distance, mToDist(ghost?.distanceM ?? null, du), du),
-  };
   return (
     <>
     <TextScaleCap value={1.2}>
     <Logger
-      setNumber={edit ? edit.setNo + 1 : workNo} topSet={topSet && !edit} note={edit ? edit.note ?? "" : note} compare={compare}
-      onNow={onNow} onNote={() => (edit ? onMenu(edit) : setNoteOpen(true))}
+      extra={extra && !edit} note={edit ? edit.note ?? "" : note} onNote={() => setNoteOpen(true)}
       exercise={blk.exercise.name} setLabel={setLabel} side={side === "left" ? "Left" : side === "right" ? "Right" : undefined}
       kind={w ? "warmup" : fields.includes("time") && !fields.includes("reps") ? "timed" : fields.includes("distance") ? "distance" : "work"}
       fields={fields} values={values} unit={unit} distanceUnit={du} rirSource={edit ? null : blk.prefill.rirSource ?? null} rirPlan={rirP}
@@ -158,7 +150,7 @@ export function LoggerHost({ view, block, edit, warmHead, bottomInset, compact, 
     </TextScaleCap>
     <Sheet visible={noteOpen} onClose={() => setNoteOpen(false)} title={`Note for ${setLabel.toLowerCase()}`}>
       <View style={{ gap: 12 }}>
-        <TextField testID="session-set-note-input" label="NOTE" value={note} onChangeText={putNote} autoFocus returnKeyType="done" onSubmitEditing={() => setNoteOpen(false)} />
+        <TextField testID="session-set-note-input" label="Note" value={note} onChangeText={putNote} autoFocus returnKeyType="done" onSubmitEditing={() => setNoteOpen(false)} />
         <Button testID="session-set-note-done" label="Done" kind="fern" full onPress={() => setNoteOpen(false)} />
       </View>
     </Sheet>

@@ -31,12 +31,11 @@ export function Header({
         backgroundColor: c.bg,
         paddingTop: top + 4,
         paddingBottom: 4,
-        paddingLeft: onBack ? 8 : 20,
-        paddingRight: 12,
+        paddingHorizontal: 20,
         minHeight: top + 56,
         flexDirection: "row",
         alignItems: "center",
-        gap: 4,
+        gap: 12,
       }}
     >
       {onBack ? (
@@ -60,13 +59,13 @@ export function Header({
             variant="label"
             tone="secondary"
             weight="regular"
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {subtitle}
           </Text>
         ) : null}
       </View>
-      {right}
+      {right ? <View style={{ flexDirection: "row", gap: 8 }}>{right}</View> : null}
     </View>
   );
 }

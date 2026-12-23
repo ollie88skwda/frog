@@ -25,7 +25,7 @@ export function DetailsSheet({ visible, view, paused, onTogglePause, onClose }: 
     const v = (s.conditionValues ?? {})[d.metricId];
     const label = d.unit ? `${d.name} (${d.unit})` : d.name;
     if (d.type === "checkbox") return (
-      <View key={d.metricId} style={{ minHeight: 52, paddingHorizontal: 14, borderRadius: 12, flexDirection: "row", alignItems: "center", backgroundColor: c.subtle }}>
+      <View key={d.metricId} style={{ minHeight: 52, paddingHorizontal: 16, borderRadius: 12, flexDirection: "row", alignItems: "center", backgroundColor: c.subtle }}>
         <Text style={{ flex: 1 }}>{d.name}</Text>
         <Switch accessibilityLabel={d.name} value={v === true} onValueChange={(x) => cond(d.metricId, x)} trackColor={{ true: c.accent, false: c.field }} />
       </View>

@@ -85,7 +85,7 @@ export function Review({ draft, onDraftChange, onCancel, onDone }: {
         {draft.unitDetected ? (
           <Text variant="label" tone="secondary">{`Weights in ${draft.unit} · read from ${draft.source === "text" ? "text" : "file"}`}</Text>
         ) : (
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: 8 }}>
             <Text variant="label" tone="secondary">Weights are in (guessed)</Text>
             <Segmented value={draft.unit} onChange={(u: WeightUnit) => onDraftChange(setDraftUnit(draft, u))} options={[{ value: "kg", label: "kg" }, { value: "lb", label: "lb" }]} />
           </View>
@@ -99,7 +99,7 @@ export function Review({ draft, onDraftChange, onCancel, onDone }: {
           <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Include ${s.title || dateText(s.startedAt)}`}
             onPress={() => toggle(s.id)} testID="review-session-include"
             style={{ minHeight: 56, padding: 12, borderRadius: radius.lg, backgroundColor: c.subtle, opacity: on ? 1 : 0.55, gap: 4 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               <Chip label={on ? "Included" : "Skipped"} selected={on} onPress={() => toggle(s.id)} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong" numberOfLines={1}>{s.title || dateText(s.startedAt)}</Text>

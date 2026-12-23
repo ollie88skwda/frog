@@ -4,7 +4,7 @@ import { CaretDown, CaretUp, MagnifyingGlass, Star } from "phosphor-react-native
 import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { FlatList, Keyboard, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useEngine, type ExerciseListFilter, type ExerciseListItem } from "../../engine";
-import { TAB_BAR_CLEAR, fontFamily, radius, useTheme } from "../../theme";
+import { edge, fontFamily, radius, TAB_BAR_CLEAR, useTheme } from "../../theme";
 import { Button, Chip, EmptyState, Sheet, Text, TextField, useToast } from "../../ui";
 import { useCall } from "../../engine";
 import { InfoTip } from "../lessons/InfoTip";
@@ -72,7 +72,7 @@ export function FilterBar({ f, searchID = "library-search", autoFocus, tip }: { 
         <Chip label="Custom" selected={f.customOnly} onPress={() => f.setCustom(!f.customOnly)} />
       </ScrollView>
       {panel === "muscle" ? (
-        <View testID="filter-muscle" style={{ gap: 12, padding: 12, borderRadius: radius.lg, backgroundColor: c.surface }}>
+        <View testID="filter-muscle" style={{ gap: 12, padding: 12, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.surface }}>
           <View style={wrap}>
             {REGIONS.map((r) => <Chip key={r.key} label={r.label} selected={f.region === r.key} onPress={() => { const on = f.region === r.key; f.setRegion(on ? null : r.key); f.setMuscle(null); }} />)}
           </View>
@@ -85,7 +85,7 @@ export function FilterBar({ f, searchID = "library-search", autoFocus, tip }: { 
         </View>
       ) : null}
       {panel === "equipment" ? (
-        <View testID="filter-equipment" style={{ ...wrap, padding: 12, borderRadius: radius.lg, backgroundColor: c.surface }}>
+        <View testID="filter-equipment" style={{ ...wrap, padding: 12, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.surface }}>
           {EQUIPMENT.map((e) => <Chip key={e.key} label={e.label} selected={f.equipment === e.key} onPress={() => { f.setEquipment(f.equipment === e.key ? null : e.key); setPanel(null); }} />)}
         </View>
       ) : null}
@@ -176,7 +176,7 @@ function BulkAddSheet({ visible, onClose, existing }: { visible: boolean; onClos
       <View testID="bulk-add-sheet" style={{ gap: 12 }}>
         <TextField testID="bulk-add-text" label="One exercise per line" value={text} onChangeText={setText} multiline style={{ minHeight: 140, textAlignVertical: "top" }} autoCorrect={false} />
         {dups.length ? <Text variant="label" tone="attn">{dups.length} already in your library and will be skipped: {dups.slice(0, 3).join(", ")}{dups.length > 3 ? "…" : ""}</Text> : null}
-        <Button testID="bulk-add-confirm" label={`Add ${names.length - dups.length}`} kind="ink" full disabled={names.length - dups.length <= 0} onPress={add} />
+        <Button testID="bulk-add-confirm" label={`Add ${names.length - dups.length}`} kind="fern" full disabled={names.length - dups.length <= 0} onPress={add} />
       </View>
     </Sheet>
   );

@@ -35,7 +35,7 @@ export function MachineAttachSheet({ visible, title, currentId, onClose, onAttac
         </ScrollView>
         {catalog.map((e) => <MenuRow key={e.id} testID={`machine-catalog-${e.id}`} label={e.model} sub={`${e.brand} · ${e.category}`} onPress={() => create(e.model, e.brand, e.id)} />)}
       </ScrollView>
-      <View>{q.trim() ? <Button testID="machine-create" label={`Add "${q.trim()}"`} kind="ink" onPress={() => create(q.trim(), null, null)} /> : null}</View>
+      <View>{q.trim() ? <Button testID="machine-create" label={`Add "${q.trim()}"`} kind="fern" onPress={() => create(q.trim(), null, null)} /> : null}</View>
     </Sheet>
   );
 }

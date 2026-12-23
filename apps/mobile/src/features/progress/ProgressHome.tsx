@@ -258,7 +258,7 @@ export function ProgressHome() {
               <NavItem
                 testID="progress-segment-effort"
                 icon={Gauge}
-                title="Effort (RIR)"
+                title="Effort"
                 onPress={() => open("effort")}
               />
               <NavItem

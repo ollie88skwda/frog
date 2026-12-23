@@ -14,13 +14,16 @@ export function compareToLast(current: number | null, last: number | null, unitT
   return delta > 0 ? { text: `▲ +${Math.abs(delta)}${suffix} on last`, state: "up" } : { text: `▼ −${Math.abs(delta)}${suffix} on last`, state: "down" };
 }
 
-/** "Beat last time" only when something went up and nothing went down: more reps at a lighter weight is not a win. */
+/** "+5 kg on last time", only when something went up and nothing went down: more reps at a lighter weight is not a win. */
 export function beatText(parts: Comparison[]): string | null {
   const up = parts.filter((x) => x.state === "up");
-  return up.length && !parts.some((x) => x.state === "down") ? `${up.map((x) => x.text).join(" · ")} · beat last time` : null;
+  return up.length && !parts.some((x) => x.state === "down") ? `▲ ${up.map((x) => x.text.replace("▲ ", "").replace(" on last", "")).join(" and ")} on last time` : null;
 }
 
 const working = (b: SessionBlockView) => groupSets(b.sets).filter((g) => !g.warm);
+
+/** A private copy (sides, setup notes) has another id but the same name: that is not a swap. */
+const isSwapped = (t: RoutineDetail["exercises"][number], b: SessionBlockView) => t.exerciseId !== b.exercise.id && t.exerciseName !== b.exercise.name;
 
 export function templateChanges(blocks: SessionBlockView[], detail: RoutineDetail | null): string[] {
   if (!detail) return [];
@@ -35,6 +38,7 @@ export function templateChanges(blocks: SessionBlockView[], detail: RoutineDetai
   for (const b of blocks) {
     const t = b.routineExerciseId ? byId.get(b.routineExerciseId) : undefined;
     if (!t) continue;
+    if (isSwapped(t, b)) out.push(`Swapped ${t.exerciseName} for ${b.exercise.name}`);
     const groups = working(b);
     const targets = t.sets.filter((s) => s.setType !== "warmup");
     if (groups.length > targets.length) out.push(`${b.exercise.name}: ${groups.length} sets instead of ${targets.length}`);
@@ -61,7 +65,7 @@ export function structureInput(blocks: SessionBlockView[], detail: RoutineDetail
       const targets = (t?.sets ?? []).filter((s) => s.setType !== "warmup");
       const done = working(b);
       const first = Math.min(...(t?.sets ?? []).map((x) => x.setNo), 1) > 0 && t?.sets.length ? 1 : 0; // generated programs count from 1
-      const swapped = t != null && t.exerciseId !== b.exercise.id && t.exerciseName !== b.exercise.name;
+      const swapped = t != null && isSwapped(t, b);
       const keep = (x: typeof targets[number], n: number) => ({ ...plannedSet(x, first + n), ...(swapped ? { targetWeightKg: null } : {}) }); // another lift's weight says nothing about this one
       return {
         exerciseId: b.exercise.id, orderIndex: i, supersetGroup: t?.supersetGroup ?? null, restSec: t?.restSec ?? null, note: t?.note ?? null, repClass: t?.repClass ?? null,

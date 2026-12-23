@@ -66,7 +66,7 @@ export function MonthlyBody({ month, units }: { month: string; units: "kg" | "lb
           <Big label="Workouts" value={String(r.sessions)} />
           <Big label="Sets" value={String(r.sets)} />
           <Big label="Volume" value={fmtVolume(r.volumeKg, units)} />
-          <Big testID="monthly-pr-count" label="PRs" value={String(r.prCount)} />
+          <Big testID="monthly-pr-count" label="Records" value={String(r.prCount)} />
         </View>
         {/* The other narrative lines repeat the numbers above. */}
         {r.narrative.filter((n) => n.startsWith("most trained")).map((n) => <Text key={n} tone="secondary">{n[0]!.toUpperCase() + n.slice(1)}</Text>)}
@@ -125,7 +125,7 @@ export function YearBody({ year, units }: { year: number; units: "kg" | "lb" }) 
           <Big label="Hours trained" value={String(Math.round(r.hoursTrained))} />
           <Big label="Volume" value={fmtVolume(r.volumeKg, units)} />
           <Big label="Sets" value={String(r.sets)} />
-          <Big label="PRs" value={String(r.prCount)} />
+          <Big label="Records" value={String(r.prCount)} />
         </View>
       </Slide>
       <Slide title="Most productive month" testID="year-top-month">

@@ -52,13 +52,17 @@ export function setText(g: SetGroup, unit: WeightUnit, du: "km" | "mi", type: st
   if (g.sets.length > 1 || g.sets[0]!.side) return g.sets.map((s) => `${s.side === "right" ? "R" : "L"} ${one(s)}`).join(" · ");
   return one(g.sets[0]!);
 }
-export const rirText = (g: SetGroup) => { const r = rirOf(g.sets[g.sets.length - 1]!); return r == null || g.warm ? "" : `RIR ${r}`; };
+export const rirText = (g: SetGroup) => { const r = rirOf(g.sets[g.sets.length - 1]!); return r == null || g.warm ? "" : repsLeft(r); };
+/** RIR in plain words. */
+export const repsLeft = (r: number) => (r === 0 ? "no reps left" : `${r}${r >= 5 ? "+" : ""} ${r === 1 ? "rep" : "reps"} left`);
+/** Engine record names (shared with the web) in the words the phone uses. */
+export const recordName = (label: string) => label.replace("Best 1RM (est.)", "Best estimated max").replace(/\b1RM\b/g, "max");
 
 export function planText(b: SessionBlockView, workDone: number): string | null {
   const p = b.planned.filter((x) => x.setType !== "warmup")[workDone] ?? b.planned[b.planned.length - 1];
   const min = p?.repsMin ?? b.snapshot.plannedRepsMin, max = p?.repsMax ?? b.snapshot.plannedRepsMax;
   if (min == null) return null;
-  return `Plan ${max != null && max !== min ? `${min}–${max}` : min}`;
+  return `Goal: ${max != null && max !== min ? `${min}–${max}` : min} ${(max ?? min) === 1 ? "rep" : "reps"}`;
 }
 export function planRir(b: SessionBlockView, workDone: number): string | null {
   const p = b.planned.filter((x) => x.setType !== "warmup")[workDone];

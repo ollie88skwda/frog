@@ -158,7 +158,7 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
 
   return (
     <Page testID="screen-routine-edit" title={id ? "Edit routine" : "New routine"}
-      footer={<Button testID="routine-save" label={saving ? "Saving…" : "Save routine"} kind="ink" full disabled={saving || !ready || exs.length === 0} onPress={() => save()} />}>
+      footer={<Button testID="routine-save" label={saving ? "Saving…" : "Save routine"} kind="fern" full disabled={saving || !ready || exs.length === 0} onPress={() => save()} />}>
       {loadErr ? <Text testID="routine-detail-status" tone="danger">Couldn't load this routine. Go back and reopen it before editing.</Text> : null}
       <TextField testID="routine-name" label="Routine name" value={name} onChangeText={setName} placeholder="Routine name" returnKeyType="done" />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -178,7 +178,7 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
           <DragList testPrefix="reorder-ex" items={exs.map((e) => ({ key: e.key, e }))} rowHeight={56}
             render={(it) => <Text variant="bodyStrong" numberOfLines={1} style={{ paddingLeft: 12 }}>{it.e.name}</Text>}
             onReorder={(keys) => setExs((l) => keys.map((k) => l.find((x) => x.key === k)!))} />
-          <Button testID="routine-reorder-done" label="Done" kind="ink" onPress={() => setReorder(false)} />
+          <Button testID="routine-reorder-done" label="Done" kind="fern" onPress={() => setReorder(false)} />
         </View>
       ) : null}
       {!reorder ? exs.map((e) => <ExCard key={e.key} noteOpen={!!notes[e.key]} e={e} i={exs.indexOf(e)} u={u} patchSet={patchSet} patchEx={patchEx} onMenu={(m) => setMenu(m)} />) : null}
@@ -262,7 +262,7 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
       <Sheet visible={paste} onClose={() => setPaste(false)} title="Paste workout">
         <TextField testID="routine-paste-textarea" label="One exercise per line, like Bench press 3x8-10" value={pasteText} onChangeText={setPasteText} multiline numberOfLines={6} style={{ minHeight: 140, textAlignVertical: "top" }} autoCorrect={false} />
         {pasteErr ? <Text tone="danger">{pasteErr}</Text> : null}
-        <Button testID="routine-paste-parse-btn" label="Parse" kind="ink" disabled={!pasteText.trim()} onPress={doParse} full />
+        <Button testID="routine-paste-parse-btn" label="Parse" kind="fern" disabled={!pasteText.trim()} onPress={doParse} full />
       </Sheet>
       <Dialog visible={confirmUnmatched} onClose={() => setConfirmUnmatched(false)} title="Save without pasted lines?" body={`${unmatched.length} pasted line${unmatched.length === 1 ? " isn't" : "s aren't"} matched and will be left out.`} confirm="Save anyway" onConfirm={() => save(true)} />
       <MachineAttachSheet visible={!!machineFor} title="Attach a machine" currentId={exs.find((e) => e.key === machineFor)?.machineId ?? null} onClose={() => setMachineFor(null)}
@@ -283,7 +283,7 @@ function setLine(s: DSet, f: ReturnType<typeof fieldsOf>, u: string) {
   const rir = range(s.rirMin, s.rirMax);
   return [
     [load, reps].filter(Boolean).join(" × ") || null, f.duration && s.dur ? s.dur : null, f.distance && s.dist ? `${s.dist} ${u === "lb" ? "mi" : "km"}` : null,
-    f.reps && rir ? `RIR ${rir}` : null, f.reps && s.laterality === "unilateral" ? "per side" : null,
+    f.reps && rir ? `${rir} reps left` : null, f.reps && s.laterality === "unilateral" ? "per side" : null,
   ].filter(Boolean).join(" · ") || "Set targets";
 }
 
@@ -339,7 +339,7 @@ function ExCard({ e, i, u, noteOpen, patchSet, patchEx, onMenu }: { noteOpen: bo
                 {f.distance ? <NumField testID={`routine-ex-${i}-set-${si}-dist`} label={u === "lb" ? "Miles" : "Km"} value={s.dist} onChange={(v) => patchSet(e.key, s.key, { dist: v })} /> : null}
               </View>
               {f.reps ? <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
-                <View style={{ justifyContent: "flex-end", minHeight: 48 }}><View style={{ flexDirection: "row", alignItems: "center" }}><Text variant="caption" tone="secondary">RIR</Text><InfoTip id="rir" /></View></View>
+                <View style={{ justifyContent: "flex-end", minHeight: 48 }}><View style={{ flexDirection: "row", alignItems: "center" }}><Text variant="caption" tone="secondary">Reps left</Text><InfoTip id="rir" /></View></View>
                 <NumField testID={`routine-ex-${i}-set-${si}-rir-min`} label="Min" value={s.rirMin} onChange={(v) => patchSet(e.key, s.key, { rirMin: v })} keyboard="number-pad" />
                 <NumField testID={`routine-ex-${i}-set-${si}-rir-max`} label="Max" value={s.rirMax} onChange={(v) => patchSet(e.key, s.key, { rirMax: v })} keyboard="number-pad" />
               </View> : null}
@@ -364,7 +364,7 @@ function MeterRail({ m, folderName, open, onToggle }: { m: RoutineMeter; folderN
         {open ? <CaretUp size={20} color={c.text2} /> : <CaretDown size={20} color={c.text2} />}
       </Pressable>
       {open ? (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 12, gap: 6 }}>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}>
           {m.rows.slice(0, 12).map((r) => {
             const pct = Math.min(1, r.total / 20);
             const ok = r.total >= 10 && r.total <= 20;
@@ -404,7 +404,7 @@ function ExMenu(p: {
         <Text variant="label" tone="secondary" weight="semibold" style={head}>Set every set to</Text>
         <View style={wrap}>{REP_PRESETS.map((r) => <Chip key={r.label} label={r.label} onPress={done(() => p.reps(r.min, r.max))} />)}</View>
         <View style={[wrap, { marginTop: 4 }]}>{RIR_PRESETS.map((r) => <Chip key={r.label} label={r.label} onPress={done(() => p.rir(r.min, r.max))} />)}</View>
-        <MenuRow testID="menu-topset" label="Top set first" sub="Set 1 at 1 RIR, the rest 2-3" onPress={done(p.topSet)} />
+        <MenuRow testID="menu-topset" label="Top set first" sub="Set 1 with 1 rep left, the rest with 2 or 3" onPress={done(p.topSet)} />
       </> : null}
       <Text variant="label" tone="secondary" weight="semibold" style={head}>Sides in this routine</Text>
       <View style={wrap}>

@@ -51,7 +51,7 @@ function scheduleId(s: BuilderAnswers["schedule"]) {
 }
 const equipId = (e: string[]) => EQUIP.find((p) => p.equipment.length === e.length && p.equipment.every((x) => e.includes(x)))?.id ?? "custom";
 const range = (r: [number, number]) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}-${r[1]}`);
-const rx = (s: PreviewSlot) => `${s.sets} × ${range(s.reps)} · RIR ${range(s.rir)}`;
+const rx = (s: PreviewSlot) => `${s.sets} × ${range(s.reps)} · ${range(s.rir)} reps left`;
 function upsert(list: SlotOverrideInput[], o: SlotOverrideInput) {
   const i = list.findIndex((x) => x.slot === o.slot && (x.session ?? null) === (o.session ?? null));
   if (i < 0) return [...list, o];
@@ -107,8 +107,8 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
     const last = step === STEPS.length - 1;
     return (
       <Page testID="screen-program-builder" title="Build my program" onBack={step > 0 ? () => setStep(step - 1) : undefined}
-        footer={<Button testID="wizard-next" label={last ? "See my program" : "Next"} kind="ink" full onPress={() => setStep(step + 1)} />}>
-        <View accessibilityLabel={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`} style={{ flexDirection: "row", gap: 6 }}>
+        footer={<Button testID="wizard-next" label={last ? "See my program" : "Next"} kind="fern" full onPress={() => setStep(step + 1)} />}>
+        <View accessibilityLabel={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`} style={{ flexDirection: "row", gap: 8 }}>
           {STEPS.map((s, i) => <WizardDot key={s} on={i <= step} />)}
         </View>
         <Wizard step={step} a={answers} set={setAnswers} />
@@ -119,8 +119,8 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
   return (
     <Page testID="screen-program-builder" title={preview?.kind === "template" ? preview.template.name : "Your answers"} onBack={() => (saved ? router.back() : setStep(STEPS.length - 1))}
       right={preview?.kind === "template" ? <IconButton testID="builder-adjust" icon={DotsThree} label="Adjust program" onPress={() => setAdjust(true)} /> : undefined}
-      footer={<View style={{ gap: 6 }}>{err ? <Text tone="danger">{err}</Text> : null}
-        <Button testID="builder-save" label={building ? "Saving…" : saved ? "Save changes" : "Save program"} kind="ink" full disabled={building || !preview || (preview.kind === "template" && preview.sessions.every((s) => s.slots.every((x) => !x.exerciseId)))}
+      footer={<View style={{ gap: 8 }}>{err ? <Text tone="danger">{err}</Text> : null}
+        <Button testID="builder-save" label={building ? "Saving…" : saved ? "Save changes" : "Save program"} kind="fern" full disabled={building || !preview || (preview.kind === "template" && preview.sessions.every((s) => s.slots.every((x) => !x.exerciseId)))}
           onPress={() => (saved || active ? setConfirm(true) : save())} /></View>}>
       {!preview ? <Text tone="secondary">Couldn't build a preview. Go back and change an answer.</Text> : preview.kind === "legacy" ? (
         <>
@@ -149,7 +149,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
             const groups: { label: string; items: PreviewSlot[] }[] = [];
             for (const x of s.slots) { const l = grouping === "joint" ? x.groupJoint : x.groupRegion; const g = groups.find((y) => y.label === l); if (g) g.items.push(x); else groups.push({ label: l, items: [x] }); }
             return (
-              <View key={s.id} testID={`session-${s.id}`} style={{ gap: 6 }}>
+              <View key={s.id} testID={`session-${s.id}`} style={{ gap: 8 }}>
                 <Text variant="heading">{s.name}</Text>
                 {groups.map((g) => (
                   <View key={g.label}>
@@ -192,7 +192,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
                 <Button label="+" kind="ghost" onPress={() => setEveryWeeks(Math.min(8, (everyWeeks ?? preview.template.deloadEveryWeeks) + 1))} />
               </View>
             )}
-            <Text variant="caption" tone="secondary">Deload: half the sets, same loads, 3-4 RIR. Top set first is a method, not a research rule.</Text>
+            <Text variant="caption" tone="secondary">Deload: half the sets, same loads, 3-4 reps left. Top set first is a method, not a research rule.</Text>
           </>
         ) : null}
       </Sheet>
@@ -208,7 +208,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
       <Sheet visible={!!slotMenu} onClose={() => setSlotMenu(null)} title={slotMenu?.slot.exerciseName ?? "Slot"}>
         {slotMenu ? <>
           <MenuRow testID="slot-swap" label="Swap" onPress={() => { const m = slotMenu; setSlotMenu(null); setSwapList(attempt(() => call("program.swapOptions", { ...args, session: m.session, slot: m.slot.slot })) ?? []); setSwap(m); }} />
-          <MenuRow testID="slot-edit" label="Sets, reps, RIR" onPress={() => { setEditSlot(slotMenu); setSlotMenu(null); }} />
+          <MenuRow testID="slot-edit" label="Sets, reps, reps left" onPress={() => { setEditSlot(slotMenu); setSlotMenu(null); }} />
           <MenuRow label="Why?" sub={slotMenu.slot.why ?? rx(slotMenu.slot)} onPress={() => setSlotMenu(null)} />
           <MenuRow testID="slot-remove" label="Remove" danger onPress={() => { const m = slotMenu; setSlotMenu(null); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, remove: true }))); }} />
         </> : null}
@@ -218,7 +218,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
           <MenuRow key={o.exerciseId} testID={`swap-${o.exerciseId}`} label={o.name} sub={[o.equipment, o.sameRegion ? "same region" : null].filter(Boolean).join(" · ")} onPress={() => { const m = swap!; setSwap(null); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, exerciseId: o.exerciseId }))); }} />
         ))}
       </Sheet>
-      <Sheet visible={!!editSlot} onClose={() => setEditSlot(null)} title="Sets, reps, RIR">
+      <Sheet visible={!!editSlot} onClose={() => setEditSlot(null)} title="Sets, reps, reps left">
         {editSlot ? <>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text style={{ flex: 1 }}>Sets: <Text testID="edit-sets" weight="semibold">{editSlot.slot.sets}</Text></Text>
@@ -245,7 +245,7 @@ function Option({ label, hint, on, onPress, testID }: { label: string; hint?: st
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={hint ? `${label}. ${hint}` : label} onPress={onPress}
-      style={{ minHeight: 60, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10, justifyContent: "center", backgroundColor: on ? c.accentSoft : c.subtle, borderWidth: on ? 2 : 0, borderColor: c.accent }}>
+      style={{ minHeight: 60, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, justifyContent: "center", backgroundColor: on ? c.accentSoft : c.subtle, borderWidth: on ? 2 : 0, borderColor: c.accent }}>
       <Text variant="bodyStrong">{label}</Text>
       {hint ? <Text variant="label" tone="secondary">{hint}</Text> : null}
     </Pressable>
@@ -309,7 +309,7 @@ function WeeklyRail({ p, open, onToggle }: { p: Extract<ProgramPreview, { kind: 
         {open ? <CaretUp size={20} color={c.text2} /> : <CaretDown size={20} color={c.text2} />}
       </Pressable>
       {open ? (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 12, gap: 6 }}>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}>
           {p.weekly.map((r) => (
             <View key={r.muscle} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 }}>
               <Text variant="label" style={{ width: 108 }} numberOfLines={1}>{r.label}</Text>

@@ -45,7 +45,7 @@ export function TokensSection() {
       {listError ? <Text tone="danger" testID="tokens-error">Couldn't load tokens. {errMsg(listError)}</Text> : null}
       {data && live.length === 0 && !listError ? <Text tone="secondary" testID="tokens-empty">No tokens yet.</Text> : null}
       {live.map((t) => (
-        <Block key={t.id} style={{ gap: 6 }}>
+        <Block key={t.id} style={{ gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Text variant="bodyStrong" numberOfLines={1}>{t.name}</Text>
             <Text variant="caption" tone="secondary">Created {when(t.createdAt)} · last used {when(t.lastUsedAt)}</Text>
@@ -55,12 +55,12 @@ export function TokensSection() {
       ))}
       {revoked.length ? <Text variant="caption" tone="secondary">{revoked.length} revoked token{revoked.length === 1 ? "" : "s"} hidden.</Text> : null}
       <TextField testID="token-name" label="New token name" value={name} onChangeText={setName} placeholder="e.g. Claude desktop" maxLength={60} autoCapitalize="none" />
-      <Button testID="token-create" label="Create token" kind="ink" loading={busy === "create"} disabled={name.trim().length === 0 || !!busy} onPress={() => void create()} />
+      <Button testID="token-create" label="Create token" kind="fern" loading={busy === "create"} disabled={name.trim().length === 0 || !!busy} onPress={() => void create()} />
       {error ? <Text tone="danger" accessibilityRole="alert" testID="token-error">{error}</Text> : null}
       <Sheet visible={created != null} onClose={() => setCreated(null)} title="Token created. Copy it now">
         <Text tone="secondary">This is the only time you'll see it. Anyone with it can read your Frog data.</Text>
         <Block><Text selectable testID="token-value" style={{ fontVariant: ["tabular-nums"] }}>{created ?? ""}</Text></Block>
-        <Button testID="token-copy" label="Copy" kind="ink" full onPress={() => { if (created) void Clipboard.setStringAsync(created).then(() => toast("Copied")); }} />
+        <Button testID="token-copy" label="Copy" kind="fern" full onPress={() => { if (created) void Clipboard.setStringAsync(created).then(() => toast("Copied")); }} />
         <Button label="Done" kind="ghost" full onPress={() => setCreated(null)} />
       </Sheet>
     </Section>

@@ -1,7 +1,7 @@
 import { CaretRight, type Icon } from "phosphor-react-native";
-import { Children, type ReactNode } from "react";
+import { Children, Fragment, type ReactNode } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
-import { radius, useTheme } from "../theme";
+import { edge, radius, useTheme } from "../theme";
 import { Text } from "./Text";
 
 /** A titled group of rows on one surface: the one way to list places to go. */
@@ -15,7 +15,8 @@ export function NavGroup({
   testID?: string;
 }) {
   const { c } = useTheme();
-  if (Children.toArray(children).length === 0) return null;
+  const rows = Children.toArray(children);
+  if (rows.length === 0) return null;
   return (
     <View testID={testID} style={{ gap: 8 }}>
       {title ? (
@@ -33,10 +34,16 @@ export function NavGroup({
           backgroundColor: c.surface,
           borderRadius: radius.lg,
           overflow: "hidden",
-          paddingVertical: 4,
+          borderWidth: edge,
+          borderColor: c.border,
         }}
       >
-        {children}
+        {rows.map((row, i) => (
+          <Fragment key={i}>
+            {i ? <View style={{ height: edge, backgroundColor: c.border }} /> : null}
+            {row}
+          </Fragment>
+        ))}
       </View>
     </View>
   );
@@ -67,13 +74,13 @@ export function NavItem({
   const { fontScale, width } = useWindowDimensions();
   const big = fontScale > 1.3;
   const room =
-    width - 40 - 32 - 30 - (I ? 34 : 0) - (dot ? 22 : 0) - (right ? 56 : 0);
+    width - 42 - 32 - 30 - (I ? 34 : 0) - (dot ? 22 : 0) - (right ? 56 : 0);
   const val = value ? (
     <Text
       variant="label"
       tone="secondary"
       numberOfLines={1}
-      style={{ flexShrink: 1, fontVariant: ["tabular-nums"] }}
+      style={{ flexShrink: 0, maxWidth: "50%", fontVariant: ["tabular-nums"] }}
     >
       {value}
     </Text>
@@ -87,7 +94,7 @@ export function NavItem({
         .join(", ")}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 52,
+        minHeight: 60,
         flexDirection: "row",
         alignItems: "center",
         gap: 12,

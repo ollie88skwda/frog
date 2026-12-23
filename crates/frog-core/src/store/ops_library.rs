@@ -5,7 +5,7 @@ use super::error::{EngineError, R};
 use super::ops_session::row;
 use super::read::{RowQuery, RowSource};
 use super::rowconv::Row;
-use crate::views::source::{copy_aliases, Exercise};
+use crate::views::source::{copy_aliases, copy_id, Exercise, COPY_IDS};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -158,6 +158,17 @@ pub fn register(st: &Store) {
             }
             r.insert("isCustom".into(), json!(true));
             r.insert("createdBy".into(), json!(tx.user()?));
+            // The id says which lift this copies, so the two stay one lift (`copy_aliases`). "Duplicate" gives a new name: its own lift.
+            let renamed = r.get("name") != src.get("name");
+            if !renamed && src["ownerId"].is_null() {
+                for n in 0..COPY_IDS {
+                    let copy = copy_id(tx.user()?, id, n);
+                    if tx.get("exercises", &copy)?.is_none() {
+                        r.insert("id".into(), json!(copy));
+                        break;
+                    }
+                }
+            }
             let new = tx.put("exercises", r)?;
             if let Some(se) = so(a, "sessionExerciseId") {
                 tx.patch("session_exercises", se, row(&[("exerciseId", new["id"].clone())]))?;

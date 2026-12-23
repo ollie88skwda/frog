@@ -20,7 +20,7 @@ export type LoggerProps = {
   unit: LoggerUnits["weight"];
   distanceUnit?: LoggerUnits["distance"];
   rirSource?: RirSource | null;
-  /** quiet hint under RIR when source is "plan", e.g. "plan 1–2". */
+  /** quiet hint under Reps left when source is "plan", e.g. "goal 1–2". */
   rirPlan?: string | null;
   mode: "log" | "edit";
   state: LoggerState;
@@ -36,14 +36,10 @@ export type LoggerProps = {
   onRir: (n: number) => void;
   onLog: () => void;
   onMenu?: () => void;
-  /** "Now" strip: set number, the set list menu, the set note and the top-set mark (web session panel). */
-  setNumber: number;
-  topSet?: boolean;
+  /** every planned set is logged: the Log button steps back. */
+  extra?: boolean;
   note?: string;
-  onNow: () => void;
   onNote: () => void;
-  /** last-time comparison under the weight and reps columns. */
-  compare?: Partial<Record<FieldKey, { text: string; state: "none" | "same" | "up" | "down" }>>;
   onDelete?: () => void;
   /** bottom safe-area inset in pt. */
   bottomInset: number;

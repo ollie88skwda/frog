@@ -36,7 +36,7 @@ export function YouScreen() {
     <Header title="You" />
     <ScrollView testID="screen-you" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 24 }}>
       <Block>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
           <View style={{ width: 56, height: 56, borderRadius: radius.sm, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }}>
             <Text variant="title" style={{ color: c.onAccent }}>{(displayName[0] ?? "?").toUpperCase()}</Text>
           </View>

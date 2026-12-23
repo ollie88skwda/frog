@@ -10,21 +10,14 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCall } from "../../engine";
 import type { Id, SessionBlockView, SessionView } from "../../engine/types";
-import { hit, radius, useTheme } from "../../theme";
-import { Button, IconButton, Sheet, Text } from "../../ui";
+import { edge, hit, radius, useTheme } from "../../theme";
+import { Button, IconButton, ListName, Sheet, Text } from "../../ui";
 import { displayWeight, unitLabel } from "../history/format";
 
-const ROW = 56;
 const EDGE = 64; // autoscroll zone (pt) at the top/bottom of the list viewport
 const SPEED = 420; // autoscroll pt/s
 const DETAILS_H = 56;
 
-const p2 = (n: number) => String(n).padStart(2, "0");
-function clock(ms: number) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(s / 3600);
-  return h > 0 ? `${h}:${p2(Math.floor((s % 3600) / 60))}:${p2(s % 60)}` : `${p2(Math.floor(s / 60))}:${p2(s % 60)}`;
-}
 
 function totals(b: SessionBlockView) {
   const planned = b.snapshot.plannedSets ?? (b.planned.length || 0);
@@ -46,6 +39,8 @@ function subLine(b: SessionBlockView, v: SessionView) {
 
 type Ctx = {
   n: number;
+  /** Height of every row: equal, because the drag maths needs it. */
+  row: number;
   slotOf: SharedValue<number[]>;
   active: SharedValue<number>;
   ty: SharedValue<number>;
@@ -60,10 +55,10 @@ function Row({ si, ctx, block, index, now, sub, onJump, onMenu, onDragStart, onD
   onJump: () => void; onMenu: () => void; onDragStart: (name: string) => void; onDrop: (slots: number[]) => void; onMove: (d: -1 | 1) => void;
 }) {
   const { c } = useTheme();
-  const { slotOf, active, ty, startY, grab, scroll0, scrollY, n } = ctx;
+  const { slotOf, active, ty, startY, grab, scroll0, scrollY, n, row: ROW } = ctx;
   const { done, total } = totals(block);
   const complete = total > 0 && done >= total;
-  const progress = complete ? `✓ ${done}/${total}` : now ? `Now ${done}/${total}` : `${done}/${total}`;
+  const progress = complete ? "Done" : now ? "Now" : `${done} of ${total}`;
   const name = block.exercise.name;
 
   const pan = usePanGesture({
@@ -101,14 +96,15 @@ function Row({ si, ctx, block, index, now, sub, onJump, onMenu, onDragStart, onD
       zIndex: lifted ? 20 : 1,
       shadowOpacity: withTiming(lifted ? 0.25 : 0, { duration: 120 }),
       elevation: lifted ? 8 : 0,
-      backgroundColor: lifted ? c.surface : "transparent",
+      backgroundColor: lifted ? c.surface : now ? c.accentSoft : "transparent",
+      borderBottomColor: c.border,
     };
   });
 
   return (
     <Animated.View
       testID={`overview-row-${index}`}
-      style={[{ position: "absolute", left: 0, right: 0, height: ROW, flexDirection: "row", alignItems: "center", borderRadius: radius.md, shadowColor: "#000", shadowRadius: 12, shadowOffset: { width: 0, height: 4 } }, style]}
+      style={[{ position: "absolute", left: 0, right: 0, height: ROW, flexDirection: "row", alignItems: "center", borderBottomWidth: edge, shadowColor: "#000", shadowRadius: 12, shadowOffset: { width: 0, height: 4 } }, style]}
     >
       <GestureDetector gesture={pan}>
         <View
@@ -127,10 +123,10 @@ function Row({ si, ctx, block, index, now, sub, onJump, onMenu, onDragStart, onD
         style={({ pressed }) => ({ flex: 1, height: ROW, flexDirection: "row", alignItems: "center", gap: 8, opacity: pressed ? 0.7 : 1 })}
       >
         <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" numberOfLines={1}>{name}</Text>
-          <Text variant="label" tone="secondary" numberOfLines={1}>{sub}</Text>
+          <ListName maxFontSizeMultiplier={1.35}>{name}</ListName>
+          <Text variant="label" tone="secondary" weight="regular" numberOfLines={1} maxFontSizeMultiplier={1.35}>{sub}</Text>
         </View>
-        <Text variant="label" tone={now && !complete ? "accent" : "secondary"} weight={now ? "semibold" : "medium"} style={{ fontVariant: ["tabular-nums"] }}>{progress}</Text>
+        <Text variant="label" tone={now && !complete ? "accent" : "secondary"} weight={now ? "semibold" : "medium"} style={{ fontVariant: ["tabular-nums"], flexShrink: 0 }} maxFontSizeMultiplier={1.35}>{progress}</Text>
       </Pressable>
       <IconButton icon={DotsThree} label={`${name} menu`} onPress={onMenu} testID={`overview-menu-${index}`} />
     </Animated.View>
@@ -143,7 +139,11 @@ export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, on
 }) {
   const { c } = useTheme();
   const call = useCall();
-  const { height } = useWindowDimensions();
+  const { height, width, fontScale } = useWindowDimensions();
+  const type = Math.min(fontScale, 1.35);
+  const perLine = Math.max(8, Math.floor((width - 40 - 44 - 52 - 72 * type) / (9.6 * type)));
+  const nameLines = Math.min(3, Math.max(1, ...view.blocks.map((b) => Math.ceil((b.exercise.name.length + 3) / perLine))));
+  const ROW = Math.round((nameLines * 24 + 22) * type) + 24;
   const { bottom } = useSafeAreaInsets();
 
   const blocks = view.blocks;
@@ -241,7 +241,7 @@ export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, on
     commit(slotOf.value);
   }, [order, stable, commit]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ctx: Ctx = { n, slotOf, active, ty, startY, grab, scroll0, scrollY };
+  const ctx: Ctx = { n, row: ROW, slotOf, active, ty, startY, grab, scroll0, scrollY };
   const currentId = blocks[currentIndex]?.id;
 
   // Superset cards: adjacent blocks sharing a non-null group.
@@ -262,14 +262,11 @@ export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, on
   const planned = blocks.reduce((s, b) => s + totals(b).total, 0);
 
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <Sheet visible={visible} onClose={onClose} title="All lifts">
       <GestureHandlerRootView style={{ gap: 12 }}>
-        <View style={{ minHeight: hit }}>
-          <Text variant="heading" accessibilityRole="header">Workout</Text>
-          <Text variant="label" tone="secondary" numberOfLines={1}>
-            {dragName ? `Moving ${dragName}` : `${done} of ${planned} sets · ${clock(view.workMs)}`}
-          </Text>
-        </View>
+        <Text variant="label" weight="regular" tone="secondary" numberOfLines={2}>
+          {dragName ? `Moving ${dragName}` : `${done} of ${planned} sets done. Tap a lift to go to it, hold the dots to move it.`}
+        </Text>
         <Animated.ScrollView ref={scrollRef} style={{ maxHeight: listH, flexGrow: 0 }} scrollEventThrottle={16} onLayout={(e) => { viewH.value = e.nativeEvent.layout.height; }}>
           <View style={{ height: n * ROW }}>
             {dragName ? null : cards.map((cd) => (
@@ -293,13 +290,13 @@ export function OverviewSheet({ visible, view, currentIndex, onClose, onJump, on
           </View>
           <Pressable
             onPress={onDetails} accessibilityRole="button" accessibilityLabel="Workout details"
-            style={({ pressed }) => ({ height: DETAILS_H, marginTop: 8, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: radius.md, backgroundColor: pressed ? c.hover : c.subtle })}
+            style={({ pressed }) => ({ height: DETAILS_H, marginTop: 8, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: pressed ? c.hover : c.surface })}
           >
             <Text variant="bodyStrong">Workout details</Text>
             <CaretRight size={20} color={c.text2} />
           </Pressable>
         </Animated.ScrollView>
-        <Button testID="session-add-exercise" label="Add exercise" kind="ghost" full onPress={onAdd} style={{ backgroundColor: c.secondary }} />
+        <Button testID="session-add-exercise" label="Add exercise" kind="ghost" full onPress={onAdd} />
       </GestureHandlerRootView>
     </Sheet>
   );
