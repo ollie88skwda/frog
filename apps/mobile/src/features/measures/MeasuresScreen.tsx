@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { CalendarBlank, CaretDown, CaretUp, DotsThree, Image as ImageIcon, Trash } from "phosphor-react-native";
-import { useMemo, useState } from "react";
+import { type ComponentRef, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Share, TextInput, View } from "react-native";
 import { useCall, useEngine, useEngineInstance, type Measurement, type Units } from "../../engine";
 import { fontFamily, radius, useTheme } from "../../theme";
@@ -49,6 +49,7 @@ export function MeasuresScreen() {
   const [photo, setPhoto] = useState<Measurement | null>(null);
   const [cmp, setCmp] = useState<"off" | "pick" | "show">("off");
   const [other, setOther] = useState<Measurement | null>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const rows = useMemo(() => (list.data ?? []).filter((m) => m.deletedAt == null).sort((a, b) => b.measuredOn.localeCompare(a.measuredOn)), [list.data]);
   const entry = rows.find((m) => m.measuredOn === date);
   const initial = (d: MetricDef) => { const v = units ? toDisp(entry?.[d.key], d.kind, units) : null; return v == null ? "" : String(v); };
@@ -87,13 +88,19 @@ export function MeasuresScreen() {
     setMenu(false);
     setTimeout(() => confirmDestructive({
       title: "Delete this day?", message: `${formatDay(m.measuredOn)}${m.photoPath ? ". Also removes its photo." : ""}`, action: "Delete entry",
-      onConfirm: () => { call("measure.delete", { id: m.id }); setDraft({}); setDate(localDate()); toast("Entry deleted"); },
+      onConfirm: () => {
+        try { call("measure.delete", { id: m.id }); setDraft({}); setDate(localDate()); toast("Entry deleted"); }
+        catch (e) { toast(`Couldn't delete the entry: ${(e as Error).message}. Try again.`); }
+      },
     }), 350);
   };
   const closePhoto = () => { setPhoto(null); setCmp("off"); setOther(null); };
   const removePhoto = (m: Measurement) => confirmDestructive({
     title: "Remove photo?", message: formatDay(m.measuredOn), action: "Remove photo",
-    onConfirm: () => { call("media.clear", { target: "progress", id: m.id }); closePhoto(); toast("Photo removed"); },
+    onConfirm: () => {
+      try { call("media.clear", { target: "progress", id: m.id }); closePhoto(); toast("Photo removed"); }
+      catch (e) { closePhoto(); toast(`Couldn't remove the photo: ${(e as Error).message}. Try again.`); }
+    },
   });
 
   const def = METRICS.find((m) => m.key === metric)!;
@@ -108,7 +115,7 @@ export function MeasuresScreen() {
   const menuRows = shareText(rows, units) != null || entry != null;
 
   return (
-    <Page fallback="/progress" title="Body weight" testID="screen-measures" backID="measures-back"
+    <Page fallback="/progress" title="Body weight" testID="screen-measures" backID="measures-back" scrollRef={scroll}
       right={<>
         <InfoNote testID="measures-about" title="Body weight and size" lines={["One entry per day. Progress photos stay private.", "Measure girths relaxed, at the same spot each time.", "The 7-day average needs 4 weigh-ins."]} />
         {menuRows ? <IconButton testID="measures-more" icon={DotsThree} label="More options for measurements" onPress={() => setMenu(true)} /> : null}
@@ -143,7 +150,7 @@ export function MeasuresScreen() {
       ) : null}
       {rows.length === 0 ? <EmptyState title="No entries yet" body="Type your weight above and tap Save." /> : (
         <NavGroup title="History">
-          {rows.slice(0, shown).map((m) => <NavItem key={m.id} testID={`measure-row-${m.measuredOn}`} title={formatDay(m.measuredOn)} sub={historyLine(m, units)} onPress={() => goDate(m.measuredOn)} />)}
+          {rows.slice(0, shown).map((m) => <NavItem key={m.id} testID={`measure-row-${m.measuredOn}`} title={formatDay(m.measuredOn)} sub={historyLine(m, units)} onPress={() => { goDate(m.measuredOn); scroll.current?.scrollTo({ y: 0, animated: true }); }} />)}
         </NavGroup>
       )}
       {rows.length > shown ? <Button testID="measure-older" full kind="ghost" label="Show older" onPress={() => setShown(shown + PAGE)} /> : null}

@@ -1,8 +1,7 @@
-import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useEngine, type MonthlyReport, type YearReview } from "../../engine";
-import { Card, EmptyState, NavGroup, NavItem, Page, Segmented, Text } from "../../ui";
+import { Card, EmptyState, Page, Segmented, Text } from "../../ui";
 import { ArrowRow } from "../charts/ArrowRow";
 import { BarChart } from "../charts/BarChart";
 import { BodyHeatMap } from "../charts/BodyHeatMap";
@@ -101,7 +100,6 @@ const share = (cur: MonthlyReport["muscleSets"], prev: MonthlyReport["muscleSets
 };
 
 function MonthlyBody({ month, units }: { month: string; units: U }) {
-  const router = useRouter();
   const r = useEngine("report.monthly", { month }).data;
   if (!r) return null;
   if (r.sessions === 0) return <Text testID="monthly-empty" tone="secondary">No workouts logged in {monthLabel(month)}.</Text>;
@@ -120,9 +118,9 @@ function MonthlyBody({ month, units }: { month: string; units: U }) {
       </Block>
       {r.trend && r.trend.length > 1 ? <Trend trend={r.trend} units={units} /> : null}
       {days ? (
-        <NavGroup>
-          <NavItem testID="monthly-calendar" title={`${days} training day${days === 1 ? "" : "s"}`} sub={`${monthLabel(month).split(" ")[0]} ${dates.join(", ")}`} onPress={() => router.push({ pathname: "/calendar", params: { month } })} />
-        </NavGroup>
+        <Block title={`${days} training day${days === 1 ? "" : "s"}`} testID="monthly-calendar">
+          <Text tone="secondary">{`${monthLabel(month).split(" ")[0]} ${dates.join(", ")}`}</Text>
+        </Block>
       ) : null}
       <Block title="Muscle split" testID="monthly-distribution">
         {r.muscleSets.length ? <HBars testID="monthly-dist-chart" rows={share(r.muscleSets, r.prevMuscleSets, prevName)} format={(v) => `${Math.round(v)}%`} /> : <Text tone="secondary">No muscle data this month.</Text>}
