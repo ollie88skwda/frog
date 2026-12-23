@@ -28,7 +28,7 @@ export function Logger(p: LoggerProps) {
   const rirTxt = fields.includes("rir") && values.rir != null ? ` · ${values.rir}${values.rir >= 5 ? "+" : ""} left` : "";
   const warm = p.kind === "warmup";
   // Names what is about to be saved. With a side the values above are enough, so nothing has to be squeezed.
-  const logLabel = edit ? "Save changes" : warm ? "Log warm-up" : p.side ? `Log ${p.side.toLowerCase()} side` : `Log ${sum}${rirTxt}`;
+  const logLabel = edit ? "Save changes" : warm ? "Log warm-up" : p.side ? `Log ${p.side.toLowerCase()} side${rirTxt}` : `Log ${sum}${rirTxt}`;
 
   // grab-handle drag: up opens, down peeks/closes typing. Separate from the ruler region by construction.
   const toState = (s: "up" | "down") => {

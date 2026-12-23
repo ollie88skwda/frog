@@ -294,9 +294,9 @@ function Session({ view }: { view: SessionView }) {
     const r = compareToLast(s.reps, gh.reps ?? null, "");
     return beatText([w, r]);
   })();
-  const leftG = groups.filter((g) => !g.warm).at(-1);
-  const sideNow: "left" | "right" = half ? other : first;
-  const sideSum = (side: "left" | "right") => { const g = leftG && (leftG.sets.length > 1 || leftG.sets[0]!.side) && !(side === other && half) ? leftG : null; const s = g?.sets.find((x) => x.side === side); return s ? `${fmtNum(kgToUnit(s.weightKg, unit))} × ${s.reps ?? "–"}` : null; };
+  const leftG = groups.find((g) => editing && g.sets.some((s) => s.id === editId)) ?? groups.filter((g) => !g.warm).at(-1);
+  const sideNow: "left" | "right" = editing ? (editing.side === "right" ? "right" : "left") : half ? other : first;
+  const sideSum = (side: "left" | "right") => { const g = leftG && (leftG.sets.length > 1 || leftG.sets[0]!.side) && (editing || !(side === other && half)) ? leftG : null; const s = g?.sets.find((x) => x.side === side); return s ? `${fmtNum(kgToUnit(s.weightKg, unit))} × ${s.reps ?? "–"}` : null; };
 
   return (
     <View testID="screen-session" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top }}>
@@ -325,7 +325,7 @@ function Session({ view }: { view: SessionView }) {
             {pr ? <PrBar detail={pr} onClose={() => setPr(null)} /> : null}
             {saveErr ? <ErrorBar text={saveErr.message} onRetry={saveErr.retry} /> : null}
             <SetRow chips={chips} onAdd={() => setExtra((x) => ({ ...x, [block.id]: (x[block.id] ?? 0) + 1 }))} />
-            {uni && !warmHead ? <SideBar left={half && other === "left" ? null : sideSum("left")} right={half && other === "right" ? null : sideSum("right")} now={sideNow} first={first} onLeft={() => leftG && setEditId(leftG.sets.find((s) => s.side === "left")?.id ?? null)} onRight={() => { const r = leftG?.sets.find((s) => s.side === "right"); if (r) setEditId(r.id); }} /> : null}
+            {uni && !warmHead ? <SideBar left={half || editing ? sideSum("left") : null} right={half || editing ? sideSum("right") : null} now={sideNow} first={first} onLeft={() => leftG && setEditId(leftG.sets.find((s) => s.side === "left")?.id ?? null)} onRight={() => { const r = leftG?.sets.find((s) => s.side === "right"); if (r) setEditId(r.id); }} /> : null}
             {warmHead ? <LastTime label="Plan" plan text={`${fmtNum(kgToUnit(warmHead.weightKg, unit))} ${unit} × ${warmHead.reps}`} onUse={null} /> : lastText ? <LastTime label="Last time" text={lastText} onUse={editing ? null : useLast} /> : <LastTime label="Last time" text="Nothing logged yet" onUse={null} />}
             {groups.map((g, gi) => { const first = g.sets[0]!; const n = g.warm ? 0 : groups.slice(0, gi + 1).filter((x) => !x.warm).length; return <LoggedRow key={first.id} n={n} g={g} text={setText(g, unit, du, block.exercise.exerciseType)} rir={rirText(g)} beat={g === lastG ? beat : null} selected={g.sets.some((s) => s.id === editId)} onPress={() => setEditId(first.id)} onDelete={() => deleteSet(first)} />; })}
             {stats ? <Text variant="label" tone="secondary" weight="regular">{stats}</Text> : null}

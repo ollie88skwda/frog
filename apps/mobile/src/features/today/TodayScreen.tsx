@@ -73,7 +73,7 @@ export function TodayScreen() {
         <>
           <Card padded={false}>
             <View style={{ backgroundColor: c.accentSoft, paddingHorizontal: 16, paddingVertical: 8 }}>
-              <Text variant="label" tone="accent">{selected?.id === t.suggestion?.routineId ? (t.suggestion?.reason ?? "Next workout") : "Your pick"}</Text>
+              <Text variant="label" tone="accent">{selected?.id === t.suggestion?.routineId ? (t.suggestion ? t.suggestion.reason[0]!.toUpperCase() + t.suggestion.reason.slice(1) : "Next workout") : "Your pick"}</Text>
             </View>
             <View style={{ padding: 16, gap: 4 }}>
               <TitleName testID="today-plan-name">{selected?.name ?? "Workout"}</TitleName>

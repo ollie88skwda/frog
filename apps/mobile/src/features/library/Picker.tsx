@@ -1,11 +1,11 @@
 "use no memo";
-import { Plus } from "phosphor-react-native";
+import { Plus, X } from "phosphor-react-native";
 import { useMemo } from "react";
 import { FlatList, Modal, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type ExerciseListItem } from "../../engine";
 import { useTheme } from "../../theme";
-import { Button, EmptyState, Text, useModalGate } from "../../ui";
+import { Button, EmptyState, IconButton, Text, useModalGate } from "../../ui";
 import { buildItems, ExerciseRow, FilterBar, useExerciseFilter } from "./LibraryList";
 
 /** Full-screen exercise picker (routine editor add / swap / match). Virtualized; shares filter + rows with the Library. */
@@ -29,9 +29,9 @@ function Inner({ title, initialQuery, exclude, onPick, onClose, onCreate, c, top
   const items = useMemo(() => buildItems(inRegion(exclude ? list.filter((e) => !exclude.includes(e.id)) : list), f.active), [list, inRegion, f.active, exclude]);
   return (
     <View testID="routine-picker" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, gap: 8, minHeight: 48 }}>
-        <Text variant="heading" accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>{title}</Text>
-        <Button testID="routine-picker-close" label="Close" kind="ghost" onPress={onClose} />
+      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, gap: 8, minHeight: 48, paddingBottom: 8 }}>
+        <Text variant="heading" accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
+        <IconButton testID="routine-picker-close" icon={X} label="Close" onPress={onClose} />
       </View>
       <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}><FilterBar f={f} searchID="routine-picker-search" autoFocus /></View>
       <FlatList

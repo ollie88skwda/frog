@@ -118,11 +118,18 @@ export function validate(values: LoggerValues, fields: FieldKey[]): string | nul
   return null;
 }
 
-/** Brzycki e1RM (kg) for the best working set, as the quiet line shows it. */
+/** Best working set's estimated max (kg). Same rule as the engine (`domain/e1rm.rs`): reps left count as reps, over 10 in total is no estimate, nearest 0.5. */
 export function bestE1rmKg(b: SessionBlockView): number | null {
   let best: number | null = null;
-  for (const s of b.sets) if (s.setType !== "warmup" && s.weightKg && s.reps && s.reps < 37) { const e = (s.weightKg * 36) / (37 - s.reps); if (best == null || e > best) best = e; }
-  return best;
+  for (const s of b.sets) {
+    if (s.setType === "warmup" || !s.weightKg || !s.reps) continue;
+    const lo = s.rirMin ?? s.rirMax, hi = s.rirMax ?? s.rirMin;
+    const total = s.reps + (lo != null && hi != null ? (lo + hi) / 2 : s.rir ?? 0);
+    if (total > 10) continue;
+    const e = (s.weightKg * 36) / (37 - total);
+    if (best == null || e > best) best = e;
+  }
+  return best == null ? null : Math.round(best * 2) / 2;
 }
 export function avgRest(b: SessionBlockView): number | null {
   const r = b.sets.map((s) => s.restSec).filter((x): x is number => x != null && x > 0);

@@ -1,11 +1,11 @@
 "use no memo";
-import { Plus } from "phosphor-react-native";
+import { Plus, X } from "phosphor-react-native";
 import { useMemo } from "react";
 import { FlatList, Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type ExerciseListItem } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, EmptyState, Text, useModalGate } from "../../ui";
+import { Button, EmptyState, IconButton, Text, useModalGate } from "../../ui";
 import { buildItems, FilterBar, useExerciseFilter } from "../library/LibraryList";
 import { equipLabel, muscleLabel } from "../library/taxonomy";
 
@@ -31,9 +31,9 @@ function Inner({ title, exclude, onPick, onCreate, onClose }: { title: string; e
   let n = -1;
   return (
     <View testID="session-picker" style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, gap: 8, minHeight: 48 }}>
-        <Text variant="heading" accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>{title}</Text>
-        <Button testID="picker-close" label="Close" kind="ghost" onPress={onClose} />
+      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, gap: 8, minHeight: 48, paddingBottom: 8 }}>
+        <Text variant="heading" accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
+        <IconButton testID="picker-close" icon={X} label="Close" onPress={onClose} />
       </View>
       <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}><FilterBar f={f} searchID="picker-search" /></View>
       <FlatList
