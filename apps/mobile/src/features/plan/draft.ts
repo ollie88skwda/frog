@@ -18,7 +18,7 @@ export const REP_PRESETS: { label: string; min: number; max: number }[] = [
   { label: "4-8 reps", min: 4, max: 8 }, { label: "6-10 reps", min: 6, max: 10 }, { label: "8-12 reps", min: 8, max: 12 }, { label: "10-15 reps", min: 10, max: 15 }, { label: "12-20 reps", min: 12, max: 20 },
 ];
 export const RIR_PRESETS: { label: string; min: number; max: number }[] = [
-  { label: "0 to spare (failure)", min: 0, max: 0 }, { label: "0-1 to spare", min: 0, max: 1 }, { label: "1-2 to spare", min: 1, max: 2 }, { label: "1-3 to spare", min: 1, max: 3 }, { label: "2-3 to spare", min: 2, max: 3 },
+  { label: "0 RIR (failure)", min: 0, max: 0 }, { label: "0-1 RIR", min: 0, max: 1 }, { label: "1-2 RIR", min: 1, max: 2 }, { label: "1-3 RIR", min: 1, max: 3 }, { label: "2-3 RIR", min: 2, max: 3 },
 ];
 
 export function newSet(from: Partial<DSet> | null, lat: Laterality): DSet {

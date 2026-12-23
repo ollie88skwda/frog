@@ -10,7 +10,7 @@ import { Body, Coach, Effort, Lab, RANGES, Strength, Volume } from "./sections";
 /** The web's "About <section>" text (screens/progress.tsx). */
 const INFO: Partial<Record<Insight, string[]>> = {
   strength: [
-    "Estimated max is the most you could probably lift once, worked out from sets of 10 reps or fewer (Brzycki formula, counting reps to spare).",
+    "Estimated max is the most you could probably lift once, worked out from sets of 10 reps or fewer (Brzycki formula, counting RIR).",
     "A change under 10% reads as normal swing.",
     "Every verdict is a best guess with a confidence percentage that rises as you log more workouts with the lift. Tap a lift for what would raise it.",
   ],
@@ -18,9 +18,7 @@ const INFO: Partial<Record<Insight, string[]>> = {
     "A hard set counts 1 for the main muscle and half for a helping muscle. 10-20 sets a week is a starting range, not a rule.",
     "Tap a muscle to see how your last 7 days compare with that range.",
   ],
-  effort: [
-    "Reps to spare is how many more you could have done when you stopped.",
-  ],
+  effort: ["RIR is how many more reps you could have done when you stopped."],
   lab: [
     "Correlation, not causation: each finding compares your top sets on high and low days of a condition.",
     "The two numbers are workouts on high days and on low days.",

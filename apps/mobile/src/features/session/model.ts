@@ -52,9 +52,9 @@ export function setText(g: SetGroup, unit: WeightUnit, du: "km" | "mi", type: st
   if (g.sets.length > 1 || g.sets[0]!.side) return g.sets.map((s) => `${s.side === "right" ? "R" : "L"} ${one(s)}`).join(" · ");
   return one(g.sets[0]!);
 }
-export const rirText = (g: SetGroup) => { const r = rirOf(g.sets[g.sets.length - 1]!); return r == null || g.warm ? "" : repsLeft(r); };
-/** RIR in plain words. "Left" read as reps still to do, so the phone says "to spare" everywhere. */
-export const repsLeft = (r: number) => (r === 0 ? "no reps to spare" : `${r}${r >= 5 ? "+" : ""} ${r === 1 ? "rep" : "reps"} to spare`);
+export const rirText = (g: SetGroup) => { const r = rirOf(g.sets[g.sets.length - 1]!); return r == null || g.warm ? "" : rirValue(r); };
+/** "3 RIR"; 5 means 5 or more. */
+export const rirValue = (r: number) => `${r}${r >= 5 ? "+" : ""} RIR`;
 /** Engine record names (shared with the web) in the words the phone uses. */
 export { plainWords as recordName } from "../words";
 
@@ -141,7 +141,7 @@ export function validate(values: LoggerValues, fields: FieldKey[]): string | nul
   return null;
 }
 
-/** Best working set's estimated max (kg). Same rule as the engine (`domain/e1rm.rs`): reps to spare count as reps, over 10 in total is no estimate, nearest 0.5. */
+/** Best working set's estimated max (kg). Same rule as the engine (`domain/e1rm.rs`): RIR counts as reps, over 10 in total is no estimate, nearest 0.5. */
 export function bestE1rmKg(b: SessionBlockView): number | null {
   let best: number | null = null;
   for (const s of b.sets) {

@@ -11,7 +11,7 @@ import { clock, fieldValueText, num, stepOf, summary } from "./format";
 import { Ruler } from "./ruler";
 import type { FieldKey, LoggerProps } from "./types";
 
-const LABEL: Record<FieldKey, string> = { weight: "Weight", reps: "Reps", time: "Time", distance: "Distance", rir: "To spare" };
+const LABEL: Record<FieldKey, string> = { weight: "Weight", reps: "Reps", time: "Time", distance: "Distance", rir: "RIR" };
 /** Literal ids so the e2e runner (greps src for testIDs) finds the templated ones. */
 export const TAB_IDS = { weight: "session-tab-weight", reps: "session-tab-reps", rir: "session-tab-rir", time: "session-tab-time", distance: "session-tab-distance" } as const;
 const RIR_CHIPS = [0, 1, 2, 3, 4, 5];
@@ -25,7 +25,7 @@ export function Logger(p: LoggerProps) {
   const sel: FieldKey = fields.includes(selected) ? selected : fields[0]!;
   const cfg = stepOf(sel, p.unit, dkm);
   const sum = summary(values, fields, p.unit, dkm);
-  const rirTxt = fields.includes("rir") && values.rir != null ? ` · ${values.rir}${values.rir >= 5 ? "+" : ""} to spare` : "";
+  const rirTxt = fields.includes("rir") && values.rir != null ? ` · ${values.rir}${values.rir >= 5 ? "+" : ""} RIR` : "";
   const warm = p.kind === "warmup";
   // Names what is about to be saved. With a side the values above are enough, so nothing has to be squeezed.
   const logLabel = edit ? "Save changes" : warm ? "Log warm-up" : p.side ? `Log ${p.side.toLowerCase()} side${rirTxt}` : `Log ${sum}${rirTxt}`;
@@ -103,7 +103,6 @@ export function Logger(p: LoggerProps) {
             flex={f === "weight" ? 1.35 : 1} />
         ))}
       </View>
-      {p.explain && fields.includes("rir") && sel !== "rir" && !typing ? <Text testID="session-spare-explained" variant="caption" tone="secondary">To spare: how many more reps you could have done.</Text> : null}
       {p.error ? <Text variant="caption" tone="danger" accessibilityLiveRegion="polite" testID="session-log-error">{p.error}</Text> : null}
 
       {typing && sel !== "rir" ? (
@@ -162,7 +161,7 @@ function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProp
   const line = hint ?? " ";
   const txt = f === "weight" && v == null && !p.fields.includes("reps") ? "–" : fieldValueText(f, v);
   const sub = f === "weight" ? p.unit : f === "distance" ? p.distanceUnit ?? "km" : null;
-  const a11yName = f === "rir" ? "Reps to spare" : f === "weight" ? "Weight" : f === "reps" ? "Reps" : f === "time" ? "Time" : "Distance";
+  const a11yName = f === "rir" ? "RIR" : f === "weight" ? "Weight" : f === "reps" ? "Reps" : f === "time" ? "Time" : "Distance";
   return (
     <Pressable
       testID={TAB_IDS[f]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${a11yName}${sub ? `, ${sub}` : ""}`} accessibilityValue={{ text: txt }} accessibilityHint={line.trim() || undefined}
@@ -184,12 +183,11 @@ function RirChips({ value, sm, onRir }: { value: number | null; sm: boolean; onR
   const { c } = useTheme();
   return (
     <View style={{ gap: 8 }}>
-    <Text variant="label" weight="regular" tone="secondary">How many more reps could you have done?</Text>
     <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup">
       {RIR_CHIPS.map((n) => {
         const on = value === n;
         return (
-          <Pressable key={n} testID={`session-rir-${n}`} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={n === 5 ? "5 or more reps to spare" : n === 1 ? "1 rep to spare" : `${n} reps to spare`} onPress={() => { Haptics.selectionAsync(); onRir(n); }}
+          <Pressable key={n} testID={`session-rir-${n}`} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={n === 5 ? "5 or more RIR" : `${n} RIR`} onPress={() => { Haptics.selectionAsync(); onRir(n); }}
             style={{ flex: 1, height: sm ? 44 : 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.accent : c.hover }}>
             <Text variant="title" style={{ color: on ? c.onAccent : c.text }}>{n === 5 ? "5+" : n}</Text>
           </Pressable>

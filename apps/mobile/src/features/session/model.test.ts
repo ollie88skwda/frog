@@ -5,7 +5,7 @@ import { bestE1rmKg, extraAfterSwap, setTitle } from "./model";
 const block = (...sets: object[]) => ({ sets: sets.map((s) => ({ setType: "normal", rir: null, rirMin: null, rirMax: null, ...s })) }) as unknown as SessionBlockView;
 
 test("the workout's estimated max follows the engine's rule", () => {
-  // 102.5 x 6 with 3 to spare is 9 reps in total: 131.8, shown as 132 like the lift's own page
+  // 102.5 x 6 at 3 RIR is 9 reps in total: 131.8, shown as 132 like the lift's own page
   expect(bestE1rmKg(block({ weightKg: 102.5, reps: 6, rir: 3, rirMin: 3, rirMax: 3 }))).toBe(132);
   expect(bestE1rmKg(block({ weightKg: 100, reps: 5 }))).toBe(112.5);
   expect(bestE1rmKg(block({ weightKg: 62.5, reps: 15, rir: 2 }))).toBeNull();

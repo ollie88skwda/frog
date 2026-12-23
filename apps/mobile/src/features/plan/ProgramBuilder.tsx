@@ -24,7 +24,7 @@ const SCHEDULES: { id: string; label: string; hint: string; schedule: BuilderAns
   { id: "custom", label: "Pick weekdays", hint: "Choose your own", schedule: { kind: "weekdays", days: [1, 3, 5] } },
 ];
 const GOALS: { id: BuilderAnswers["goal"]; label: string; hint: string }[] = [
-  { id: "muscle", label: "Build muscle", hint: "Stop most sets with 1-3 reps to spare" },
+  { id: "muscle", label: "Build muscle", hint: "Most sets at 1-3 RIR" },
   { id: "strength", label: "Get stronger", hint: "Heavier, lower reps" },
   { id: "general", label: "Both", hint: "A balanced mix" },
   { id: "maintain", label: "Maintain", hint: "About a third of the sets, for busy weeks" },
@@ -52,7 +52,7 @@ function scheduleId(s: BuilderAnswers["schedule"]) {
 }
 const equipId = (e: string[]) => EQUIP.find((p) => p.equipment.length === e.length && p.equipment.every((x) => e.includes(x)))?.id ?? "custom";
 const range = (r: [number, number]) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}-${r[1]}`);
-const rx = (s: PreviewSlot) => `${s.sets} × ${range(s.reps)} · stop with ${range(s.rir)} to spare`;
+const rx = (s: PreviewSlot) => `${s.sets} × ${range(s.reps)} · ${range(s.rir)} RIR`;
 function upsert(list: SlotOverrideInput[], o: SlotOverrideInput) {
   const i = list.findIndex((x) => x.slot === o.slot && (x.session ?? null) === (o.session ?? null));
   if (i < 0) return [...list, o];
@@ -193,7 +193,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
                 <Button label="+" kind="ghost" onPress={() => setEveryWeeks(Math.min(8, (everyWeeks ?? preview.template.deloadEveryWeeks) + 1))} />
               </View>
             )}
-            <Text variant="caption" tone="secondary">Deload: half the sets, same loads, 3-4 reps to spare. Heaviest set first is a method, not a research rule.</Text>
+            <Text variant="caption" tone="secondary">Deload: half the sets, same loads, 3-4 RIR. Heaviest set first is a method, not a research rule.</Text>
           </>
         ) : null}
       </Sheet>
@@ -209,7 +209,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
       <Sheet visible={!!slotMenu} onClose={() => setSlotMenu(null)} title={slotMenu?.slot.exerciseName ?? "Slot"}>
         {slotMenu ? <>
           <MenuRow testID="slot-swap" label="Swap" onPress={() => { const m = slotMenu; setSlotMenu(null); setSwapList(attempt(() => call("program.swapOptions", { ...args, session: m.session, slot: m.slot.slot })) ?? []); setSwap(m); }} />
-          <MenuRow testID="slot-edit" label="Sets, reps, reps to spare" onPress={() => { setEditSlot(slotMenu); setSlotMenu(null); }} />
+          <MenuRow testID="slot-edit" label="Sets, reps, RIR" onPress={() => { setEditSlot(slotMenu); setSlotMenu(null); }} />
           <MenuRow label="Why?" sub={slotMenu.slot.why ? plainWords(slotMenu.slot.why) : rx(slotMenu.slot)} onPress={() => setSlotMenu(null)} />
           <MenuRow testID="slot-remove" label="Remove" danger onPress={() => { const m = slotMenu; setSlotMenu(null); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, remove: true }))); }} />
         </> : null}
@@ -219,7 +219,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
           <MenuRow key={o.exerciseId} testID={`swap-${o.exerciseId}`} label={o.name} sub={[o.equipment, o.sameRegion ? "same region" : null].filter(Boolean).join(" · ")} onPress={() => { const m = swap!; setSwap(null); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, exerciseId: o.exerciseId }))); }} />
         ))}
       </Sheet>
-      <Sheet visible={!!editSlot} onClose={() => setEditSlot(null)} title="Sets, reps, reps to spare">
+      <Sheet visible={!!editSlot} onClose={() => setEditSlot(null)} title="Sets, reps, RIR">
         {editSlot ? <>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text style={{ flex: 1 }}>Sets: <Text testID="edit-sets" weight="semibold">{editSlot.slot.sets}</Text></Text>
@@ -228,7 +228,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
           </View>
           <Text variant="label" tone="secondary" weight="semibold">Reps</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{REP_PRESETS.map((r) => <Chip key={r.label} label={r.label} selected={range(editSlot.slot.reps) === range(r.reps)} onPress={() => { const m = editSlot; setEditSlot({ ...m, slot: { ...m.slot, reps: r.reps } }); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, reps: r.reps }))); }} />)}</View>
-          <Text variant="label" tone="secondary" weight="semibold">Reps to spare</Text>
+          <Text variant="label" tone="secondary" weight="semibold">RIR</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{RIR_PRESETS.map((r) => <Chip key={r.label} label={r.label} selected={range(editSlot.slot.rir) === range(r.rir)} onPress={() => { const m = editSlot; setEditSlot({ ...m, slot: { ...m.slot, rir: r.rir } }); apply(upsert(overrides, ov(m.session, { slot: m.slot.slot, rir: r.rir }))); }} />)}</View>
         </> : null}
       </Sheet>

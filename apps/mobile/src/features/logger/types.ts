@@ -20,9 +20,7 @@ export type LoggerProps = {
   unit: LoggerUnits["weight"];
   distanceUnit?: LoggerUnits["distance"];
   rirSource?: RirSource | null;
-  /** the first few sets explain "To spare" in one line. */
-  explain?: boolean;
-  /** quiet hint under To spare when source is "plan", e.g. "goal 1–2". */
+  /** quiet hint under RIR when source is "plan", e.g. "goal 1–2". */
   rirPlan?: string | null;
   mode: "log" | "edit";
   state: LoggerState;

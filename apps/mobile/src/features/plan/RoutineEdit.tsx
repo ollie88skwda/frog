@@ -277,7 +277,7 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
   );
 }
 
-/** "95 kg × 5-8 · RIR 1-3 · per side" for a closed set line. */
+/** "95 kg × 5-8 · 1-3 RIR · per side" for a closed set line. */
 function setLine(s: DSet, f: ReturnType<typeof fieldsOf>, u: string) {
   const range = (a: string, b: string) => (b && b !== a ? `${a || "–"}-${b}` : a);
   const load = f.weight && s.weight ? `${s.weight} ${u}` : null;
@@ -285,7 +285,7 @@ function setLine(s: DSet, f: ReturnType<typeof fieldsOf>, u: string) {
   const rir = range(s.rirMin, s.rirMax);
   return [
     [load, reps].filter(Boolean).join(" × ") || null, f.duration && s.dur ? s.dur : null, f.distance && s.dist ? `${s.dist} ${u === "lb" ? "mi" : "km"}` : null,
-    f.reps && rir ? `stop with ${rir} to spare` : null, f.reps && s.laterality === "unilateral" ? "per side" : null,
+    f.reps && rir ? `${rir} RIR` : null, f.reps && s.laterality === "unilateral" ? "per side" : null,
   ].filter(Boolean).join(" · ") || "Set targets";
 }
 
@@ -341,7 +341,7 @@ function ExCard({ e, i, u, noteOpen, patchSet, patchEx, onMenu }: { noteOpen: bo
                 {f.distance ? <NumField testID={`routine-ex-${i}-set-${si}-dist`} label={u === "lb" ? "Miles" : "Km"} value={s.dist} onChange={(v) => patchSet(e.key, s.key, { dist: v })} /> : null}
               </View>
               {f.reps ? <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
-                <View style={{ justifyContent: "flex-end", minHeight: 48 }}><View style={{ flexDirection: "row", alignItems: "center" }}><Text variant="caption" tone="secondary">To spare</Text><InfoTip id="rir" /></View></View>
+                <View style={{ justifyContent: "flex-end", minHeight: 48 }}><View style={{ flexDirection: "row", alignItems: "center" }}><Text variant="caption" tone="secondary">RIR</Text><InfoTip id="rir" /></View></View>
                 <NumField testID={`routine-ex-${i}-set-${si}-rir-min`} label="Min" value={s.rirMin} onChange={(v) => patchSet(e.key, s.key, { rirMin: v })} keyboard="number-pad" />
                 <NumField testID={`routine-ex-${i}-set-${si}-rir-max`} label="Max" value={s.rirMax} onChange={(v) => patchSet(e.key, s.key, { rirMax: v })} keyboard="number-pad" />
               </View> : null}
@@ -406,7 +406,7 @@ function ExMenu(p: {
         <Text variant="label" tone="secondary" weight="semibold" style={head}>Set every set to</Text>
         <View style={wrap}>{REP_PRESETS.map((r) => <Chip key={r.label} label={r.label} onPress={done(() => p.reps(r.min, r.max))} />)}</View>
         <View style={[wrap, { marginTop: 4 }]}>{RIR_PRESETS.map((r) => <Chip key={r.label} label={r.label} onPress={done(() => p.rir(r.min, r.max))} />)}</View>
-        <MenuRow testID="menu-topset" label="Heaviest set first" sub="Stop set 1 with 1 to spare, the rest with 2 or 3" onPress={done(p.topSet)} />
+        <MenuRow testID="menu-topset" label="Heaviest set first" sub="Set 1 at 1 RIR, the rest at 2 or 3" onPress={done(p.topSet)} />
       </> : null}
       <Text variant="label" tone="secondary" weight="semibold" style={head}>Sides in this routine</Text>
       <View style={wrap}>

@@ -26,7 +26,7 @@ import { SetupSheet } from "./SetupSheet";
 import { VoicePicker } from "./VoicePicker";
 import { WarmupSheet } from "./WarmupSheet";
 import { clearDrafts, loadPausedAt, savePausedAt } from "./draft";
-import { avgRest, recordName, recordName as plainWords, repsLeft, bestE1rmKg, groupSets, planRir, planText, rirText, keptText, sessionProgress, setText, setTitle, extraAfterSwap, swappedAway, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
+import { avgRest, recordName, recordName as plainWords, rirValue, bestE1rmKg, groupSets, planRir, planText, rirText, keptText, sessionProgress, setText, setTitle, extraAfterSwap, swappedAway, valuesOfSet, workDone, workSetTotal, type SetGroup, type WarmSet } from "./model";
 import { mark, markRowVisible } from "./perf";
 import { Clock, ErrorBar, LastTime, LoggedRow, MicButton, NextRow, NoteField, PrBar, RestBar, SetRow, SetupLine, SideBar, TopBar, UndoBar, type Chip } from "./parts";
 import { cancelRestReminder, endWidgetPlan, scheduleRestReminder, useKeepAwakePref, useWidgetPlan } from "./surfaces";
@@ -191,7 +191,7 @@ function Session({ view }: { view: SessionView }) {
   if (!warmHead && !allDone) { nxt += 1; chips.push({ key: "now", label: String(nxt), state: editing ? "planned" : "now", onPress: () => setEditId(null) }); }
   for (let k = nxt + 1; k <= total; k++) chips.push({ key: `p${k}`, label: String(k), state: "planned" });
 
-  const lastText = ghost ? setText({ no: 0, warm: false, sets: [{ ...({} as LoggedSet), weightKg: ghost.weightKg, reps: ghost.reps, durationSec: ghost.durationSec ?? null, distanceM: ghost.distanceM ?? null, side: null, setType: "normal" } as LoggedSet] } as SetGroup, unit, du, block.exercise.exerciseType) + (ghost.rir != null ? ` · ${repsLeft(ghost.rir)}` : "") : null;
+  const lastText = ghost ? setText({ no: 0, warm: false, sets: [{ ...({} as LoggedSet), weightKg: ghost.weightKg, reps: ghost.reps, durationSec: ghost.durationSec ?? null, distanceM: ghost.distanceM ?? null, side: null, setType: "normal" } as LoggedSet] } as SetGroup, unit, du, block.exercise.exerciseType) + (ghost.rir != null ? ` · ${rirValue(ghost.rir)}` : "") : null;
   const useLast = () => { if (!ghost) return; const v = valuesOfSet(ghost, unit, du); setApply((a) => ({ n: a.n + 1, values: { weight: v.weight ?? null, reps: v.reps ?? null, time: v.time ?? null, distance: v.distance ?? null, rir: v.rir ?? null } })); };
 
   const onLogged = (l: Logged) => {

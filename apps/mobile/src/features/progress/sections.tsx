@@ -44,10 +44,10 @@ export function useProgress<S extends "overview" | "strength" | "lab">(segment: 
 
 /** Where each tile drills to, and the web's explanation behind its "i" (web progress/sections.tsx). */
 const TILE: Record<string, { go?: string; info: string[] }> = {
-  hard_sets_7d: { go: "volume", info: ["Sets that were close to your limit, plus sets with no reps to spare logged, compared with the 7 days before. Warm-ups never count."] },
+  hard_sets_7d: { go: "volume", info: ["Sets that were close to your limit, plus sets with no RIR logged, compared with the 7 days before. Warm-ups never count."] },
   sessions_7d: { info: ["Workouts logged in the last 7 days, compared with the 7 before."] },
   lifts_progressing: { go: "strength", info: ["A best guess per lift, with a confidence percentage that rises as you log more workouts with each lift."] },
-  rir_logged: { go: "effort", info: ["How many of your sets have reps to spare filled in."] },
+  rir_logged: { go: "effort", info: ["How many of your sets have RIR logged."] },
   bodyweight: { go: "body", info: ["Mean of your weigh-ins in the last 7 days, with the weekly rate of change. The average needs 4 weigh-ins."] },
   streak_weeks: { go: "lab", info: ["Consecutive weeks (Sunday start) with at least one workout."] },
 };
@@ -157,7 +157,7 @@ export function Volume({ range }: { range: ProgressRange }) {
         </Card>
       )}
       <Sheet visible={note} onClose={() => setNote(false)} title="Sets not fully counted">
-        {data.notCounted && data.notCounted.noRirSets > 0 ? <Text>{Math.round(data.notCounted.noRirSets)} sets had no reps to spare filled in, so they count as hard.</Text> : null}
+        {data.notCounted && data.notCounted.noRirSets > 0 ? <Text>{Math.round(data.notCounted.noRirSets)} sets had no RIR logged, so they count as hard.</Text> : null}
         {data.notCounted && data.notCounted.unmapped > 0 ? <Text>{Math.round(data.notCounted.unmapped)} sets on exercises with no muscle map are not shown.</Text> : null}
         <Button label="Close" kind="ghost" onPress={() => setNote(false)} />
       </Sheet>
@@ -176,8 +176,8 @@ export function Effort({ range }: { range: ProgressRange }) {
   if (!data) return null;
   return (
     <View style={{ gap: 12 }}>
-      {data.coverage == null ? null : <Text tone="secondary" testID="effort-coverage">{`You filled in reps to spare on ${Math.round(data.coverage * 100)}% of ${data.n} sets. Below: the last set of each recent workout, oldest first.`}</Text>}
-      {data.lifts.length === 0 ? <EmptyState title="No sets in this time" body="Fill in To spare when you log a set and it shows here." /> : (
+      {data.coverage == null ? null : <Text tone="secondary" testID="effort-coverage">{`You logged RIR on ${Math.round(data.coverage * 100)}% of ${data.n} sets. Below: the last set of each recent workout, oldest first.`}</Text>}
+      {data.lifts.length === 0 ? <EmptyState title="No sets in this time" body="Log RIR with a set and it shows here." /> : (
         <Card padded={false} style={{ paddingHorizontal: 16 }}>
           {data.lifts.map((l) => (
             <Row key={l.exerciseId} title={l.name} right={
@@ -185,7 +185,7 @@ export function Effort({ range }: { range: ProgressRange }) {
           ))}
         </Card>
       )}
-      {data.lifts.length ? <Text variant="caption" tone="secondary">Reps to spare is your own guess, give or take 1. "–" means not logged.</Text> : null}
+      {data.lifts.length ? <Text variant="caption" tone="secondary">RIR is your own guess, give or take 1. "–" means not logged.</Text> : null}
     </View>
   );
 }

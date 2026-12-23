@@ -1,5 +1,5 @@
 "use no memo";
-import { repsLeft } from "../session/model";
+import { rirValue } from "../session/model";
 import { plainWords } from "../words";
 import { useRouter } from "expo-router";
 import { DotsThree, Star } from "phosphor-react-native";
@@ -95,7 +95,7 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
         <Block key={h.sessionId}>
           <View testID={`history-session-${h.sessionId}`} style={{ gap: 4 }}>
             <Text variant="bodyStrong">{new Date(h.startedAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</Text>
-            {h.sets.map((s) => <Text key={s.id} tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{setName(h.sets, s)} {s.weightKg != null ? fmtWeight(s.weightKg, u) : ""}{s.reps != null ? ` × ${s.reps}` : ""}{s.rir != null ? ` · ${repsLeft(s.rir)}` : ""}</Text>)}
+            {h.sets.map((s) => <Text key={s.id} tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{setName(h.sets, s)} {s.weightKg != null ? fmtWeight(s.weightKg, u) : ""}{s.reps != null ? ` × ${s.reps}` : ""}{s.rir != null ? ` · ${rirValue(s.rir)}` : ""}</Text>)}
           </View>
         </Block>
       ))) : null}
