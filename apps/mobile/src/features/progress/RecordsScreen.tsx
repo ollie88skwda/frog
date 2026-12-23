@@ -21,7 +21,7 @@ export function RecordsScreen() {
   const val = (r: RecordRow) => { const k: string = r.kind; return k === "reps" || k === "session-reps" ? `${r.reps ?? 0} reps` : k === "time" ? `${Math.round(r.valueKg ?? 0)} s` : k === "distance" ? `${Math.round(r.valueKg ?? 0)} m` : k === "pace" ? `${Math.round(r.valueKg ?? 0)} s/km` : `${fmtWeight(r.valueKg, unit)} ${unit}`; };
   return (
     <ReportScreen title="Records" testID="screen-records" backID="records-back">
-      {!data ? null : groups.length === 0 ? <EmptyState icon={Trophy} title="No records yet" body="Your bests show up here once you log a few sessions." /> : (
+      {!data ? null : groups.length === 0 ? <EmptyState icon={Trophy} title="No records yet" body="Your bests show up here once you log a few workouts." /> : (
         <>
           <Text tone="secondary">{data.total} records across {groups.length} exercises</Text>
           {groups.map(([id, g]) => (

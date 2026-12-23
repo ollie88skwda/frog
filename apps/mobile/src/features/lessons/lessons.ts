@@ -3,7 +3,7 @@ export type Lesson = { title: string; body: string[]; citations?: string[] };
 
 export const LESSONS = {
   rir: {
-    title: "Reps left (RIR)",
+    title: "Reps left",
     body: [
       "Reps you could still do. 0 = failure: max stimulus, most fatigue.",
       "1–2 reps left: similar gains, less fatigue.",

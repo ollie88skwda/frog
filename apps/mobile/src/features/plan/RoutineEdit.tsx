@@ -300,7 +300,7 @@ function ExCard({ e, i, u, noteOpen, patchSet, patchEx, onMenu }: { noteOpen: bo
         </View>
         <IconButton testID={`routine-ex-${i}-menu`} icon={DotsThree} label="Exercise options" onPress={() => onMenu({ kind: "ex", key: e.key })} />
       </View>
-      {e.note || noteOpen ? <TextField testID={`routine-ex-${i}-note`} label="Note (shows every session)" value={e.note} onChangeText={(t) => patchEx(e.key, (x) => ({ ...x, note: t }))} /> : null}
+      {e.note || noteOpen ? <TextField testID={`routine-ex-${i}-note`} label="Note (shows every workout)" value={e.note} onChangeText={(t) => patchEx(e.key, (x) => ({ ...x, note: t }))} /> : null}
       {e.sets.map((s, si) => {
         const uni = s.laterality === "unilateral" && f.reps;
         const isOpen = open === s.key;

@@ -8,12 +8,13 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useCall, useEngine, useEngineInstance, type EngineError, type HistoryDetailView, type Id, type NewRoutineInput } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, Card, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
+import { Button, Card, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast, ListName } from "../../ui";
 import { ExercisePicker } from "../library/Picker";
 import { displayWeight, fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, unitLabel } from "./format";
 import { useMediaUrl } from "../media/useMediaUrl";
 import { openSession } from "./nav";
 import { repsLeft } from "../session/model";
+import { plainWords } from "../words";
 import { Page } from "./Page";
 import { PostSaveSummary } from "./PostSaveSummary";
 import { SharePanel } from "./SharePanel";
@@ -140,10 +141,10 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
 
       {d.vsPlan && d.vsPlan.length > 0 ? (
         <Card>
-          <Text variant="heading">vs plan</Text>
+          <Text variant="heading">Done against the plan</Text>
           {d.vsPlan.map((r) => (
             <Text key={r.exerciseName} variant="label" tone="secondary" style={{ fontVariant: ["tabular-nums"], minHeight: 28 }}>
-              {r.exerciseName}: {r.doneSets}{r.plannedSets != null ? ` of ${r.plannedSets}` : ""} sets{r.topLoadKg != null ? ` · top ${displayWeight(r.topLoadKg, u)} ${unitLabel(u)}` : ""}
+              {r.exerciseName}: {r.doneSets}{r.plannedSets != null ? ` of ${r.plannedSets}` : ""} sets{r.topLoadKg != null ? ` · top ${displayWeight(r.topLoadKg, u)}\u00a0${unitLabel(u)}` : ""}
             </Text>
           ))}
         </Card>
@@ -153,11 +154,11 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
         {d.blocks.map((b) => (
           <Card key={b.id} padded={false}>
             <View style={{ padding: 16, paddingBottom: 8, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <Text variant="heading" numberOfLines={1} style={{ flex: 1 }}>{b.exercise.name}</Text>
+              <ListName variant="heading" style={{ flex: 1 }}>{b.exercise.name}</ListName>
               {edit ? <IconButton testID={`block-remove-${b.id}`} icon={Trash} label={`Remove ${b.exercise.name}`} onPress={() => setRmBlock(b.id)} />
                 : <Text variant="label" tone="secondary">{workCount(b.sets)} {workCount(b.sets) === 1 ? "set" : "sets"}</Text>}
             </View>
-            {b.prs.length > 0 ? <Text variant="label" tone="accent" style={{ paddingHorizontal: 16 }}>{b.prs.map((p) => p.label).join(" · ")}</Text> : null}
+            {b.prs.length > 0 ? <Text variant="label" tone="accent" style={{ paddingHorizontal: 16 }}>{b.prs.map((p) => plainWords(p.label)).join(" · ")}</Text> : null}
             {b.sets.length === 0 ? <Text tone="secondary" style={{ padding: 16 }}>No sets logged.</Text> : b.sets.map((set) => { const n = [...new Set(b.sets.filter((x) => x.setType !== "warmup").map((x) => x.setNo))].sort((a, z) => a - z).indexOf(set.setNo) + 1; return (
               <Pressable key={set.id} testID={edit ? `set-edit-${set.id}` : undefined} disabled={!edit} onPress={() => setSetSheet({ set, n })} accessibilityRole={edit ? "button" : undefined}
                 accessibilityLabel={`${set.setType === "warmup" ? "Warm-up" : `Set ${n}`}${set.side ? ` ${set.side}` : ""}, ${setLine(set, u)}${set.rir != null ? `, ${repsLeft(set.rir)}` : ""}${edit ? ". Edit" : ""}`}
@@ -190,7 +191,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
         onDelete={() => deleteSet(setSheet!.set.id, setSheet!.n)} />
       <ExercisePicker visible={picker} onClose={() => setPicker(false)} onPick={(e) => { setPicker(false); try { call("session.addExercise", { sessionId: id, exerciseId: e.id }); } catch (er) { setError(errText(er)); } }} />
       <Dialog visible={rmBlock != null} onClose={() => setRmBlock(null)} title="Remove this exercise?" body="Its logged sets are removed from this workout." confirm="Remove" danger onConfirm={() => { try { call("session.deleteBlock", { sessionExerciseId: rmBlock! }); } catch (e) { setError(errText(e)); } }} />
-      <Dialog visible={confirm} onClose={() => setConfirm(false)} title="Delete this session?" body="The session and its sets disappear from history and findings. Nothing is destroyed on the server." confirm="Delete session" danger onConfirm={doDelete} />
+      <Dialog visible={confirm} onClose={() => setConfirm(false)} title="Delete this workout?" body="The workout and its sets disappear from history and findings. Nothing is destroyed on the server." confirm="Delete session" danger onConfirm={doDelete} />
 
       <Sheet visible={saveRoutine} onClose={() => setSaveRoutine(false)} title="Save as routine">
         <Text tone="secondary">This workout's logged sets become the routine's targets. You can tweak it later in the builder.</Text>

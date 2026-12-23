@@ -1,4 +1,6 @@
 "use no memo";
+import { repsLeft } from "../session/model";
+import { plainWords } from "../words";
 import { useRouter } from "expo-router";
 import { DotsThree, Star } from "phosphor-react-native";
 import { useMemo, useState } from "react";
@@ -74,24 +76,24 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
             {([["e1rm", "Estimated max"], ["volume", "Volume"], ["weight", "Top weight"], ["reps", "Top reps"]] as const).map(([k, l]) => <View key={k} testID={`exercise-metric-${k}`}><Chip label={l} selected={metric === k} onPress={() => setMetric(k)} /></View>)}
           </View>
         ) : null}
-        <Text variant="heading">Records</Text>
+        <Text variant="heading" style={{ marginTop: 8 }}>Records</Text>
         {d.records.length === 0 ? <Text testID="records-empty" tone="secondary">No records yet.</Text> : d.records.map((r) => (
           <View key={r.label} style={{ flexDirection: "row", justifyContent: "space-between", minHeight: 44, alignItems: "center" }}>
-            <Text>{r.label}</Text><Text variant="bodyStrong">{r.value}</Text>
+            <Text style={{ flex: 1 }}>{plainWords(r.label)}</Text><Text variant="bodyStrong">{r.value}</Text>
           </View>
         ))}
-        {d.history.length ? <Chip label="Show set records" selected={setRecs} onPress={() => setSetRecs(!setRecs)} /> : null}
+        {d.history.length ? <Chip label="Best weight for each rep count" selected={setRecs} onPress={() => setSetRecs(!setRecs)} /> : null}
         {setRecs ? Object.entries(d.history.flatMap((h) => h.sets).reduce<Record<number, number>>((acc, s) => { if (s.reps != null && s.weightKg != null && s.weightKg > (acc[s.reps] ?? 0)) acc[s.reps] = s.weightKg; return acc; }, {})).sort((a, b) => Number(a[0]) - Number(b[0])).map(([reps, kg]) => (
           <View key={reps} style={{ flexDirection: "row", justifyContent: "space-between", minHeight: 40, alignItems: "center" }}>
             <Text>{reps} rep{reps === "1" ? "" : "s"}</Text><Text variant="bodyStrong">{fmtWeight(kg, u)}</Text>
           </View>
         )) : null}
       </> : null}
-      {tab === "history" ? (d.history.length === 0 ? <Text testID="history-empty" tone="secondary">No sessions with this exercise yet.</Text> : d.history.map((h) => (
+      {tab === "history" ? (d.history.length === 0 ? <Text testID="history-empty" tone="secondary">No workouts with this exercise yet.</Text> : d.history.map((h) => (
         <Block key={h.sessionId}>
           <View testID={`history-session-${h.sessionId}`} style={{ gap: 4 }}>
             <Text variant="bodyStrong">{new Date(h.startedAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</Text>
-            {h.sets.map((s) => <Text key={s.id} tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{s.setNo}. {s.weightKg != null ? fmtWeight(s.weightKg, u) : ""}{s.reps != null ? ` × ${s.reps}` : ""}{s.rir != null ? ` · RIR ${s.rir}` : ""}</Text>)}
+            {h.sets.map((s) => <Text key={s.id} tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{s.setNo}. {s.weightKg != null ? fmtWeight(s.weightKg, u) : ""}{s.reps != null ? ` × ${s.reps}` : ""}{s.rir != null ? ` · ${repsLeft(s.rir)}` : ""}</Text>)}
           </View>
         </Block>
       ))) : null}
@@ -107,7 +109,7 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
         {own && !d.hasLoggedSets ? <MenuRow testID="exercise-archive" label="Archive" danger onPress={() => { setMenu(false); setTimeout(() => setDel(true), 350); }} /> : null}
         {own && d.hasLoggedSets ? <MenuRow testID="exercise-archive" label="Archive" danger onPress={() => { setMenu(false); setTimeout(() => setDel(true), 350); }} /> : null}
       </Sheet>
-      <Dialog visible={del} onClose={() => setDel(false)} title="Archive this exercise?" body="It leaves your library and pickers. Past sessions keep it." confirm="Archive" danger
+      <Dialog visible={del} onClose={() => setDel(false)} title="Archive this exercise?" body="It leaves your library and pickers. Past workouts keep it." confirm="Archive" danger
         onConfirm={() => { if (attempt(() => call("exercise.delete", { id: e.id }))) { toast("Archived"); router.back(); } }} />
       <MachineAttachSheet visible={machine} title={`Attach a machine · ${e.name}`} currentId={e.machineId} onClose={() => setMachine(false)}
         onAttach={(m) => { setMachine(false); attempt(() => call("exercise.update", { id: e.id, patch: { machineId: m?.id ?? null } })); }} />

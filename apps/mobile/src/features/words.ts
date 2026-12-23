@@ -1,0 +1,14 @@
+/** Engine and rule text is shared with the web app; the phone says it in plain words. */
+export const plainWords = (s: string): string =>
+  s
+    .replace(/Best 1RM \(est\.\)/g, "Best estimated max")
+    .replace(/\b(?:e1RM|1RM)\b/g, "estimated max")
+    .replace(/\bRIR logged\b/g, "Reps left filled in")
+    .replace(/\bRIR-(\d)\b/g, "$1 reps left")
+    .replace(/\bRIR\b/g, "reps left")
+    .replace(/\breps in reserve\b/g, "reps left")
+    .replace(/\(session\)/g, "(workout)")
+    .replace(/session\(s\)/g, "workouts")
+    .replace(/\bvs prior 7 days\b/g, "vs the 7 days before")
+    .replace(/\bsession(s?)\b/g, "workout$1")
+    .replace(/\bSession(s?)\b/g, "Workout$1");

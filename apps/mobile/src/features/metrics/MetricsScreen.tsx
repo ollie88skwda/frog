@@ -30,12 +30,12 @@ export function MetricsScreen() {
     setAdding(null); setName(""); setUnit(""); setType("number");
   };
   return (
-    <Page testID="metrics-screen" title="Metrics and conditions">
+    <Page testID="metrics-screen" title="What you track">
       <Text variant="heading">Conditions</Text>
       <Text tone="secondary">Pick what you log before a workout, like sleep or stress.</Text>
       <Block>
-        {conditions.length === 0 ? <Text tone="secondary">None yet.</Text> : conditions.map((m) => (
-          <Switch2 key={m.id} testID={`condition-${m.id}`} label={m.name} sub={m.unit ?? undefined} value={isOn(m)} onChange={(v) => attempt(() => call("condition.setTracked", { metricId: m.id, tracked: v }))} />
+        {conditions.length === 0 ? <Text tone="secondary">None yet.</Text> : conditions.map((m, i) => (
+          <Switch2 key={m.id} first={i === 0} testID={`condition-${m.id}`} label={m.name} sub={m.unit ?? undefined} value={isOn(m)} onChange={(v) => attempt(() => call("condition.setTracked", { metricId: m.id, tracked: v }))} />
         ))}
         <Button testID="condition-add" label="Add condition" kind="ghost" onPress={() => setAdding("session")} />
       </Block>

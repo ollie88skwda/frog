@@ -1,4 +1,5 @@
 "use no memo";
+import { plainWords } from "../words";
 import Constants from "expo-constants";
 import * as Application from "expo-application";
 import * as Linking from "expo-linking";
@@ -130,7 +131,7 @@ function CoachSection() {
           {prefs.coachEnabled ? COACH_TOGGLES.map((g) => {
             const off = new Set(prefs.coachRulesOff);
             return (
-              <Switch2 key={g.label} testID={`coach-rule-${g.rule}`} label={g.label} sub={evidenceRule(g.rule)?.plain} value={!g.ids.some((id) => off.has(id))}
+              <Switch2 key={g.label} testID={`coach-rule-${g.rule}`} label={g.label} sub={plainWords(evidenceRule(g.rule)?.plain ?? "")} value={!g.ids.some((id) => off.has(id))}
                 onChange={(on) => safe(() => { const next = new Set(off); for (const id of g.ids) { if (on) next.delete(id); else next.add(id); } update({ coachRulesOff: [...next] }); })} />
             );
           }) : null}
@@ -174,14 +175,14 @@ function WorkoutsSection() {
         }} options={[{ value: "0", label: "Off" }, { value: "90", label: "1:30" }, { value: "120", label: "2:00" }, { value: "180", label: "3:00" }]} />
       </Field>
       <Switch2 testID="widget-logging" label="Log from lock screen" sub="While a workout is open, the lock screen, Dynamic Island and the Frog widget show your next set with a Log button. Sets logged there sync when Frog next opens." value={widget} onChange={setWidget} />
-      <Field label="Previous values">
-        <SegBar prefix="previous-scope" value={prefs.previousValuesScope} onChange={(v) => safe(() => update({ previousValuesScope: v }))} options={[{ value: "any", label: "Any" }, { value: "routine", label: "Same routine" }]} />
+      <Field label="Last time's numbers come from">
+        <SegBar prefix="previous-scope" value={prefs.previousValuesScope} onChange={(v) => safe(() => update({ previousValuesScope: v }))} options={[{ value: "any", label: "Any workout" }, { value: "routine", label: "Same routine" }]} />
       </Field>
-      <Field label="Exercise grouping">
-        <SegBar prefix="exercise-grouping" value={prefs.exerciseGrouping} onChange={(v) => safe(() => update({ exerciseGrouping: v }))} options={[{ value: "joint_action", label: "Movement" }, { value: "region", label: "Region" }]} />
+      <Field label="Group exercises by">
+        <SegBar prefix="exercise-grouping" value={prefs.exerciseGrouping} onChange={(v) => safe(() => update({ exerciseGrouping: v }))} options={[{ value: "joint_action", label: "Movement" }, { value: "region", label: "Body part" }]} />
       </Field>
       <Switch2 testID="warmups-stats" label="Count warm-ups in stats" value={prefs.includeWarmupsInStats} onChange={(v) => safe(() => update({ includeWarmupsInStats: v }))} />
-      <Switch2 testID="smart-scroll" label="Smart superset scrolling" value={smart} onChange={setSmart} />
+      <Switch2 testID="smart-scroll" label="Jump between paired lifts" sub="After a set in a superset, go to the other lift." value={smart} onChange={setSmart} />
       <Switch2 testID="live-pr" label="Show new records while training" value={livePr} onChange={setLivePr} />
       <Switch2 testID="keep-awake" label="Keep screen awake" sub="While a workout is open." value={awake} onChange={setAwake} />
       <WarmupEditor />
@@ -200,7 +201,7 @@ function WarmupEditor() {
         <Text variant="label" weight="semibold">Warm-up method</Text>
         {isCustom ? <Button testID="warmup-reset" label="Reset to default" kind="ghost" onPress={reset} /> : null}
       </View>
-      <Text variant="caption" tone="secondary">Percentage ramp used by Add warm-up on the logging screen.</Text>
+      <Text variant="caption" tone="secondary">The steps Warm-up adds during a workout, as a share of your working weight.</Text>
       {method.map((s, i) => (
         <View key={`${i}`} testID={`warmup-step-${i}`} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <TextInput accessibilityLabel={`Step ${i + 1} percent`} testID={`warmup-step-${i}-pct`} keyboardType="number-pad" value={String(Math.round(s.pct * 100))} style={field}

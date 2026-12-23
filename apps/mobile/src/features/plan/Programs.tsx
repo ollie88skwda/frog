@@ -4,7 +4,7 @@ import { Info } from "phosphor-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useEngine } from "../../engine";
-import { TAB_BAR_CLEAR, useTheme } from "../../theme";
+import { TAB_BAR_CLEAR, useTheme, edge, radius } from "../../theme";
 import { Button, Card, Dialog, EmptyState, IconButton, SectionHeader, Text } from "../../ui";
 import { Page } from "./Page";
 import { CATALOG, TEMPLATES, type Template } from "./programData";
@@ -40,13 +40,13 @@ export function ProgramsList() {
         ) : <Button testID="plan-build-btn" label="Build my program" kind="fern" full onPress={() => router.push("/programs/build")} />}
         <SectionHeader title="Templates" />
         {TEMPLATES.map((t) => (
-          <View key={t.id} style={{ flexDirection: "row", alignItems: "stretch", backgroundColor: c.surface, borderRadius: 12 }}>
+          <View key={t.id} style={{ flexDirection: "row", alignItems: "stretch", backgroundColor: c.surface, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border }}>
             <Pressable testID={`program-row-${t.id}`} accessibilityRole="button" accessibilityLabel={`${t.name}. ${t.short}`} onPress={() => router.push({ pathname: "/programs/build", params: { template: t.id } })} style={{ flex: 1, padding: 16, gap: 2, minHeight: 72 }}>
               <Text variant="bodyStrong">{t.name}</Text>
               <Text variant="label" tone="secondary">{t.short}</Text>
               <Text variant="caption" tone="secondary">{scheduleLabel(t.schedule).split(" · ")[1]} · {t.minutes[0]}-{t.minutes[1]} min{t.weeks ? ` · ${t.weeks} weeks` : ""}</Text>
             </Pressable>
-            <View style={{ justifyContent: "center" }}><IconButton icon={Info} label={`About ${t.name}`} onPress={() => setInfo(t)} /></View>
+            <View style={{ justifyContent: "center", paddingRight: 12 }}><IconButton icon={Info} label={`About ${t.name}`} onPress={() => setInfo(t)} /></View>
           </View>
         ))}
         <Button testID="more-templates" label={`More templates (${CATALOG.length})`} kind="ghost" full onPress={() => setMore((m) => !m)} />

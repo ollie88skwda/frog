@@ -80,7 +80,7 @@ export function Review({ draft, onDraftChange, onCancel, onDone }: {
     <View testID="import-review" style={{ gap: 12 }}>
       <Card style={{ gap: 8 }}>
         <Text variant="heading">Review before importing</Text>
-        <Text tone="secondary" testID="review-counts">{`${count(stats.sessions, "session")} · ${count(stats.sets, "set")} · ${matchedN} matched · ${count(newN, "new exercise")}`}</Text>
+        <Text tone="secondary" testID="review-counts">{`${count(stats.sessions, "workout")} · ${count(stats.sets, "set")} · ${matchedN} matched · ${count(newN, "new exercise")}`}</Text>
         <Text variant="label" tone="secondary">Nothing is saved until you tap Import. New exercises are added to your library.</Text>
         {draft.unitDetected ? (
           <Text variant="label" tone="secondary">{`Weights in ${draft.unit} · read from ${draft.source === "text" ? "text" : "file"}`}</Text>
@@ -127,7 +127,7 @@ export function Review({ draft, onDraftChange, onCancel, onDone }: {
 
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Button label="Start over" kind="ghost" onPress={onCancel} disabled={busy} />
-        <Button label={busy ? "Importing…" : `Import ${chosen.length} session${chosen.length === 1 ? "" : "s"}`} kind="fern" disabled={busy || total === 0 || chosen.length === 0} onPress={confirm} testID="review-confirm" style={{ flex: 1 }} />
+        <Button label={busy ? "Importing…" : `Import ${chosen.length} workout${chosen.length === 1 ? "" : "s"}`} kind="fern" disabled={busy || total === 0 || chosen.length === 0} onPress={confirm} testID="review-confirm" style={{ flex: 1 }} />
       </View>
     </View>
   );

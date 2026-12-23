@@ -22,7 +22,7 @@ export function StatsScreen() {
         <>
           <Tiles range="12w" go={(x) => router.push({ pathname: "/insights/[s]", params: { s: x } })} />
           <Section title="Consistency" testID="stats-consistency">
-            <BarChart testID="consistency-bars" label="Sessions per week" bars={s.consistency.map((w) => ({ key: String(w.weekStart), v: w.sessions, label: `Week of ${shortDate(w.weekStart)}` }))} format={(v) => `${v} session${v === 1 ? "" : "s"}`} height={100} />
+            <BarChart testID="consistency-bars" label="Workouts per week" bars={s.consistency.map((w) => ({ key: String(w.weekStart), v: w.sessions, label: `Week of ${shortDate(w.weekStart)}` }))} format={(v) => `${v} workout${v === 1 ? "" : "s"}`} height={100} />
           </Section>
           <Section title="Sets per muscle, last 7 days" testID="stats-last7">
             {s.last7.length === 0 ? <Text tone="secondary">No hard sets in the last 7 days.</Text> : <HBars rows={s.last7.map((m) => ({ key: m.muscle, label: m.label, v: m.sets }))} format={(v) => `${fmtSets(v)} sets`} />}
@@ -39,7 +39,7 @@ export function StatsScreen() {
             <BodyHeatMap testID="stats-heatmap" regionSets={regionSetsOf(s.weekMuscles)} />
           </Section>
           <Section title="Most trained exercises" testID="stats-favorites">
-            {s.favorites.length === 0 ? <Text tone="secondary">Nothing logged yet.</Text> : <HBars rows={s.favorites.map((f) => ({ key: f.exerciseId, label: f.name, v: f.sessions }))} format={(v) => `${v} sessions`} />}
+            {s.favorites.length === 0 ? <Text tone="secondary">Nothing logged yet.</Text> : <HBars rows={s.favorites.map((f) => ({ key: f.exerciseId, label: f.name, v: f.sessions }))} format={(v) => `${v} workouts`} />}
           </Section>
         </>
       )}

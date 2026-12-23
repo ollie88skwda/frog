@@ -134,7 +134,7 @@ export function ImportScreen() {
         <Card><View testID="import-done" style={{ gap: 8 }}>
           <Text variant="heading">Imported</Text>
           <Text tone="secondary">
-            {`Imported ${count(r.sessionsImported, "session")} (${count(r.setsImported, "set")}, ${count(r.exercisesCreated, "new exercise")})`}
+            {`Imported ${count(r.sessionsImported, "workout")} (${count(r.setsImported, "set")}, ${count(r.exercisesCreated, "new exercise")})`}
             {done.routines > 0 ? ` · ${count(done.routines, "routine")}` : ""}
             {r.sessionsSkipped > 0 ? ` · skipped ${r.sessionsSkipped} already in History` : ""}
           </Text>

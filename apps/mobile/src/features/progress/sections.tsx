@@ -10,6 +10,7 @@ import { BodyHeatMap, type Region } from "../charts/BodyHeatMap";
 import { LineChart } from "../charts/LineChart";
 import { InfoNote } from "../lessons/InfoTip";
 import { evidenceRule } from "../settings/evidence-rules";
+import { plainWords } from "../words";
 import { fmtSets, fmtWeight, shortDate, values } from "./format";
 
 type Over = Extract<ProgressView, { segment: "overview" }>;
@@ -64,8 +65,8 @@ export function Tiles({ range, go }: { range: ProgressRange; go: (s: string) => 
           : <DeltaChip delta={t.delta} noise={t.id === "sessions_7d" ? 0 : 1} basis={t.deltaLabel ?? ""} />;
         return (
           <View key={t.id} style={{ width: "47%", flexGrow: 1 }}>
-            <StatTile label={t.label} value={t.value} unit={t.id === "streak_weeks" ? (t.value === "1" ? "wk" : "wks") : undefined} basis={t.deltaLabel ?? undefined} delta={chip}
-              info={meta ? <InfoNote testID={`tile-info-${t.id}`} title={t.label} lines={meta.info} /> : undefined} onPress={meta?.go ? () => go(meta.go!) : undefined} />
+            <StatTile label={plainWords(t.label)} value={t.value} unit={t.id === "streak_weeks" ? (t.value === "1" ? "wk" : "wks") : undefined} basis={t.deltaLabel ? plainWords(t.deltaLabel) : undefined} delta={chip}
+              info={meta ? <InfoNote testID={`tile-info-${t.id}`} title={plainWords(t.label)} lines={meta.info} /> : undefined} onPress={meta?.go ? () => go(meta.go!) : undefined} />
           </View>
         );
       })}
@@ -82,9 +83,10 @@ export function Strength({ range }: { range: ProgressRange }) {
   if (!data.lifts.length) return <EmptyState title="No lifts in this time" body="Log a weighted exercise twice to see how it is going." />;
   return (
     <>
+      <Text tone="secondary">The most you could probably lift once, worked out from your sets.</Text>
       <Card padded={false} style={{ paddingHorizontal: 16 }}>
         {data.lifts.map((l) => (
-          <SparkRow key={l.exerciseId} title={l.name} sub={l.bestE1rmKg == null ? "needs a set of 10 reps or fewer" : l.stalled ? "stalled" : "estimated max"} points={values(l.series)}
+          <SparkRow key={l.exerciseId} title={l.name} sub={l.bestE1rmKg == null ? "needs a set of 10 reps or fewer" : l.stalled ? "stuck" : undefined} points={values(l.series)}
             value={`${fmtWeight(l.bestE1rmKg, units.weight)} ${units.weight}`} delta={l.deltaKg != null ? <DeltaChip delta={l.deltaKg} noise={1} unit={` ${units.weight}`} basis="over range" /> : undefined}
             glyph={l.verdict?.scorePct != null ? <ConfidencePill pct={l.verdict.scorePct} low={l.verdict.scoreLevel === "low"} onPress={() => setWhy({ name: l.name, id: l.exerciseId, v: l.verdict! })} /> : undefined}
             onPress={() => router.push(`/exercises/${l.exerciseId}` as never)} />
@@ -125,8 +127,8 @@ export function Volume({ range }: { range: ProgressRange }) {
   return (
     <View style={{ gap: 12 }}>
       <Card>
-        <Text variant="label" tone="secondary" style={{ marginBottom: 8 }}>Weight lifted per week</Text>
-        <BarChart testID="progress-chart-1" label="Weekly volume" bars={data.weeklyVolume.map((p) => ({ key: String(p.t), v: p.v, label: `Week of ${shortDate(p.t)}` }))} format={(v) => `${Math.round(v / 100) / 10}k`} />
+        <Text variant="label" tone="secondary" style={{ marginBottom: 8 }}>Hard sets per week</Text>
+        <BarChart testID="progress-chart-1" label="Hard sets per week" bars={data.weeklyVolume.map((p) => ({ key: String(p.t), v: p.v, label: `Week of ${shortDate(p.t)}` }))} format={(v) => `${fmtSets(v)} sets`} />
       </Card>
       {data.notCounted && (data.notCounted.noRirSets > 0 || data.notCounted.unmapped > 0) ? (
         <Pressable testID="volume-note" accessibilityRole="button" accessibilityLabel="Some sets are not fully counted. Tap for details." onPress={() => setNote(true)} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -170,19 +172,19 @@ export function Volume({ range }: { range: ProgressRange }) {
   );
 }
 
+type EffortOut = { coverage: number | null; n: number; lifts: { exerciseId: string; name: string; rirs: (number | null)[] }[] };
 export function Effort({ range }: { range: ProgressRange }) {
-  const o = useProgress("overview", range).data;
-  const { data } = useProgress("strength", range);
+  // The engine answers this in its own "effort" segment; the overview and strength ones carry no reps-left numbers.
+  const data = (useEngine("progress.get", { segment: "effort" as never, range }).data as unknown as { extra: EffortOut } | undefined)?.extra;
   if (!data) return null;
-  const cov = o?.rirCoverage;
   return (
     <View style={{ gap: 12 }}>
-      <Text tone="secondary" testID="effort-coverage">{cov?.coverage == null ? "No sets in this time." : `You filled in reps left on ${Math.round(cov.coverage * 100)}% of ${cov.n} sets`}</Text>
+      <Text tone="secondary" testID="effort-coverage">{data.coverage == null ? "No sets in this time." : `You filled in reps left on ${Math.round(data.coverage * 100)}% of ${data.n} sets. Below: the last set of each recent workout, oldest first.`}</Text>
       {data.lifts.length === 0 ? <EmptyState title="Nothing to show" body="Fill in Reps left when you log a set and it shows here." /> : (
         <Card padded={false} style={{ paddingHorizontal: 16 }}>
           {data.lifts.map((l) => (
-            <Row key={l.exerciseId} title={l.name} sub="Reps left on the last set, oldest first" right={
-              <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{(l.lastRirs ?? []).map((x) => (x == null ? "–" : String(Math.round(x * 10) / 10))).join("  ") || "–"}</Text>} />
+            <Row key={l.exerciseId} title={l.name} right={
+              <Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{l.rirs.map((x) => (x == null ? "–" : String(Math.round(x * 10) / 10))).join("  ") || "–"}</Text>} />
           ))}
         </Card>
       )}
@@ -228,7 +230,7 @@ export function Coach() {
   const cards = useEngine("today.get", {}).data?.coachCards ?? [];
   const names = useEngine("exercise.list", {}).data ?? [];
   const [openId, setOpenId] = useState<string | null>(null);
-  if (!cards.length) return <EmptyState title="No coach notes yet" body="Once you have a few sessions, last week's review and next-step suggestions show up here." />;
+  if (!cards.length) return <EmptyState title="No coach notes yet" body="Once you have a few workouts, last week's review and next-step suggestions show up here." />;
   const dismiss = (x: CoachCard) => call("coach.record", { input: { suggestionId: x.id, ruleId: x.ruleId, exerciseId: x.exerciseId, state: "dismissed", scope: "once", payload: null } });
   const nameOf = (x: CoachCard) => names.find((e) => e.id === x.exerciseId)?.name ?? x.title;
   const groups = new Map<string, CoachCard[]>();
@@ -238,23 +240,24 @@ export function Coach() {
     <View style={{ gap: 12 }}>
       {[...groups].map(([rule, xs]) => xs.length === 1 ? (
         <Card key={rule}>
-          <Text variant="heading">{xs[0]!.title}</Text>
-          <Text tone="secondary">{xs[0]!.body}</Text>
+          <Text variant="heading">{nameOf(xs[0]!)}</Text>
+          <Text>{plainWords(xs[0]!.title)}</Text>
+          <Text tone="secondary">{plainWords(xs[0]!.body)}</Text>
           {xs[0]!.evidence ? <Text variant="caption" tone="secondary" style={{ marginTop: 4 }}>{xs[0]!.evidence}</Text> : null}
           <Button testID={`coach-dismiss-${xs[0]!.id}`} label="Dismiss" kind="ghost" onPress={() => dismiss(xs[0]!)} style={{ marginTop: 8, alignSelf: "flex-start" }} />
         </Card>
       ) : (
         <Card key={rule} style={{ gap: 4 }}>
           <Text variant="heading">{COACH_GROUP[rule] ?? "Same note, several lifts"}</Text>
-          {evidenceRule(rule) ? <Text tone="secondary">{evidenceRule(rule)!.plain}</Text> : null}
+          {evidenceRule(rule) ? <Text tone="secondary">{plainWords(evidenceRule(rule)!.plain)}</Text> : null}
           {xs.map((x) => <Row key={x.id} dense title={nameOf(x)} right={<CaretRight size={18} color={c.text2} />} onPress={() => setOpenId(x.id)} />)}
           <Button testID={`coach-dismiss-all-${rule}`} label={`Dismiss all ${xs.length}`} kind="ghost" onPress={() => xs.forEach(dismiss)} style={{ marginTop: 8, alignSelf: "flex-start" }} />
         </Card>
       ))}
       <Sheet visible={open != null} onClose={() => setOpenId(null)} title={open ? nameOf(open) : undefined}>
         {open ? <>
-          <Text>{open.title}</Text>
-          <Text tone="secondary">{open.body}</Text>
+          <Text>{plainWords(open.title)}</Text>
+          <Text tone="secondary">{plainWords(open.body)}</Text>
           {open.evidence ? <Text variant="caption" tone="secondary">{open.evidence}</Text> : null}
           <Button testID={`coach-dismiss-${open.id}`} full label="Dismiss" onPress={() => { dismiss(open); setOpenId(null); }} />
         </> : null}
@@ -273,15 +276,15 @@ export function Lab() {
   const empty = f.findings.length === 0;
   return (
     <View style={{ gap: 12 }}>
-      {empty ? <EmptyState title="No findings yet" body={`Log a condition (sleep, carbs, stress) on a few sessions. ${f.sessionCount} of ${f.minSessions} sessions so far.`} /> : (
+      {empty ? <EmptyState title="No findings yet" body={`Log a condition (sleep, carbs, stress) on a few workouts. ${f.sessionCount} of ${f.minSessions} workouts so far.`} /> : (
         <Card padded={false} style={{ paddingHorizontal: 16 }}>
           {f.findings.map((x) => (
-            <Row key={x.id} title={x.title} sub={`${x.confidence} confidence · n=${x.sampleSize}`} onPress={() => setOpen(x)} />
+            <Row key={x.id} title={plainWords(x.title)} sub={`${plainWords(x.body)} (${x.confidence} confidence)`} onPress={() => setOpen(x)} />
           ))}
         </Card>
       )}
-      {f.recommendations.map((r) => <Card key={r.id}><Text>{r.text}</Text></Card>)}
-      <Sheet visible={open != null} onClose={() => setOpen(null)} title={open?.title}>
+      {f.recommendations.map((r) => <Card key={r.id}><Text>{plainWords(r.text)}</Text></Card>)}
+      <Sheet visible={open != null} onClose={() => setOpen(null)} title={open ? plainWords(open.title) : undefined}>
         {open ? <ConditionDetail f={open} /> : null}
         <Button label="Close" kind="ghost" onPress={() => setOpen(null)} />
       </Sheet>
@@ -298,19 +301,19 @@ function ConditionDetail({ f }: { f: Finding }) {
   const max = Math.max(d.highMean ?? 0, d.lowMean ?? 0, 1);
   return (
     <View testID="findings-sheet" style={{ gap: 12 }}>
-      <Text>{f.body}</Text>
+      <Text>{plainWords(f.body)}</Text>
       {isCond ? (
         <View testID="lab-condition-detail" style={{ gap: 8 }}>
           {([[`High ${d.conditionName}`, d.highMean!, d.n?.high], [`Low ${d.conditionName}`, d.lowMean!, d.n?.low]] as const).map(([label, v, n]) => (
             <View key={label} style={{ gap: 4 }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text>{label}{n != null ? ` · ${n} sessions` : ""}</Text><Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{r1(v)}</Text></View>
+              <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text>{label}{n != null ? ` · ${n} workouts` : ""}</Text><Text variant="bodyStrong" style={{ fontVariant: ["tabular-nums"] }}>{r1(v)}</Text></View>
               <Bar frac={v / max} />
             </View>
           ))}
           {d.split?.cutoff != null ? <Text variant="caption" tone="secondary">Split at {r1(d.split.cutoff)}: days above count as high.</Text> : null}
         </View>
       ) : null}
-      <Text tone="secondary">Confidence: {f.confidence}{f.evidenceLabel ? ` · ${f.evidenceLabel}` : ""} · n={f.sampleSize}</Text>
+      <Text tone="secondary">Confidence: {f.confidence}{f.evidenceLabel ? ` · ${f.evidenceLabel}` : ""} · {f.sampleSize} workouts</Text>
       <Text variant="caption" tone="secondary">Correlation, not causation: this only shows how your top sets lined up with a condition.</Text>
     </View>
   );

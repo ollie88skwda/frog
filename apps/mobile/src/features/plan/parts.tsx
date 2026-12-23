@@ -70,13 +70,13 @@ export function Pill({ label, tone = "neutral" }: { label: string; tone?: "neutr
   );
 }
 
-export function Switch2({ label, value, onChange, testID, sub }: { label: string; value: boolean; onChange: (v: boolean) => void; testID?: string; sub?: string }) {
+export function Switch2({ label, value, onChange, testID, sub, first }: { /** first in its card: no line above. */ first?: boolean; label: string; value: boolean; onChange: (v: boolean) => void; testID?: string; sub?: string }) {
   const { c } = useTheme();
   return (
-    <Pressable testID={testID} accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <View style={{ flex: 1 }}>
+    <Pressable testID={testID} accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingTop: first ? 0 : 12, borderTopWidth: first ? 0 : edge, borderColor: c.border }}>
+      <View style={{ flex: 1, gap: 2 }}>
         <Text variant="bodyStrong">{label}</Text>
-        {sub ? <Text variant="label" tone="secondary">{sub}</Text> : null}
+        {sub ? <Text variant="label" weight="regular" tone="secondary">{sub}</Text> : null}
       </View>
       <View style={{ width: 52, height: 32, borderRadius: 16, padding: 3, backgroundColor: value ? c.accent : c.field, alignItems: value ? "flex-end" : "flex-start" }}>
         <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: c.surface }} />

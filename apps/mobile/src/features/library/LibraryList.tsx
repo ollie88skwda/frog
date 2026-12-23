@@ -148,7 +148,7 @@ export function LibraryList({ menu, onCloseMenu }: { menu: boolean; onCloseMenu:
       </View>
       <View>
         <MenuRow label="Machines" sub="Your gym's machines and their settings" onPress={() => { onCloseMenu(); router.push("/machines"); }} />
-        <MenuRow label="Metrics and conditions" sub="What you track besides sets, like sleep" onPress={() => { onCloseMenu(); router.push("/metrics"); }} />
+        <MenuRow label="What you track" sub="Sleep, stress and your own fields" onPress={() => { onCloseMenu(); router.push("/metrics"); }} />
         <MenuRow label="Find the best for a muscle" onPress={() => { onCloseMenu(); setBest(true); }} />
         <MenuRow label="Add several exercises" onPress={() => { onCloseMenu(); setBulk(true); }} />
       </View>

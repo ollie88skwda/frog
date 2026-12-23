@@ -4,7 +4,8 @@ import { Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEngine, type Id } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, Card, IconButton, Text, useModalGate } from "../../ui";
+import { plainWords } from "../words";
+import { Button, Card, IconButton, ListName, Text, useModalGate } from "../../ui";
 import { fmtDate, fmtDuration, fmtVolume, fmtWeight } from "./format";
 import { SharePanel } from "./SharePanel";
 
@@ -41,7 +42,7 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
               {k === "session" ? (
                 <>
                   <Card style={{ alignItems: "center", gap: 4, paddingVertical: 24 }}>
-                    <Text variant="label" tone="accent">WORKOUT COMPLETE</Text>
+                    <Text variant="label" tone="accent">Workout complete</Text>
                     <Text variant="display" testID="summary-ordinal" style={{ fontSize: 56, lineHeight: 64 }}>#{ordinal}</Text>
                     <Text>{title}</Text>
                     <Text variant="label" tone="secondary">{detail ? fmtDate(detail.session.startedAt) : ""}</Text>
@@ -68,10 +69,10 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
                 </>
               ) : k === "plan" ? (
                 <>
-                  <Text variant="heading" testID="summary-report">vs plan</Text>
+                  <Text variant="heading" testID="summary-report">Done against the plan</Text>
                   {sum!.vsPlan!.map((r) => (
                     <View key={r.exerciseName} testID="summary-range-state" accessible style={{ padding: 16, borderRadius: radius.md, backgroundColor: c.subtle, gap: 2 }}>
-                      <Text variant="bodyStrong" numberOfLines={1}>{r.exerciseName}</Text>
+                      <ListName>{r.exerciseName}</ListName>
                       <Text variant="label" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>
                         {r.doneSets}{r.plannedSets != null ? ` of ${r.plannedSets}` : ""} sets{r.topLoadKg != null ? ` · top ${fmtWeight(r.topLoadKg, unit)}` : ""}{r.plannedLoadKg != null ? ` · plan ${fmtWeight(r.plannedLoadKg, unit)}` : ""}
                       </Text>
@@ -87,7 +88,7 @@ export function PostSaveSummary({ sessionId, onDismiss }: { sessionId: Id; onDis
                   {sum!.prs.map((p, i) => (
                     <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, padding: 12, borderRadius: radius.md, backgroundColor: c.subtle }}>
                       <Medal size={24} color={c.accentText} weight="fill" />
-                      <Text style={{ flex: 1 }}>{p.exerciseName} · {p.label}</Text>
+                      <Text style={{ flex: 1 }}>{p.exerciseName} · {plainWords(p.label)}</Text>
                     </View>
                   ))}
                 </>

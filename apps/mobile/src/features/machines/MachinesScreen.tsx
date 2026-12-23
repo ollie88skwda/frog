@@ -6,8 +6,8 @@ import { Pressable, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useCall, useEngine, useEngineInstance, type MachineSetting } from "../../engine";
-import { useTheme } from "../../theme";
-import { Button, Dialog, EmptyState, IconButton, Sheet, Text, TextField } from "../../ui";
+import { useTheme, edge, radius } from "../../theme";
+import { Button, Dialog, EmptyState, IconButton, Sheet, Text, TextField, ListName } from "../../ui";
 import { num } from "../plan/format";
 import { Page } from "../plan/Page";
 import { useAttempt } from "../plan/parts";
@@ -33,8 +33,8 @@ export function MachinesScreen() {
       {sorted.length === 0 ? <EmptyState title="No machines yet" body="Add the ones you use to keep seat settings and notes." action="Add a machine" onAction={() => setAdding(true)} /> : null}
       {sorted.map((m) => (
         <Pressable key={m.id} testID={`machine-row-${m.id}`} accessibilityRole="button" accessibilityLabel={m.name} onPress={() => router.push(`/machines/${m.id}`)}
-          style={({ pressed }) => [{ minHeight: 56, justifyContent: "center", paddingHorizontal: 4, borderRadius: 12 }, pressed && { backgroundColor: c.hover }]}>
-          <Text variant="bodyStrong" numberOfLines={1}>{m.name}</Text>
+          style={({ pressed }) => [{ minHeight: 60, justifyContent: "center", paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: c.surface }, pressed && { backgroundColor: c.hover }]}>
+          <ListName>{m.name}</ListName>
           {m.brand || m.settings?.length ? <Text variant="label" tone="secondary" numberOfLines={1}>{[m.brand, m.settings?.length ? `${m.settings.length} setting${m.settings.length === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}</Text> : null}
         </Pressable>
       ))}

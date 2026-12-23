@@ -3,8 +3,8 @@ import { CalendarBlank, CaretRight, Camera, Trophy, UploadSimple } from "phospho
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useEngine } from "../../engine";
-import { radius, useTheme } from "../../theme";
-import { Button, EmptyState, IconButton, NavGroup, NavItem, Text } from "../../ui";
+import { radius, useTheme, edge } from "../../theme";
+import { Button, EmptyState, IconButton, NavGroup, NavItem, Text, ListName } from "../../ui";
 import { fmtDate, fmtDuration, fmtVolume } from "./format";
 import { openHistory } from "./nav";
 import { Page } from "./Page";
@@ -23,7 +23,7 @@ export function HistoryScreen() {
     <Page id="screen-history" title="History" back right={<IconButton testID="history-calendar" icon={CalendarBlank} label="Calendar" onPress={() => router.push("/calendar")} />}>
       <NavGroup><NavItem testID="import-workouts-link" icon={UploadSimple} title="Import workouts" sub="From Hevy, Strong, a file or text" onPress={() => router.push("/settings/import")} /></NavGroup>
       {data && rows.length === 0 ? (
-        <EmptyState title="No sessions yet." body="Start one from Today and it will show up here." />
+        <EmptyState title="No workouts yet" body="Start one from Today and it will show up here." />
       ) : (
         <View style={{ gap: 8 }}>
           {rows.map((s) => {
@@ -33,9 +33,9 @@ export function HistoryScreen() {
               <Pressable key={s.id} testID={`history-row-${s.id}`} accessibilityRole="button"
                 accessibilityLabel={`${title}, ${fmtDate(s.startedAt)}, ${s.setCount} sets${s.prCount ? `, ${s.prCount} records` : ""}`}
                 onPress={() => openHistory(router, s.id)}
-                style={({ pressed }) => ({ minHeight: 72, flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: radius.lg, backgroundColor: pressed ? c.hover : c.surface })}>
+                style={({ pressed }) => ({ minHeight: 72, flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, backgroundColor: pressed ? c.hover : c.surface })}>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text variant="bodyStrong" numberOfLines={1}>{title}</Text>
+                  <ListName>{title}</ListName>
                   <Text variant="label" tone="secondary" numberOfLines={2} style={{ fontVariant: ["tabular-nums"] }}>{sub}</Text>
                   {s.exerciseNames.length > 0 ? <Text variant="label" tone="secondary" numberOfLines={1}>{s.exerciseNames.join(", ")}</Text> : null}
                 </View>

@@ -104,7 +104,7 @@ function Row({ si, ctx, block, index, now, sub, onJump, onMenu, onDragStart, onD
   return (
     <Animated.View
       testID={`overview-row-${index}`}
-      style={[{ position: "absolute", left: 0, right: 0, height: ROW, flexDirection: "row", alignItems: "center", borderBottomWidth: edge, shadowColor: "#000", shadowRadius: 12, shadowOffset: { width: 0, height: 4 } }, style]}
+      style={[{ position: "absolute", left: 0, right: 0, height: ROW, flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: edge, shadowColor: "#000", shadowRadius: 12, shadowOffset: { width: 0, height: 4 } }, style]}
     >
       <GestureDetector gesture={pan}>
         <View

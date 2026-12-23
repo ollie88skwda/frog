@@ -29,9 +29,9 @@ export function TopBar({ clock, position, onClose, onOverview, onFinish }: { clo
   return (
     <TextScaleCap value={1.15}>
     <View style={{ flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: gutter, gap: 8 }}>
-      <Glass tone="surface" solid={c.secondary} interactive style={{ width: 44, height: 44, borderRadius: radius.sm, overflow: "hidden" }}>
+      <View style={{ width: 44, height: 44, borderRadius: radius.sm, backgroundColor: c.secondary }}>
         <Pressable testID="session-close" accessibilityRole="button" accessibilityLabel="Close workout view, keeps it running" onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><CaretDown size={24} color={c.text} /></Pressable>
-      </Glass>
+      </View>
       {clock}
       <View style={{ flex: 1 }} />
       <Pressable testID="session-progress" accessibilityRole="button" accessibilityLabel={`Exercise ${position}. All exercises`} onPress={onOverview} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: c.secondary }}>

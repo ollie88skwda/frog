@@ -56,7 +56,7 @@ export const rirText = (g: SetGroup) => { const r = rirOf(g.sets[g.sets.length -
 /** RIR in plain words. */
 export const repsLeft = (r: number) => (r === 0 ? "no reps left" : `${r}${r >= 5 ? "+" : ""} ${r === 1 ? "rep" : "reps"} left`);
 /** Engine record names (shared with the web) in the words the phone uses. */
-export const recordName = (label: string) => label.replace("Best 1RM (est.)", "Best estimated max").replace(/\b1RM\b/g, "max");
+export { plainWords as recordName } from "../words";
 
 export function planText(b: SessionBlockView, workDone: number): string | null {
   const p = b.planned.filter((x) => x.setType !== "warmup")[workDone] ?? b.planned[b.planned.length - 1];

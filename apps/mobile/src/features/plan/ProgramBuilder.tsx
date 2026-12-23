@@ -23,7 +23,7 @@ const SCHEDULES: { id: string; label: string; hint: string; schedule: BuilderAns
   { id: "custom", label: "Pick weekdays", hint: "Choose your own", schedule: { kind: "weekdays", days: [1, 3, 5] } },
 ];
 const GOALS: { id: BuilderAnswers["goal"]; label: string; hint: string }[] = [
-  { id: "muscle", label: "Build muscle", hint: "Most sets near 1-3 reps in reserve" },
+  { id: "muscle", label: "Build muscle", hint: "Stop most sets with 1-3 reps left" },
   { id: "strength", label: "Get stronger", hint: "Heavier, lower reps" },
   { id: "general", label: "Both", hint: "A balanced mix" },
   { id: "maintain", label: "Maintain", hint: "About a third of the sets, for busy weeks" },
@@ -179,7 +179,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {TEMPLATES.map((t) => <Chip key={t.id} label={t.id === "frog-default" ? "Frog default" : t.name.replace("Research ", "R").split(":")[0]!} selected={preview.template.id === t.id} onPress={() => { setTemplateId(t.id); setPhilosophy(null); setOverrides([]); setEveryWeeks(null); setUndo(null); }} />)}
             </View>
-            <Switch2 testID="sw-top" label="Top set first" value={preview.template.philosophy.firstSet !== "off"} onChange={(on) => setPhilosophy({ ...preview.template.philosophy, firstSet: on ? "top" : "off" })} />
+            <Switch2 first testID="sw-top" label="Top set first" value={preview.template.philosophy.firstSet !== "off"} onChange={(on) => setPhilosophy({ ...preview.template.philosophy, firstSet: on ? "top" : "off" })} />
             <Switch2 testID="sw-rep" label="4-8 reps on isolation" value={preview.template.philosophy.repBias === "heavy"} onChange={(on) => setPhilosophy({ ...preview.template.philosophy, repBias: on ? "heavy" : "research" })} />
             <Text variant="label" tone="secondary" weight="semibold">Group exercises by</Text>
             <SegBar prefix="group" value={grouping} onChange={setGrouping} options={[{ value: "joint", label: "Joint action" }, { value: "region", label: "Region" }]} />
@@ -290,7 +290,7 @@ export function Wizard({ step, a, set }: { step: number; a: BuilderAnswers; set:
   }
   return (
     <View style={{ gap: 8 }}>
-      <Text variant="heading">How long per session?</Text>
+      <Text variant="heading">How long per workout?</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{MINUTES.map((m) => <Chip key={m} label={`${m} min`} selected={a.minutes === m} onPress={() => set({ ...a, minutes: m })} />)}</View>
     </View>
   );

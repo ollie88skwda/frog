@@ -55,7 +55,7 @@ export function Row({ title, sub, left, right, onPress, dense }: { title: string
       {right}
     </>
   );
-  const st = { minHeight: dense ? 48 : 56, flexDirection: "row" as const, alignItems: "center" as const, gap: 12, paddingVertical: 8 };
+  const st = { minHeight: dense ? 48 : 56, flexDirection: "row" as const, alignItems: "center" as const, gap: 12, paddingVertical: 8, borderBottomWidth: edge, borderColor: c.border, marginBottom: -edge };
   return onPress
     ? <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => [st, pressed && { backgroundColor: c.hover }]}>{body}</Pressable>
     : <View style={st}>{body}</View>;
@@ -63,9 +63,10 @@ export function Row({ title, sub, left, right, onPress, dense }: { title: string
 
 export function SparkRow({ title, sub, points, value, delta, glyph, onPress }: { title: string; sub?: string; points?: (number | null)[]; value: ReactNode; delta?: ReactNode; glyph?: ReactNode; onPress?: () => void }) {
   return (
-    <Row title={title} sub={sub} left={glyph} onPress={onPress} dense right={
+    <Row title={title} sub={sub} onPress={onPress} dense right={
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        {points ? <Spark points={points} /> : null}
+        {glyph}
+        {points && !glyph ? <Spark points={points} /> : null}
         <View style={{ alignItems: "flex-end", minWidth: 64, gap: 2 }}>{typeof value === "string" ? <Figure>{value}</Figure> : value}{delta}</View>
       </View>
     } />

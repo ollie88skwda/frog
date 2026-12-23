@@ -28,7 +28,7 @@ export function Logger(p: LoggerProps) {
   const rirTxt = fields.includes("rir") && values.rir != null ? ` · ${values.rir}${values.rir >= 5 ? "+" : ""} left` : "";
   const warm = p.kind === "warmup";
   // Names what is about to be saved. With a side the values above are enough, so nothing has to be squeezed.
-  const logLabel = edit ? "Save changes" : warm ? "Log warm-up" : p.side ? `Log ${p.side.toLowerCase()} side` : `Log ${sum}`;
+  const logLabel = edit ? "Save changes" : warm ? "Log warm-up" : p.side ? `Log ${p.side.toLowerCase()} side` : `Log ${sum}${rirTxt}`;
 
   // grab-handle drag: up opens, down peeks/closes typing. Separate from the ruler region by construction.
   const toState = (s: "up" | "down") => {
@@ -169,8 +169,8 @@ function Card({ f, p, sm, on, typing, warm, flex }: { f: FieldKey; p: LoggerProp
         {sub && v != null ? <Text variant="label" tone="secondary" style={{ paddingBottom: sm ? 4 : 6 }}>{sub}</Text> : null}
       </View>
       <Text variant="label" tone={on ? "primary" : "secondary"}>{LABEL[f]}</Text>
+      <View style={{ alignSelf: "stretch", marginHorizontal: 8, marginVertical: 4, height: 4, borderRadius: 2, backgroundColor: on ? c.accent : "transparent" }} />
       <Text variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} tone="secondary">{line}</Text>
-      <View style={{ alignSelf: "stretch", marginHorizontal: 8, marginTop: 4, height: 4, borderRadius: 2, backgroundColor: on ? c.accent : "transparent" }} />
     </Pressable>
   );
 }
