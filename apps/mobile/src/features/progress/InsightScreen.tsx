@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { ScrollView } from "react-native";
 import { type ProgressRange, useEngine } from "../../engine";
-import { Pill } from "../../ui";
+import { Page, Pill } from "../../ui";
 import { InfoNote } from "../lessons/InfoTip";
 import { INSIGHTS, type Insight } from "./insights";
-import { ReportScreen } from "./ReportScreen";
 import { Body, Coach, Effort, Lab, RANGES, Strength, Volume } from "./sections";
 
 /** The web's "About <section>" text (screens/progress.tsx). */
@@ -31,7 +30,8 @@ export function InsightScreen({ s }: { s: Insight }) {
   const [range, setRange] = useState<ProgressRange>("12w");
   const units = useEngine("today.get", {}).data?.units;
   return (
-    <ReportScreen
+    <Page
+      fallback="/progress"
       title={INSIGHTS[s]}
       testID={`screen-insight-${s}`}
       backID="insight-back"
@@ -69,6 +69,6 @@ export function InsightScreen({ s }: { s: Insight }) {
       {s === "body" && units ? <Body units={units} /> : null}
       {s === "coach" ? <Coach /> : null}
       {s === "lab" ? <Lab /> : null}
-    </ReportScreen>
+    </Page>
   );
 }

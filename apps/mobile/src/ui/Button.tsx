@@ -3,17 +3,17 @@ import { ActivityIndicator, Pressable, View, type StyleProp, type ViewStyle } fr
 import { hit, radius, useTheme } from "../theme";
 import { Text } from "./Text";
 
-/** fern = the one main action, ghost = everything else, danger = destroys something. */
+/** fern = the one main action, ghost = everything else, danger = destroys something (quiet: the solid red is the system confirm). */
 export type ButtonKind = "fern" | "ghost" | "danger";
 
-export function Button({ label, onPress, kind = "fern", icon, loading, disabled, full, style, testID, accessibilityLabel }: {
-  label: string; onPress?: () => void; kind?: ButtonKind; icon?: ReactNode; loading?: boolean; disabled?: boolean; full?: boolean; style?: StyleProp<ViewStyle>; testID?: string; /** spoken name when the label alone is not enough */ accessibilityLabel?: string;
+export function Button({ label, onPress, kind = "fern", size = "regular", icon, loading, disabled, full, style, testID, accessibilityLabel }: {
+  label: string; onPress?: () => void; kind?: ButtonKind; /** large (52) only for Log and a wizard's Next */ size?: "regular" | "large"; icon?: ReactNode; loading?: boolean; disabled?: boolean; full?: boolean; style?: StyleProp<ViewStyle>; testID?: string; /** spoken name when the label alone is not enough */ accessibilityLabel?: string;
 }) {
   const { c } = useTheme();
   const look = {
     fern: { bg: c.accent, fg: c.onAccent, press: c.accentSelected },
     ghost: { bg: c.secondary, fg: c.text, press: c.active },
-    danger: { bg: c.danger, fg: c.onDanger, press: c.danger },
+    danger: { bg: c.dangerSoft, fg: c.danger, press: c.dangerSoft },
   }[kind];
   const off = disabled || loading;
   return (
@@ -21,7 +21,7 @@ export function Button({ label, onPress, kind = "fern", icon, loading, disabled,
       testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off} onPress={onPress}
       style={({ pressed }) => [{
-        minHeight: 48, minWidth: hit, paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.md, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8,
+        minHeight: size === "large" ? 52 : 48, minWidth: hit, paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.md, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8,
         backgroundColor: look.bg, opacity: off ? 0.45 : pressed ? 0.8 : 1, alignSelf: full ? "stretch" : "flex-start",
       }, style]}
     >

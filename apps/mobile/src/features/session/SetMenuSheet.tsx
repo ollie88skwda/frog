@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, Switch, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Trash } from "phosphor-react-native";
 import { useCall, type Json, type LoggedSet, type Metric, type SessionBlockView, type SessionView, type SetType, type WeightUnit } from "../../engine";
-import { edge, radius, useTheme } from "../../theme";
-import { Chip, Sheet, Text, TextField, useToast } from "../../ui";
-import { errMsg, Label, Row, ValueRow, Wrap } from "./sheetParts";
+import { Chip, Sheet, TextField, useToast, MenuRow, Stepper, NavGroup, Switch2 } from "../../ui";
+import { errMsg, Label, Wrap } from "./sheetParts";
 
 const TYPES: { v: SetType; label: string }[] = [{ v: "normal", label: "Normal" }, { v: "warmup", label: "Warm-up" }, { v: "failure", label: "Failure" }, { v: "drop", label: "Drop" }];
 const RPES = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
 export function SetMenuSheet({ visible, set, block, view, unit, onClose, onDelete }: { visible: boolean; set: LoggedSet | null; block: SessionBlockView; view: SessionView; unit: WeightUnit; onClose: () => void; onDelete: (s: LoggedSet) => void }) {
-  const { c } = useTheme();
   const call = useCall();
   const toast = useToast();
   void unit;
@@ -36,15 +34,12 @@ export function SetMenuSheet({ visible, set, block, view, unit, onClose, onDelet
   const metricRow = (m: Metric) => {
     const v = mv[m.id];
     if (m.type === "checkbox") return (
-      <View key={m.id} style={{ minHeight: 56, paddingHorizontal: 16, borderRadius: radius.lg, borderWidth: edge, borderColor: c.border, flexDirection: "row", alignItems: "center", backgroundColor: c.surface }}>
-        <Text style={{ flex: 1 }}>{m.name}</Text>
-        <Switch accessibilityLabel={m.name} value={v === true} onValueChange={(x) => setMetric(m.id, x)} trackColor={{ true: c.accent, false: c.field }} />
-      </View>
+      <NavGroup key={m.id}><Switch2 label={m.name} value={v === true} onChange={(x) => setMetric(m.id, x)} /></NavGroup>
     );
     if (m.type === "text") return <TextField key={m.id} label={m.name} value={typeof v === "string" ? v : ""} onChangeText={(t) => setMv({ ...mv, [m.id]: t })} onEndEditing={() => patch({ metricValues: mv })} />;
     const n = typeof v === "number" ? v : 0;
     const label = m.unit ? `${m.name} (${m.unit})` : m.name;
-    return <ValueRow key={m.id} label={label} value={typeof v === "number" ? String(v) : "–"} onMinus={() => setMetric(m.id, Math.max(0, n - 1))} onPlus={() => setMetric(m.id, n + 1)} />;
+    return <Stepper key={m.id} label={label} value={typeof v === "number" ? String(v) : "–"} onMinus={() => setMetric(m.id, Math.max(0, n - 1))} onPlus={() => setMetric(m.id, n + 1)} />;
   };
 
   return (
@@ -65,7 +60,7 @@ export function SetMenuSheet({ visible, set, block, view, unit, onClose, onDelet
             {RPES.map((r) => <Chip key={r} label={String(r)} selected={cur.rpe === r} onPress={() => patch({ rpe: cur.rpe === r ? null : r })} />)}
           </Wrap>
           {metrics.length ? <View style={{ gap: 8 }}><Label>What you track</Label>{metrics.map(metricRow)}</View> : null}
-          <Row testID="set-delete" icon={Trash} danger label={confirm ? "Tap again to delete" : "Delete set"} onPress={del} />
+          <MenuRow testID="set-delete" icon={Trash} danger label={confirm ? "Tap again to delete" : "Delete set"} onPress={del} />
         </View>
       </ScrollView>
     </Sheet>

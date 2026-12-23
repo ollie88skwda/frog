@@ -2,15 +2,15 @@
 import { CaretDown } from "phosphor-react-native";
 import { plainWords } from "../words";
 import * as Linking from "expo-linking";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { radius, useTheme, edge } from "../../theme";
-import { Text } from "../../ui";
+import { Text, MenuRow, Page } from "../../ui";
 import { LEGAL, LEGAL_UPDATED, SUPPORT_EMAIL } from "../auth/legal-links";
 import changelog from "./changelog-data.json";
 import { PREF, getPref, setPref } from "./device-prefs";
 import { EVIDENCE_RULES, EVIDENCE_TIER_LABELS, type EvidenceRule } from "./evidence-rules";
-import { Block, LinkButton, Section, SubPage } from "./ui";
+import { Block, } from "./ui";
 
 // ── Changelog ───────────────────────────────────────────────────────────────
 type Entry = { date: string; title: string | null; section: string; body: string; line: number };
@@ -42,7 +42,7 @@ export function ChangelogScreen() {
   useEffect(() => { if (entries[0]) setPref(PREF.changelogLastSeen, entries[0].date); }, []);
   const fresh = cutoff != null ? entries.filter((e) => e.date > cutoff) : [];
   return (
-    <SubPage title="Changelog" testID="screen-changelog">
+    <Page fallback="/you" title="Changelog" testID="screen-changelog">
       <Text variant="label" tone="secondary">Dev log of what shipped, pulled straight from docs/DECISIONS.md.</Text>
       {entries.length === 0 ? <Text tone="secondary" style={{ textAlign: "center" }}>Nothing logged yet.</Text> : (
         <>
@@ -56,10 +56,10 @@ export function ChangelogScreen() {
           <View style={{ gap: 8 }} testID="changelog-all">
             {entries.slice(0, shown).map((e, i) => <EntryCard key={e.line} e={e} testID={`changelog-entry-${i}`} />)}
           </View>
-          {shown < entries.length ? <LinkButton testID="changelog-more" label={`Show more (${entries.length - shown} older)`} onPress={() => setShown((n) => n + 40)} /> : null}
+          {shown < entries.length ? <MenuRow testID="changelog-more" label={`Show more (${entries.length - shown} older)`} onPress={() => setShown((n) => n + 40)} /> : null}
         </>
       )}
-    </SubPage>
+    </Page>
   );
 }
 
@@ -68,7 +68,7 @@ export function RulesScreen() {
   const { c } = useTheme();
   const [open, setOpen] = useState<EvidenceRule | null>(null);
   return (
-    <SubPage title="How Frog decides" testID="screen-rules">
+    <Page fallback="/you" title="How Frog decides" testID="screen-rules">
       <Text variant="label" tone="secondary">Every suggestion follows one of these rules. Tap one to see the evidence and sources.</Text>
       <View style={{ gap: 8 }} testID="rule-library">
         {EVIDENCE_RULES.map((r) => {
@@ -95,7 +95,7 @@ export function RulesScreen() {
           );
         })}
       </View>
-    </SubPage>
+    </Page>
   );
 }
 
@@ -107,12 +107,12 @@ function Sec({ title, children }: { title: string; children: ReactNode }) {
 }
 function Legal({ title, testID, children, other }: { title: string; testID: string; children: ReactNode; other: { label: string; url: string } }) {
   return (
-    <SubPage title={title} testID={testID}>
+    <Page fallback="/you" title={title} testID={testID}>
       <Text variant="caption" tone="secondary">Updated {LEGAL_UPDATED}</Text>
       <View style={{ gap: 20 }}>{children}</View>
-      <LinkButton testID={`${testID}-email`} label="Email support" onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
-      <LinkButton label={`Open ${other.label} on the web`} onPress={() => void Linking.openURL(other.url)} />
-    </SubPage>
+      <MenuRow testID={`${testID}-email`} label="Email support" onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+      <MenuRow label={`Open ${other.label} on the web`} onPress={() => void Linking.openURL(other.url)} />
+    </Page>
   );
 }
 

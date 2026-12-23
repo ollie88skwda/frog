@@ -3,9 +3,8 @@ import { Pressable, ScrollView, View } from "react-native";
 import { ArrowsClockwise, ArrowsLeftRight, Calculator, ClockCounterClockwise, Fire, Hourglass, LinkSimple, Note, Scales, Timer, Trash, Wrench } from "phosphor-react-native";
 import type { SessionBlockView, SessionView } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Sheet, Text, TextScaleCap } from "../../ui";
+import { Sheet, Text, TextScaleCap, MenuRow } from "../../ui";
 import { PREF, usePref } from "../settings/device-prefs";
-import { Row } from "./sheetParts";
 
 export type ExerciseMenuAction = "setup" | "machine" | "warmup" | "plates" | "sides" | "firstSide" | "superset" | "rest" | "unit" | "swap" | "later" | "history" | "remove";
 
@@ -15,7 +14,7 @@ export function ExerciseMenuSheet({ visible, block, view, onClose, onAction }: {
   const [firstPref] = usePref(PREF.firstSide, "left");
   const setup = useSetupNote(block.exercise.id);
   const row = (k: ExerciseMenuAction, icon: typeof Note, label: string, value?: string, danger?: boolean) => (
-    <Row key={k} testID={`session-menu-${k}`} icon={icon} label={label} value={value} danger={danger} onPress={() => onAction(k)} />
+    <MenuRow key={k} testID={`session-menu-${k}`} icon={icon} label={label} value={value} danger={danger} onPress={() => onAction(k)} />
   );
   const perSide = block.exercise.laterality === "unilateral";
   const tile = (k: ExerciseMenuAction, I: typeof Note, label: string) => (

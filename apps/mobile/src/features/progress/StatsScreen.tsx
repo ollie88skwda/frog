@@ -6,10 +6,9 @@ import { useState } from "react";
 import { BarChart } from "../charts/BarChart";
 import { BodyHeatMap } from "../charts/BodyHeatMap";
 import { HBars } from "../charts/HBars";
-import { EmptyState, IconButton, Text } from "../../ui";
+import { EmptyState, IconButton, Text, Page } from "../../ui";
 import { fmtSets, shortDate } from "./format";
 import { regionSetsOf, Section, Tiles } from "./sections";
-import { ReportScreen } from "./ReportScreen";
 
 /** Statistics: consistency, muscle distribution, sets per muscle (last 7 days), body view by week, favorite exercises. */
 export function StatsScreen() {
@@ -17,7 +16,7 @@ export function StatsScreen() {
   const [off, setOff] = useState(0);
   const { data: s } = useEngine("stats.get", { weekOffset: off });
   return (
-    <ReportScreen title="Statistics" testID="screen-stats" backID="stats-back">
+    <Page fallback="/progress" title="Statistics" testID="screen-stats" backID="stats-back">
       {!s ? null : s.sessionCount === 0 ? <EmptyState title="Nothing to chart yet" body="Log a few workouts and your analytics show up here." /> : (
         <>
           <Tiles range="12w" go={(x) => router.push({ pathname: "/insights/[s]", params: { s: x } })} />
@@ -43,6 +42,6 @@ export function StatsScreen() {
           </Section>
         </>
       )}
-    </ReportScreen>
+    </Page>
   );
 }

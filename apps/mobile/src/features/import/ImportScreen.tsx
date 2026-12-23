@@ -7,8 +7,7 @@ import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { Keyboard, type ScrollView, TextInput, View } from "react-native";
 import { type ImportResult, useCall } from "../../engine";
 import { fontFamily, radius, useTheme } from "../../theme";
-import { Button, Card, Text } from "../../ui";
-import { Page } from "../plan/Page";
+import { Button, Card, Text, Page } from "../../ui";
 import { type CsvMapping, type FileParseResult, genericCsvToDraft, parseImportFile } from "./core/csv-formats";
 import type { ImportDraft, WeightUnit } from "./core/draft";
 import { detectInputKind, unsupportedMessage } from "./core/input-kind";
@@ -139,7 +138,7 @@ export function ImportScreen() {
   if (done) {
     const r: ImportResult = done.sessions;
     return (
-      <Page title="Import" testID="screen-import">
+      <Page fallback="/plan" title="Import" testID="screen-import">
         <Card><View testID="import-done" style={{ gap: 8 }}>
           <Text variant="heading">Imported</Text>
           <Text tone="secondary">
@@ -164,7 +163,7 @@ export function ImportScreen() {
 
   if (draft) {
     return (
-      <Page title="Import" testID="screen-import">
+      <Page fallback="/plan" title="Import" testID="screen-import">
         {mappingEl}
         {errorEl}
         <Review draft={draft} onDraftChange={setDraft} onCancel={() => { setDraft(null); setFile(null); }} onDone={setDone} />
@@ -173,7 +172,7 @@ export function ImportScreen() {
   }
 
   return (
-    <Page scrollRef={scroller} title="Import" testID="screen-import">
+    <Page fallback="/plan" scrollRef={scroller} title="Import" testID="screen-import">
       <Card style={{ gap: 12 }}>
         <Text variant="heading">From another app</Text>
         <Text variant="label" tone="secondary">Export your data in Hevy, Strong, Fitbod, JEFIT or Frog, then choose that file here. Screenshots, PDFs, spreadsheets and Fitbit sleep files work too.</Text>

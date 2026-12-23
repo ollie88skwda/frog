@@ -1,14 +1,14 @@
 "use no memo";
 import { useRouter } from "expo-router";
-import { CaretDown, CaretUp, MagnifyingGlass, Star } from "phosphor-react-native";
+import { CaretDown, CaretUp, Star } from "phosphor-react-native";
 import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
-import { FlatList, Keyboard, Pressable, ScrollView, TextInput, View } from "react-native";
+import { FlatList, Keyboard, Pressable, ScrollView, View } from "react-native";
 import { useEngine, type ExerciseListFilter, type ExerciseListItem } from "../../engine";
-import { edge, fontFamily, radius, TAB_BAR_CLEAR, useTheme } from "../../theme";
-import { Button, Chip, EmptyState, Sheet, Text, TextField, useToast } from "../../ui";
+import { edge, radius, TAB_BAR_CLEAR, useTheme } from "../../theme";
+import { Button, Chip, EmptyState, Sheet, Text, TextField, useToast, MenuRow, SearchField } from "../../ui";
 import { useCall } from "../../engine";
 import { InfoTip } from "../lessons/InfoTip";
-import { MenuRow, useAttempt } from "../plan/parts";
+import { useAttempt } from "../plan/parts";
 import { equipLabel, EQUIPMENT, MUSCLES, muscleLabel, REGIONS } from "./taxonomy";
 
 type Item = { kind: "hdr"; key: string; title: string } | { kind: "ex"; key: string; ex: ExerciseListItem };
@@ -60,11 +60,7 @@ export function FilterBar({ f, searchID = "library-search", autoFocus, tip }: { 
   const wrap = { flexDirection: "row", flexWrap: "wrap", gap: 8 } as const;
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, borderRadius: radius.md, backgroundColor: c.hover, paddingHorizontal: 12 }}>
-        <MagnifyingGlass size={22} color={c.text2} />
-        <TextInput testID={searchID} accessibilityLabel="Search exercises" value={f.query} onChangeText={f.setQuery} onFocus={() => setPanel(null)} placeholder="Search exercises" placeholderTextColor={c.text2} autoCorrect={false} autoCapitalize="none" clearButtonMode="while-editing" autoFocus={autoFocus}
-          selectionColor={c.accentText} style={{ flex: 1, minHeight: 48, fontSize: 17, fontFamily: fontFamily.regular, color: c.text }} />
-      </View>
+      <SearchField testID={searchID} value={f.query} onChangeText={f.setQuery} onFocus={() => setPanel(null)} placeholder="Search exercises" autoFocus={autoFocus} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
         <Chip label={muscleOn ?? "Muscle"} selected={!!muscleOn} icon={caret("muscle")} onPress={() => toggle("muscle")} />
         <Chip label={f.equipment ? equipLabel(f.equipment) : "Equipment"} selected={!!f.equipment} icon={caret("equipment")} onPress={() => toggle("equipment")} />

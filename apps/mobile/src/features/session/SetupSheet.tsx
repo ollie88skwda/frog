@@ -2,8 +2,8 @@ import { useSetupNote } from "./useSetupNote";
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useCall, type MachineSetting, type SessionBlockView } from "../../engine";
-import { Button, Chip, Sheet, Text, TextField, useToast } from "../../ui";
-import { errCode, errMsg, Label, ValueRow, Wrap } from "./sheetParts";
+import { Button, Chip, Sheet, Text, TextField, useToast, Stepper } from "../../ui";
+import { errCode, errMsg, Label, Wrap } from "./sheetParts";
 
 const LABELS = ["Seat", "Pad", "Back", "Handles", "Pin"];
 const tokenRe = (l: string) => new RegExp(`(^|[\\s,;·])${l}\\s+-?\\d+(\\.\\d+)?`, "i");
@@ -49,7 +49,7 @@ export function SetupSheet({ visible, block, onClose }: { visible: boolean; bloc
         <View style={{ gap: 12 }}>
           <Text tone="secondary" variant="label">{block.machine?.name ?? block.exercise.name}</Text>
           <Wrap>{LABELS.map((l) => <Chip key={l} label={l} selected={l === label} onPress={() => setLabel(l)} />)}</Wrap>
-          <ValueRow label={label} value={String(cur)} onMinus={() => bump(-1)} onPlus={() => bump(1)} />
+          <Stepper label={label} value={String(cur)} onMinus={() => bump(-1)} onPlus={() => bump(1)} />
           <TextField testID="setup-notes" label="NOTES" value={note} onChangeText={setNote} multiline placeholder="Seat 4 · Pad 3" />
           <Text variant="caption" tone="secondary">Shown under the title every session.</Text>
           <Button testID="setup-save" kind="fern" full label="Save" onPress={save} />
@@ -57,7 +57,7 @@ export function SetupSheet({ visible, block, onClose }: { visible: boolean; bloc
             <View style={{ gap: 8 }}>
               <Label>MACHINE MEMORY</Label>
               {settings.map((s, i) => (
-                <ValueRow key={`${s.label}-${i}`} label={s.label} value={s.value == null ? "–" : String(s.value)} onMinus={() => bumpSetting(i, -1)} onPlus={() => bumpSetting(i, 1)} />
+                <Stepper key={`${s.label}-${i}`} label={s.label} value={s.value == null ? "–" : String(s.value)} onMinus={() => bumpSetting(i, -1)} onPlus={() => bumpSetting(i, 1)} />
               ))}
             </View>
           ) : null}

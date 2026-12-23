@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useCall, useEngine, type ExerciseListItem, type Laterality, type Machine, type RoutineFolder } from "../../engine";
 import { useTheme } from "../../theme";
-import { Button, Chip, Dialog, IconButton, Sheet, Text, TextField, useToast } from "../../ui";
+import { Button, Chip, Dialog, IconButton, Sheet, Text, TextField, useToast, MenuRow, Page } from "../../ui";
 import { plainWords } from "../words";
 import { fieldsOf } from "../library/taxonomy";
 import { ExercisePicker } from "../library/Picker";
@@ -14,8 +14,7 @@ import { DEx, DSet, draftFromDetail, exFromExercise, newSet, nk, REP_PRESETS, RI
 import { useWeightUnit } from "./format";
 import { DragList } from "./DragList";
 import type { PasteLine, RoutineMeter } from "../../engine";
-import { Block, MenuRow, NumField, Pill, useAttempt } from "./parts";
-import { Page } from "./Page";
+import { Block, NumField, useAttempt } from "./parts";
 import { AdjustField, REPS_DELTAS, REPS_DELTAS_COMPACT, WEIGHT_DELTAS } from "./Adjust";
 import { InfoTip } from "../lessons/InfoTip";
 
@@ -158,7 +157,7 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
   const loadErr = id && !detail.data && !ready;
 
   return (
-    <Page testID="screen-routine-edit" title={id ? "Edit routine" : "New routine"}
+    <Page fallback="/plan" testID="screen-routine-edit" title={id ? "Edit routine" : "New routine"}
       footer={<Button testID="routine-save" label={saving ? "Saving…" : "Save routine"} kind="fern" full disabled={saving || !ready || exs.length === 0} onPress={() => save()} />}>
       {loadErr ? <Text testID="routine-detail-status" tone="danger">Couldn't load this routine. Go back and reopen it before editing.</Text> : null}
       <TextField testID="routine-name" label="Routine name" value={name} onChangeText={setName} placeholder="Like Push day" returnKeyType="done" />
@@ -253,7 +252,7 @@ export function RoutineEditScreen({ id }: { id: string | null }) {
               <Chip label="Both together" selected={s.laterality === "bilateral"} onPress={() => { patchSet(e.key, s.key, { laterality: "bilateral" }); setMenu(null); }} />
               <Chip label="Per side" selected={s.laterality === "unilateral"} onPress={() => { patchSet(e.key, s.key, { laterality: "unilateral" }); setMenu(null); }} />
             </View>
-            <MenuRow testID="set-remove" label="Remove set" danger icon={<Trash size={22} color={c.danger} />} onPress={() => { patchEx(e.key, (x) => ({ ...x, sets: x.sets.filter((y) => y.key !== s.key) })); setMenu(null); }} />
+            <MenuRow testID="set-remove" label="Remove set" danger icon={Trash} onPress={() => { patchEx(e.key, (x) => ({ ...x, sets: x.sets.filter((y) => y.key !== s.key) })); setMenu(null); }} />
           </>;
         })() : null}
       </Sheet>
@@ -426,7 +425,7 @@ function ExMenu(p: {
           <Button testID="menu-reorder" label="Drag all" kind="ghost" onPress={p.reorderAll} />
         </View>
       </> : null}
-      <MenuRow testID="menu-remove" label="Remove exercise" danger icon={<Trash size={22} color={c.danger} />} onPress={p.remove} />
+      <MenuRow testID="menu-remove" label="Remove exercise" danger icon={Trash} onPress={p.remove} />
     </ScrollView>
   );
 }

@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Modal, Pressable, View, useWindowDimensions } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { motion, radius, useTheme } from "../theme";
@@ -12,11 +13,15 @@ import { Text } from "./Text";
 
 const ease = Easing.bezier(0.2, 0, 0, 1);
 
-/** Bottom sheet: scrim tap or Close dismisses. Mounts while animating out. */
-export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode }) {
+/**
+ * The one bottom sheet: grab handle, title, X. X, a tap outside and a swipe down on the title all close it, so no extra Close or Done.
+ * `footer` is pinned and only for a button that commits something. `scroll` scrolls the body between title and footer.
+ * One sheet at a time: close this one before opening the next.
+ */
+export function Sheet({ visible, onClose, title, children, footer, scroll }: { visible: boolean; onClose: () => void; /** always give one; undefined only while the thing it names is closing */ title: string | undefined; children: ReactNode; footer?: ReactNode; scroll?: boolean }) {
   const { c } = useTheme();
   const { height } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
   const gated = useModalGate(mounted);
   const y = useSharedValue(height);
@@ -24,27 +29,44 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
     if (visible) { setMounted(true); y.value = withTiming(0, { duration: motion.sheetIn, easing: ease }); }
     else if (mounted) y.value = withTiming(height, { duration: motion.sheetOut, easing: ease }, (done) => { if (done) runOnJS(setMounted)(false); });
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useRef(visible);
+  useEffect(() => { shown.current = visible; }, [visible]);
+  const swiped = () => {
+    onClose();
+    // The owner may keep it open (unsaved changes): slide back up.
+    setTimeout(() => { if (shown.current) y.value = withTiming(0, { duration: motion.sheetOut, easing: ease }); }, 100);
+  };
+  const drag = usePanGesture({
+    activeOffsetY: 8, failOffsetY: -8,
+    onUpdate: (e) => { "worklet"; y.value = Math.max(0, e.translationY); },
+    onDeactivate: (e) => { "worklet"; if (e.translationY > 80 || (e.translationY > 0 && e.velocityY > 800)) runOnJS(swiped)(); else y.value = withTiming(0, { duration: motion.sheetOut, easing: ease }); },
+  });
   const a = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   const s = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, y.value / height) }));
   return (
     <Modal visible={gated} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, paddingTop: top, justifyContent: "flex-end" }}>
         <Animated.View style={[{ position: "absolute", inset: 0, backgroundColor: c.scrim }, s]}>
           <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
         </Animated.View>
-        <Animated.View accessibilityViewIsModal style={[{ maxHeight: height * 0.85 }, a]}>
-          <Glass style={{ borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 + bottom, gap: 16 }}>
-            <View style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: c.field, opacity: 0.5 }} />
-            {title ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <Text variant="title" accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ flex: 1 }}>{title}</Text>
-                <IconButton icon={X} label="Close" onPress={onClose} />
+        <Animated.View accessibilityViewIsModal style={[{ maxHeight: height * 0.85, flexShrink: 1 }, a]}>
+          <Glass style={{ flexShrink: 1, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 + bottom, gap: 16 }}>
+            <GestureDetector gesture={drag}>
+              <View collapsable={false} style={{ gap: 16 }}>
+                <View style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: c.field, opacity: 0.5 }} />
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <Text variant="title" accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ flex: 1 }}>{title}</Text>
+                  <IconButton icon={X} label="Close" onPress={onClose} />
+                </View>
               </View>
-            ) : null}
-            {children}
+            </GestureDetector>
+            {scroll ? <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={false} contentContainerStyle={{ gap: 16 }}>{children}</ScrollView> : children}
+            {footer}
           </Glass>
         </Animated.View>
       </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

@@ -29,6 +29,29 @@ Run lint and typecheck before declaring any task done.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
+## Which component for which job
+
+All from `src/ui`. Do not build a local copy; if one is missing something, extend it there. `/dev/kit` (dev builds) shows them.
+
+| Job | Use |
+|---|---|
+| Pushed screen | `Page` (Back, title, up to two actions). The main button goes in `footer`. Tab roots keep `Header`. |
+| Bottom sheet | `Sheet`, always with a `title`. It has the one X: no extra Close, Done or Cancel. `footer` only for a button that commits; `scroll` for long content. Close one sheet before opening the next. |
+| Main action | `Button kind="fern" full`, one per view. `size="large"` only for Log and a wizard's Next. |
+| Other actions | `Button kind="ghost"`; `kind="danger"` only when it destroys data |
+| Destroys something for good | `confirmDestructive({ title, message, action, onConfirm })`; `action` repeats the thing: "Delete routine". No tap-twice, no `Dialog danger` in new code. |
+| Can be undone | Do it at once, then `toast(message, undo)`; `UndoBar` inside the workout. Close an open sheet first, or the toast is hidden behind it. |
+| Editor with unsaved changes | `const guard = useUnsavedGuard(dirty)`. Call `guard.allow()` before leaving after a save; use `guard.ask(close)` for a sheet's X. |
+| Row that goes somewhere | `NavItem` in a `NavGroup` |
+| Row that does something | `MenuRow` in a `NavGroup`; destructive last |
+| On or off | `Switch2` (never React Native's `Switch`) |
+| Small count or nudge | `Stepper` |
+| Weight, reps, RIR | the ruler in `features/logger` |
+| Pick one of a few | `Chip`s, or `Segmented` for views of one thing |
+| Search | `SearchField` |
+| Text | `TextField` |
+| Nothing to show | `EmptyState` with its `action` |
+
 ## Building with EAS
 
 Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.

@@ -5,8 +5,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useEngine } from "../../engine";
 import { TAB_BAR_CLEAR, useTheme, edge, radius } from "../../theme";
-import { Button, Card, Dialog, EmptyState, IconButton, SectionHeader, Text } from "../../ui";
-import { Page } from "./Page";
+import { Button, Card, Dialog, EmptyState, IconButton, SectionHeader, Text, Page } from "../../ui";
 import { CATALOG, TEMPLATES, type Template } from "./programData";
 import { Pill } from "./parts";
 
@@ -78,7 +77,7 @@ export function ProgramDetailScreen({ programKey }: { programKey: string }) {
   const p = CATALOG.find((x) => x.key === programKey);
   const router = useRouter();
   return (
-    <Page testID="screen-program-detail" title={p?.name ?? "Program"}>
+    <Page fallback="/plan" testID="screen-program-detail" title={p?.name ?? "Program"}>
       {p ? (
         <>
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>

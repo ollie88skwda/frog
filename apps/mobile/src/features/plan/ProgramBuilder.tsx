@@ -5,10 +5,9 @@ import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCall, useEngine, type BuilderAnswers, type BuilderPhilosophy, type PreviewSlot, type ProgramPreview, type SlotOverrideInput, type SwapOption } from "../../engine";
 import { useTheme } from "../../theme";
-import { Button, Chip, Dialog, IconButton, Sheet, Text, useToast } from "../../ui";
+import { Button, Chip, Dialog, IconButton, Sheet, Text, useToast, MenuRow, Page, Switch2 } from "../../ui";
 import { plainWords } from "../words";
-import { Page } from "./Page";
-import { Block, MenuRow, Pill, Switch2, useAttempt } from "./parts";
+import { Block, Pill, useAttempt } from "./parts";
 import { TEMPLATES } from "./programData";
 import { SegBar } from "./SegBar";
 
@@ -107,7 +106,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
   if (!onReview) {
     const last = step === STEPS.length - 1;
     return (
-      <Page testID="screen-program-builder" title="Build my program" onBack={step > 0 ? () => setStep(step - 1) : undefined}
+      <Page fallback="/plan" testID="screen-program-builder" title="Build my program" onBack={step > 0 ? () => setStep(step - 1) : undefined}
         footer={<Button testID="wizard-next" label={last ? "See my program" : "Next"} kind="fern" full onPress={() => setStep(step + 1)} />}>
         <View accessibilityLabel={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`} style={{ flexDirection: "row", gap: 8 }}>
           {STEPS.map((s, i) => <WizardDot key={s} on={i <= step} />)}
@@ -118,7 +117,7 @@ export function ProgramBuilderScreen({ template, edit }: { template?: string; ed
   }
 
   return (
-    <Page testID="screen-program-builder" title={preview?.kind === "template" ? preview.template.name : "Your answers"} onBack={() => (saved ? router.back() : setStep(STEPS.length - 1))}
+    <Page fallback="/plan" testID="screen-program-builder" title={preview?.kind === "template" ? preview.template.name : "Your answers"} onBack={() => (saved ? router.back() : setStep(STEPS.length - 1))}
       right={preview?.kind === "template" ? <IconButton testID="builder-adjust" icon={DotsThree} label="Adjust program" onPress={() => setAdjust(true)} /> : undefined}
       footer={<View style={{ gap: 8 }}>{err ? <Text tone="danger">{err}</Text> : null}
         <Button testID="builder-save" label={building ? "Saving…" : saved ? "Save changes" : "Save program"} kind="fern" full disabled={building || !preview || (preview.kind === "template" && preview.sessions.every((s) => s.slots.every((x) => !x.exerciseId)))}

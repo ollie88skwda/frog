@@ -2,9 +2,8 @@ import { useRouter } from "expo-router";
 import { Trophy } from "phosphor-react-native";
 import { useMemo } from "react";
 import { useEngine, type RecordRow } from "../../engine";
-import { Card, EmptyState, Row, Text } from "../../ui";
+import { Card, EmptyState, Row, Text, Page } from "../../ui";
 import { fmtWeight } from "./format";
-import { ReportScreen } from "./ReportScreen";
 
 const KIND: Record<string, string> = { e1rm: "Estimated max", weight: "Heaviest", reps: "Most reps in a set", "session-reps": "Most reps in a workout", volume: "Best set volume", "session-volume": "Best workout volume", time: "Longest time", distance: "Longest distance", pace: "Best pace" };
 
@@ -20,7 +19,7 @@ export function RecordsScreen() {
   }, [data]);
   const val = (r: RecordRow) => { const k: string = r.kind; return k === "reps" || k === "session-reps" ? `${r.reps ?? 0} reps` : k === "time" ? `${Math.round(r.valueKg ?? 0)} s` : k === "distance" ? `${Math.round(r.valueKg ?? 0)} m` : k === "pace" ? `${Math.round(r.valueKg ?? 0)} s/km` : `${fmtWeight(r.valueKg, unit)} ${unit}`; };
   return (
-    <ReportScreen title="Records" testID="screen-records" backID="records-back">
+    <Page fallback="/progress" title="Records" testID="screen-records" backID="records-back">
       {!data ? null : groups.length === 0 ? <EmptyState icon={Trophy} title="No records yet" body="Your bests show up here once you log a few workouts." /> : (
         <>
           <Text tone="secondary">{data.total} records across {groups.length} exercises</Text>
@@ -32,6 +31,6 @@ export function RecordsScreen() {
           ))}
         </>
       )}
-    </ReportScreen>
+    </Page>
   );
 }

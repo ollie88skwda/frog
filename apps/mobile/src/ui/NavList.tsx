@@ -1,10 +1,13 @@
 import { CaretRight, type Icon } from "phosphor-react-native";
-import { Children, Fragment, type ReactNode } from "react";
+import { Children, createContext, Fragment, type ReactNode } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { edge, radius, useTheme } from "../theme";
 import { Text } from "./Text";
 
-/** A titled group of rows on one surface: the one way to list places to go. */
+/** True inside a NavGroup, where rows (MenuRow, Stepper, Switch2) leave the edge to the group. */
+export const InGroup = createContext(false);
+
+/** A titled group of rows on one surface: places to go, things to do, switches or counts. */
 export function NavGroup({
   title,
   children,
@@ -38,12 +41,14 @@ export function NavGroup({
           borderColor: c.border,
         }}
       >
-        {rows.map((row, i) => (
-          <Fragment key={i}>
-            {i ? <View style={{ height: edge, backgroundColor: c.border }} /> : null}
-            {row}
-          </Fragment>
-        ))}
+        <InGroup.Provider value={true}>
+          {rows.map((row, i) => (
+            <Fragment key={i}>
+              {i ? <View style={{ height: edge, backgroundColor: c.border }} /> : null}
+              {row}
+            </Fragment>
+          ))}
+        </InGroup.Provider>
       </View>
     </View>
   );

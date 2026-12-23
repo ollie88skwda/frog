@@ -8,14 +8,13 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useCall, useEngine, useEngineInstance, type EngineError, type HistoryDetailView, type Id, type NewRoutineInput } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, Card, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast, ListName } from "../../ui";
+import { Button, Card, Dialog, EmptyState, IconButton, Sheet, Text, TextField, useToast, ListName, Page, MenuRow } from "../../ui";
 import { ExercisePicker } from "../library/Picker";
 import { displayWeight, fmtDate, fmtDuration, fmtTime, fmtVolume, setLine, unitLabel, liftDone } from "./format";
 import { useMediaUrl } from "../media/useMediaUrl";
 import { openSession } from "./nav";
 import { rirValue } from "../session/model";
 import { plainWords } from "../words";
-import { Page } from "./Page";
 import { PostSaveSummary } from "./PostSaveSummary";
 import { SharePanel } from "./SharePanel";
 
@@ -48,7 +47,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
 
   if (!d) {
     return (
-      <Page id="screen-history-detail" title="Workout" back>
+      <Page fallback="/" testID="screen-history-detail" title="Workout">
         <EmptyState title="Workout not found" body="It may have been deleted." action="Back to history" onAction={() => router.replace("/history")} />
       </Page>
     );
@@ -109,7 +108,7 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
 
   const conds = d.conditions.filter((x) => x.value != null && x.value !== "");
   return (
-    <Page id="screen-history-detail" title={s.title ?? "Session"} subtitle={`${fmtDate(s.startedAt)} · ${fmtTime(s.startedAt)}`} back
+    <Page fallback="/" testID="screen-history-detail" title={s.title ?? "Session"} subtitle={`${fmtDate(s.startedAt)} · ${fmtTime(s.startedAt)}`}
       right={edit ? <Button testID="history-edit-done" label="Done" kind="fern" onPress={() => setEdit(false)} />
         : <IconButton testID="history-menu-btn" icon={DotsThree} label="More actions" tone="filled" onPress={() => setMenu(true)} />}>
       {error ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
@@ -168,12 +167,12 @@ export function HistoryDetailScreen({ id, summary }: { id: Id; summary: boolean 
 
       {edit ? <Button testID="history-add-exercise" label="Add exercise" kind="ghost" full icon={<Plus size={20} color={c.text} />} onPress={() => setPicker(true)} /> : null}
 
-      <Sheet visible={menu} onClose={() => setMenu(false)}>
-        <MenuRow testID="menu-edit" title="Edit workout" left={<PencilSimple size={22} color={c.text} />} onPress={() => { setMenu(false); setEdit(true); }} />
-        <MenuRow testID="copy-workout-btn" title={busy ? "Copying…" : "Copy workout"} left={<Copy size={22} color={c.text} />} onPress={() => { if (noBlocks) return; setMenu(false); copyWorkout(); }} />
-        <MenuRow testID="save-as-routine-btn" title="Save as routine" left={<ListPlus size={22} color={c.text} />} onPress={() => { if (noBlocks) return; setMenu(false); setRoutineName(s.title ?? ""); setSaveRoutine(true); }} />
-        <MenuRow testID="history-share-btn" title="Share as image" left={<ShareNetwork size={22} color={c.text} />} onPress={() => { setMenu(false); setShare(true); }} />
-        <MenuRow testID="history-delete" title="Delete workout" left={<Trash size={22} color={c.danger} />} onPress={() => { setMenu(false); setConfirm(true); }} />
+      <Sheet visible={menu} onClose={() => setMenu(false)} title="Workout options">
+        <MenuRow testID="menu-edit" label="Edit workout" icon={PencilSimple} onPress={() => { setMenu(false); setEdit(true); }} />
+        <MenuRow testID="copy-workout-btn" label={busy ? "Copying…" : "Copy workout"} icon={Copy} onPress={() => { if (noBlocks) return; setMenu(false); copyWorkout(); }} />
+        <MenuRow testID="save-as-routine-btn" label="Save as routine" icon={ListPlus} onPress={() => { if (noBlocks) return; setMenu(false); setRoutineName(s.title ?? ""); setSaveRoutine(true); }} />
+        <MenuRow testID="history-share-btn" label="Share as image" icon={ShareNetwork} onPress={() => { setMenu(false); setShare(true); }} />
+        <MenuRow testID="history-delete" label="Delete workout" icon={Trash} danger onPress={() => { setMenu(false); setConfirm(true); }} />
       </Sheet>
 
       <SetEditSheet entry={setSheet} units={d.units.weight} onClose={() => setSetSheet(null)}
@@ -287,17 +286,6 @@ function PhotoImg({ path, i }: { path: string; i: number }) {
   const { c } = useTheme();
   const uri = useMediaUrl(path);
   return uri ? <Image source={{ uri }} style={{ width: 104, height: 104 }} accessibilityLabel={`Workout photo ${i + 1}`} /> : <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Camera size={28} color={c.text2} /></View>;
-}
-
-function MenuRow({ title, left, onPress, testID }: { title: string; left: React.ReactNode; onPress: () => void; testID: string }) {
-  const { c } = useTheme();
-  return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={title} onPress={onPress}
-      style={({ pressed }) => ({ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 4, borderRadius: radius.md, backgroundColor: pressed ? c.hover : "transparent" })}>
-      {left}
-      <Text variant="bodyStrong">{title}</Text>
-    </Pressable>
-  );
 }
 
 type SetRow = HistoryDetailView["blocks"][number]["sets"][number];

@@ -6,13 +6,12 @@ import { DotsThree, Star } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { Image } from "expo-image";
 import { View } from "react-native";
-import { useCall, useEngine, type ExerciseDetailView } from "../../engine";
+import { useCall, useEngine, } from "../../engine";
 import { LineChart } from "../charts/LineChart";
-import { Chip, Dialog, EmptyState, IconButton, Segmented, Sheet, Text, useToast } from "../../ui";
+import { Chip, Dialog, EmptyState, IconButton, Segmented, Sheet, Text, useToast, MenuRow, Page, Switch2 } from "../../ui";
 import { displayWeight, setName } from "../history/format";
 import { fmtWeight, useWeightUnit } from "../plan/format";
-import { Page } from "../plan/Page";
-import { Block, MenuRow, Switch2, useAttempt } from "../plan/parts";
+import { Block, useAttempt } from "../plan/parts";
 import { MachineAttachSheet } from "../machines/MachineAttach";
 import { equipLabel, muscleLabel, typeLabel } from "./taxonomy";
 
@@ -44,7 +43,7 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
     });
     return pts.filter((x): x is { t: number; v: number } => x != null);
   }, [d, metric, u]);
-  if (!d) return <Page testID="screen-exercise-detail" title="Exercise"><EmptyState title="Exercise not found" body="It may have been archived." /></Page>;
+  if (!d) return <Page fallback="/plan" testID="screen-exercise-detail" title="Exercise"><EmptyState title="Exercise not found" body="It may have been archived." /></Page>;
   const e = d.exercise;
   const own = e.isCustom && e.ownerId !== null;
   const dup = () => {
@@ -53,7 +52,7 @@ export function ExerciseDetailScreen({ id }: { id: string }) {
     if (copy) router.replace(`/exercises/${copy.id}`);
   };
   return (
-    <Page testID="screen-exercise-detail" title={e.name} right={<>
+    <Page fallback="/plan" testID="screen-exercise-detail" title={e.name} right={<>
       <IconButton testID="exercise-favorite" icon={Star} label={d.prefs.favorite ? "Remove favorite" : "Add favorite"} onPress={() => attempt(() => call("exercise.setFavorite", { exerciseId: e.id, favorite: !d.prefs.favorite }))} />
       <IconButton testID="exercise-more" icon={DotsThree} label="More" onPress={() => setMenu(true)} />
     </>}>

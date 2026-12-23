@@ -6,10 +6,9 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useCall, useEngine, type SwapOption, type TrainerExercise, type TrainerReport, type TrainerRoutine } from "../../engine";
 import { useTheme } from "../../theme";
-import { Button, Dialog, EmptyState, IconButton, Sheet, Text, useToast } from "../../ui";
+import { Button, Dialog, EmptyState, IconButton, Sheet, Text, useToast, MenuRow, Page } from "../../ui";
 import { fmtWeight, useWeightUnit } from "./format";
-import { Page } from "./Page";
-import { Block as Box, MenuRow, Pill, useAttempt } from "./parts";
+import { Block as Box, Pill, useAttempt } from "./parts";
 
 const Block = ({ testID, children }: { testID?: string; children: React.ReactNode }) => <View testID={testID}><Box>{children}</Box></View>;
 import { useStartRoutine } from "./RoutinesList";
@@ -72,7 +71,7 @@ export function TrainerScreen() {
 
   const bw = prog && prog.segment === "overview" ? prog.bodyweight : [];
   return (
-    <Page testID="screen-trainer" title="Trainer" right={p ? <IconButton testID="trainer-menu" icon={DotsThree} label="Program options" onPress={() => setMenu(true)} /> : undefined}>
+    <Page fallback="/plan" testID="screen-trainer" title="Trainer" right={p ? <IconButton testID="trainer-menu" icon={DotsThree} label="Program options" onPress={() => setMenu(true)} /> : undefined}>
       {!p || !t ? (
         <EmptyState title="No program yet" body="Build one and the trainer plans your next workout." action="Build my program" onAction={() => router.push("/programs/build")} />
       ) : (

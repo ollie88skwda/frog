@@ -1,16 +1,16 @@
 "use no memo";
 import { count } from "../history/format";
 import { useRouter } from "expo-router";
-import { CaretDown, CaretRight, DotsThree, FolderSimple, Play } from "phosphor-react-native";
+import { CaretDown, CaretRight, DotsThree, Play } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useCall, useEngine, type Id, type RoutineFolder, type RoutineListItem } from "../../engine";
 import { TAB_BAR_CLEAR, edge, radius, useTheme } from "../../theme";
 import { ImportLink } from "../history/ImportLink";
-import { Button, Dialog, EmptyState, IconButton, ListName, Sheet, Text, TextField, useToast } from "../../ui";
+import { Button, Dialog, EmptyState, IconButton, ListName, Sheet, Text, TextField, useToast, MenuRow } from "../../ui";
 import { DragList } from "./DragList";
 import { ago } from "./format";
-import { MenuRow, useAttempt } from "./parts";
+import { useAttempt } from "./parts";
 
 export function useStartRoutine() {
   const call = useCall();

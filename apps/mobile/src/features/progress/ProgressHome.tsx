@@ -8,23 +8,24 @@ import {
   Flask,
   Gauge,
   Lightbulb,
-  MagnifyingGlass,
   PersonSimple,
   Ruler,
   Star,
   Trophy,
 } from "phosphor-react-native";
 import { useEffect, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useEngine } from "../../engine";
-import { fontFamily, radius, TAB_BAR_CLEAR, useTheme } from "../../theme";
-import { Card, Header, NavGroup, NavItem, Row, Text } from "../../ui";
+import { radius, TAB_BAR_CLEAR, useTheme } from "../../theme";
+import {
+  Card,
+  Header,
+  NavGroup,
+  NavItem,
+  Row,
+  SearchField,
+  Text,
+} from "../../ui";
 import { fmtWeight } from "./format";
 import { type Insight, isInsight } from "./insights";
 import { groupLifts } from "./lifts";
@@ -98,39 +99,12 @@ export function ProgressHome() {
           gap: 24,
         }}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-            minHeight: 48,
-            borderRadius: radius.md,
-            backgroundColor: c.hover,
-            paddingHorizontal: 12,
-          }}
-        >
-          <MagnifyingGlass size={22} color={c.text2} />
-          <TextInput
-            testID="progress-search"
-            accessibilityLabel="Search exercises"
-            value={q}
-            onChangeText={setQ}
-            placeholder="Find an exercise"
-            placeholderTextColor={c.text2}
-            autoCorrect={false}
-            autoCapitalize="none"
-            clearButtonMode="while-editing"
-            returnKeyType="search"
-            selectionColor={c.accentText}
-            style={{
-              flex: 1,
-              minHeight: 48,
-              fontSize: 17,
-              fontFamily: fontFamily.regular,
-              color: c.text,
-            }}
-          />
-        </View>
+        <SearchField
+          testID="progress-search"
+          value={q}
+          onChangeText={setQ}
+          placeholder="Find an exercise"
+        />
 
         {query ? (
           found.length === 0 ? (

@@ -5,12 +5,12 @@ import * as Application from "expo-application";
 import * as Linking from "expo-linking";
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
-import { Barbell, Bell, CaretRight, DownloadSimple, Lightbulb, Plus, Scales, Trophy, UploadSimple, User, X } from "phosphor-react-native";
+import { Barbell, Bell, DownloadSimple, Lightbulb, Plus, Scales, Trophy, UploadSimple, User, X } from "phosphor-react-native";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { type WeightUnit } from "../../engine";
 import { fontFamily, radius, useTheme } from "../../theme";
-import { Button, NavGroup, NavItem, Text, useToast } from "../../ui";
+import { Button, NavGroup, NavItem, Text, useToast, MenuRow, Page, Switch2 } from "../../ui";
 import { DeleteAccountSection, SignOutSection } from "../auth/AccountSections";
 import { useAccount } from "../auth/clerk-safe";
 import { LEGAL } from "../auth/legal-links";
@@ -21,7 +21,7 @@ import { TokensSection } from "../tokens/TokensSection";
 import { PREF, setPref, useBoolPref, usePref, useWarmupMethod } from "./device-prefs";
 import { evidenceRule } from "./evidence-rules";
 import { useUserPrefs } from "./prefs";
-import { Field, LinkButton, Section, SegBar, Switch2, SubPage } from "./ui";
+import { Field, Section, SegBar } from "./ui";
 import { useVoice, type Register } from "./voice";
 
 const COACH_TOGGLES: { label: string; ids: string[]; rule: string }[] = [
@@ -47,7 +47,7 @@ export function SettingsScreen() {
   const { email } = useAccount();
   const open = (section: SectionKey) => router.push({ pathname: "/settings/[section]", params: { section } });
   return (
-    <SubPage title="Settings" testID="screen-settings">
+    <Page fallback="/you" title="Settings" testID="screen-settings">
       <SyncRetryRow />
       <NavGroup title="Training">
         <NavItem testID="settings-open-units" icon={Scales} title={TITLES.units} value={`${prefs.weightUnit === "lb" ? "Pounds" : "Kilos"}${setting === "device" ? "" : setting === "day" ? ", Day" : ", Night"}`} onPress={() => open("units")} />
@@ -66,14 +66,14 @@ export function SettingsScreen() {
       <Text variant="caption" tone="secondary" testID="app-version" style={{ textAlign: "center" }}>
         Frog {Constants.expoConfig?.version ?? "?"} ({Application.nativeBuildVersion ?? "dev"})
       </Text>
-    </SubPage>
+    </Page>
   );
 }
 
 /** One page of settings. */
 export function SettingsSection({ section }: { section: SectionKey }) {
   return (
-    <SubPage title={TITLES[section]} testID={`screen-settings-${section}`}>
+    <Page fallback="/you" title={TITLES[section]} testID={`screen-settings-${section}`}>
       {section === "units" ? <UnitsAndDisplay /> : null}
       {section === "workout" ? <WorkoutsSection /> : null}
       {section === "coach" ? <CoachSection /> : null}
@@ -81,7 +81,7 @@ export function SettingsSection({ section }: { section: SectionKey }) {
       {section === "export" ? <><ExportSection /><TokensSection /></> : null}
       {section === "account" ? <><SignOutSection /><DeleteAccountSection /></> : null}
       {section === "help" ? <HelpSection /> : null}
-    </SubPage>
+    </Page>
   );
 }
 
@@ -139,17 +139,16 @@ function CoachSection() {
 
 function HelpSection() {
   const router = useRouter();
-  const { c } = useTheme();
   return (
     <>
         <Section title="Report a problem">
-          <LinkButton testID="report-problem" label="Something wrong?" onPress={() => void Linking.openURL(`${LEGAL.issues}?title=${encodeURIComponent("Frog: ")}`)} />
+          <MenuRow testID="report-problem" label="Something wrong?" onPress={() => void Linking.openURL(`${LEGAL.issues}?title=${encodeURIComponent("Frog: ")}`)} />
           <Text variant="caption" tone="secondary">Opens a GitHub issue form. Don't paste personal data.</Text>
         </Section>
-        <Section title="Privacy and support">
-          <LinkButton testID="privacy-link" label="Privacy policy" onPress={() => router.push("/settings/privacy" as never)} right={<CaretRight size={20} color={c.text2} />} />
-          <LinkButton testID="support-link" label="Support" onPress={() => router.push("/settings/support" as never)} right={<CaretRight size={20} color={c.text2} />} />
-        </Section>
+        <NavGroup title="Privacy and support">
+          <NavItem testID="privacy-link" title="Privacy policy" onPress={() => router.push("/settings/privacy" as never)} />
+          <NavItem testID="support-link" title="Support" onPress={() => router.push("/settings/support" as never)} />
+        </NavGroup>
     </>
   );
 }
@@ -234,8 +233,8 @@ function NotificationsSection() {
   return (
     <Section hint="Rest reminders are local to this phone. Nothing is sent to a server.">
       <Text variant="label" tone="secondary" testID="notif-status">{status === "granted" ? "Notifications are on." : status === "denied" ? "Notifications are off. Turn them on in iPhone Settings, Notifications, Frog." : "Not checked yet."}</Text>
-      <LinkButton testID="notif-request" label="Allow notifications" onPress={() => void request()} />
-      <LinkButton testID="notif-test" label="Send test" onPress={() => void test()} />
+      <MenuRow testID="notif-request" label="Allow notifications" onPress={() => void request()} />
+      <MenuRow testID="notif-test" label="Send test" onPress={() => void test()} />
     </Section>
   );
 }

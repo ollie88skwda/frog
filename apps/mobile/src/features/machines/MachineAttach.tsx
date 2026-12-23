@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useCall, useEngine, type Id, type Machine } from "../../engine";
-import { Button, Chip, Sheet, Text, TextField } from "../../ui";
-import { MenuRow, useAttempt } from "../plan/parts";
+import { Button, Chip, Sheet, Text, MenuRow, SearchField } from "../../ui";
+import { useAttempt } from "../plan/parts";
 
 const KIND: Record<string, string> = { smith: "Smith machine", "multi-station": "Multi-station", "assisted-pullup": "Assisted pull-up", "torso-rotation": "Torso rotation" };
 /** The catalogue stores codes ("leg-press"): show the name. */
@@ -28,7 +28,7 @@ export function MachineAttachSheet({ visible, title, currentId, onClose, onAttac
   };
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
-      <TextField testID="machine-search" label="Search or name a machine" value={q} onChangeText={setQ} autoCorrect={false} />
+      <SearchField testID="machine-search" placeholder="Search or name a machine" value={q} onChangeText={setQ} />
       <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
         {currentId ? <MenuRow testID="machine-remove" label="Remove machine" danger onPress={() => onAttach(null)} /> : null}
         {mine.length ? <Text variant="label" tone="secondary" weight="semibold" style={{ marginTop: 8 }}>Your machines</Text> : null}

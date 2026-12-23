@@ -6,9 +6,8 @@ import { Pressable, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useCall, useEngine, useEngineInstance, type MuscleTarget, type NewExerciseInput } from "../../engine";
-import { Button, Chip, IconButton, Text, TextField, useToast } from "../../ui";
+import { Button, Chip, IconButton, Text, TextField, useToast, Page } from "../../ui";
 import { useEffect } from "react";
-import { Page } from "../plan/Page";
 import { Block, NumField, useAttempt } from "../plan/parts";
 import { MachineAttachSheet } from "../machines/MachineAttach";
 import { useMediaUrl } from "../media/useMediaUrl";
@@ -99,7 +98,7 @@ export function ExerciseEditorScreen({ id, presetName }: { id: string | null; pr
   };
   const m = machines.find((x) => x.id === machineId);
   return (
-    <Page testID="screen-exercise-editor" title={id ? "Edit exercise" : "New exercise"}
+    <Page fallback="/plan" testID="screen-exercise-editor" title={id ? "Edit exercise" : "New exercise"}
       footer={<Button testID="exercise-save" label={id ? "Save" : "Add exercise"} kind="fern" full onPress={save} />}>
       <TextField testID="exercise-name" label="Name" value={name} onChangeText={setName} autoFocus={!id} returnKeyType="done" error={err ?? undefined} />
       <Text variant="label" tone="secondary" weight="semibold">Type</Text>

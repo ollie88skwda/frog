@@ -7,9 +7,8 @@ import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useCall, useEngine, useEngineInstance, type MachineSetting } from "../../engine";
 import { useTheme, edge, radius } from "../../theme";
-import { Button, Dialog, EmptyState, IconButton, Sheet, Text, TextField, ListName } from "../../ui";
+import { Button, Dialog, EmptyState, IconButton, Sheet, Text, TextField, ListName, Page } from "../../ui";
 import { num } from "../plan/format";
-import { Page } from "../plan/Page";
 import { useAttempt } from "../plan/parts";
 import { useMediaUrl } from "../media/useMediaUrl";
 
@@ -29,7 +28,7 @@ export function MachinesScreen() {
     if (m) router.push(`/machines/${m.id}`);
   };
   return (
-    <Page testID="machines-screen" title="Machines" right={<IconButton testID="machine-add" icon={Plus} label="Add machine" onPress={() => setAdding(true)} />}>
+    <Page fallback="/plan" testID="machines-screen" title="Machines" right={<IconButton testID="machine-add" icon={Plus} label="Add machine" onPress={() => setAdding(true)} />}>
       {sorted.length === 0 ? <EmptyState title="No machines yet" body="Add the ones you use to keep seat settings and notes." action="Add a machine" onAction={() => setAdding(true)} /> : null}
       {sorted.map((m) => (
         <Pressable key={m.id} testID={`machine-row-${m.id}`} accessibilityRole="button" accessibilityLabel={m.name} onPress={() => router.push(`/machines/${m.id}`)}
@@ -77,13 +76,13 @@ export function MachineEditScreen({ id }: { id: string }) {
     setSeeded(true); setName(m.name); setBrand(m.brand ?? ""); setNotes(m.notes ?? "");
     setSettings((m.settings ?? []).map((s) => ({ label: s.label, value: s.value != null ? String(s.value) : "" })));
   }, [m, seeded]);
-  if (!m) return <Page testID="machine-edit-screen" title="Machine"><EmptyState title="Machine not found" /></Page>;
+  if (!m) return <Page fallback="/plan" testID="machine-edit-screen" title="Machine"><EmptyState title="Machine not found" /></Page>;
   const save = () => {
     const st: MachineSetting[] = settings.filter((s) => s.label.trim()).map((s) => ({ label: s.label.trim(), value: num(s.value) }));
     if (attempt(() => (call("machine.update", { id, patch: { name: name.trim() || m.name, brand: brand.trim() || null, notes: notes.trim() || null, settings: st.length ? st : null } }), true), "Couldn't save.")) router.back();
   };
   return (
-    <Page testID="machine-edit-screen" title={m.name} footer={<Button testID="machine-save" label="Save" kind="fern" full onPress={save} />}
+    <Page fallback="/plan" testID="machine-edit-screen" title={m.name} footer={<Button testID="machine-save" label="Save" kind="fern" full onPress={save} />}
       right={<IconButton testID="machine-delete" icon={Trash} label="Delete machine" onPress={() => setDel(true)} />}>
       <View style={{ gap: 8 }}>
         {m.photoPath && photo ? <Image testID="machine-photo" source={{ uri: photo }} accessibilityLabel={`${m.name} photo`} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 12 }} contentFit="cover" /> : m.photoPath ? <Text tone="secondary">Loading photo…</Text> : null}

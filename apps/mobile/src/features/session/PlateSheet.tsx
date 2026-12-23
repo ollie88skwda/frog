@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useCall, type PlateConfig, type SessionView, type WeightUnit } from "../../engine";
-import { Chip, Sheet, Text, useToast } from "../../ui";
+import { Chip, Sheet, Text, useToast, Stepper } from "../../ui";
 import { hit, radius, useTheme } from "../../theme";
 import { fmtNum, kgToUnit } from "./units";
 import { DEFAULT_PLATES, PLATE_CHOICES, platesPerSide } from "./plates";
-import { errMsg, Label, ValueRow, Wrap } from "./sheetParts";
+import { errMsg, Label, Wrap } from "./sheetParts";
 
 export { platesPerSide };
 
@@ -57,7 +57,7 @@ export function PlateSheet({ visible, view, weightKg, unit, onClose }: { visible
           <Chip label={manage ? "Hide bar and plates" : "Manage bar and plates"} selected={manage} onPress={() => setManage(!manage)} />
           {manage ? (
             <View style={{ gap: 8 }}>
-              <ValueRow label={`Bar (${unit})`} value={fmtNum(bar)} onMinus={() => save(Math.max(0, bar - step), plates)} onPlus={() => save(bar + step, plates)} />
+              <Stepper label={`Bar (${unit})`} value={fmtNum(bar)} onMinus={() => save(Math.max(0, bar - step), plates)} onPlus={() => save(bar + step, plates)} />
               <Label>PLATES YOU HAVE</Label>
               <Wrap>{PLATE_CHOICES[unit].map((p) => <Chip key={p} label={fmtNum(p)} selected={plates.includes(p)} onPress={() => toggle(p)} />)}</Wrap>
             </View>

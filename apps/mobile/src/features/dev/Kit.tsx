@@ -4,7 +4,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useEngine } from "../../engine";
 import { useTheme, type Mode } from "../../theme";
-import { Button, Card, Chip, DeltaChip, Dialog, EmptyState, IconButton, Row, Screen, Segmented, SectionHeader, Sheet, Skeleton, SparkRow, StatTile, Text, TextField, useToast } from "../../ui";
+import { Button, Card, Chip, DeltaChip, Dialog, EmptyState, IconButton, Row, Screen, Segmented, SectionHeader, Sheet, Skeleton, SparkRow, StatTile, Text, TextField, useToast, confirmDestructive, MenuRow, NavGroup, NavItem, SearchField, Stepper, Switch2 } from "../../ui";
 
 // Dev-only gallery of every primitive. Reach via /dev/kit.
 export function Kit() {
@@ -15,6 +15,7 @@ export function Kit() {
   const [chip, setChip] = useState(true);
   const [sheet, setSheet] = useState(false);
   const [dialog, setDialog] = useState(false);
+  const [n, setN] = useState(4);
   const [name, setName] = useState("");
   const today = useEngine("today.get", {});
   return (
@@ -31,7 +32,7 @@ export function Kit() {
         <Button label="Ink" onPress={() => toast("Ink pressed")} />
         <Button label="Fern" kind="fern" icon={<Plus size={20} color={c.onAccent} />} onPress={() => toast("Fern pressed")} />
         <Button label="Ghost" kind="ghost" />
-        <Button label="Danger" kind="danger" onPress={() => setDialog(true)} />
+        <Button label="Delete routine" kind="danger" onPress={() => confirmDestructive({ title: "Delete this routine?", message: "Past workouts keep their data.", action: "Delete routine", onConfirm: () => toast("Deleted") })} />
         <Button label="Loading" loading />
         <IconButton icon={Barbell} label="Barbell" tone="filled" />
         <IconButton icon={Trash} label="Delete" onPress={() => toast("Deleted set", () => toast("Restored"))} />
@@ -43,6 +44,14 @@ export function Kit() {
         <Chip label="Back" selected={!chip} onPress={() => setChip(!chip)} />
       </View>
       <TextField label="Exercise name" placeholder="Bench press" value={name} onChangeText={setName} />
+      <SearchField value={name} onChangeText={setName} placeholder="Search exercises" />
+      <NavGroup title="Rows">
+        <NavItem title="Goes somewhere" onPress={() => {}} />
+        <MenuRow label="Does something" value="Now" icon={Barbell} onPress={() => toast("Done")} />
+        <Switch2 label="On or off" value={chip} onChange={setChip} />
+        <Stepper label="Weeks" value={String(n)} onMinus={() => setN(n - 1)} onPlus={() => setN(n + 1)} />
+        <MenuRow label="Destroys something" icon={Trash} danger onPress={() => {}} />
+      </NavGroup>
       <SectionHeader title="Data" />
       <View style={{ flexDirection: "row", gap: 12 }}>
         <StatTile label="Volume" value="12.4" unit="t" basis="vs last 12 wk" delta={<DeltaChip delta={8} noise={3} unit="%" basis="vs last 12 wk" />} />
@@ -63,9 +72,9 @@ export function Kit() {
       <Skeleton height={20} width="60%" />
       <Skeleton height={64} />
       <EmptyState icon={Barbell} title="Nothing logged yet" body="Start a workout and it shows up here." action="Start" />
-      <Sheet visible={sheet} onClose={() => setSheet(false)} title="Sheet title">
-        <Text tone="secondary">Bottom sheet content. Tap outside to close.</Text>
-        <Button label="Done" full onPress={() => setSheet(false)} />
+      <Sheet visible={sheet} onClose={() => setSheet(false)} title="Sheet title" footer={<Button label="Save" full onPress={() => setSheet(false)} />}>
+        <Text tone="secondary">Bottom sheet content. X, a tap outside or a swipe down on the title closes it.</Text>
+        <Button label="Delete" kind="danger" full onPress={() => confirmDestructive({ title: "Above the sheet?", action: "Delete", onConfirm: () => setSheet(false) })} />
       </Sheet>
       <Dialog visible={dialog} onClose={() => setDialog(false)} title="Delete this set?" body="You can undo from the toast." confirm="Delete" danger onConfirm={() => toast("Deleted", () => {})} />
     </Screen>

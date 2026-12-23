@@ -1,10 +1,10 @@
-import { Minus, Plus } from "phosphor-react-native";
+
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { ConditionDef, Json } from "../../engine/types";
 import { radius, useTheme } from "../../theme";
 import { InfoTip } from "../lessons/InfoTip";
-import { Button, IconButton, NavGroup, NavItem, Sheet, Text, TextField } from "../../ui";
+import { Button, NavGroup, NavItem, Sheet, Text, TextField, Stepper } from "../../ui";
 
 export type ReadinessValues = Record<string, Json>;
 
@@ -19,21 +19,10 @@ function stepOf(d: ConditionDef) {
 
 const show = (d: ConditionDef, v: Json) => typeof v === "boolean" ? (v ? "yes" : "no") : d.type === "scale" ? `${v} / 10` : `${v}${isSleep(d) ? " h" : d.unit ? ` ${d.unit}` : ""}`;
 
-function Stepper({ def, value, onChange }: { def: ConditionDef; value: number | undefined; onChange: (v: number | undefined) => void }) {
+function Amount({ def, value, onChange }: { def: ConditionDef; value: number | undefined; onChange: (v: number | undefined) => void }) {
   const s = stepOf(def);
   const nudge = (d: number) => onChange(Math.min(s.max, Math.max(s.min, (value ?? s.start) + d * s.step)));
-  const text = value == null ? "–" : show(def, value);
-  const key = def.name.toLowerCase().replace(/\W+/g, "-");
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52 }}>
-      <Text numberOfLines={1} style={{ flexShrink: 1 }}>{def.name}</Text>
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <IconButton testID={`readiness-${key}-less`} icon={Minus} label={`Less ${def.name}`} onPress={() => nudge(-1)} />
-        <Text testID={`readiness-${key}`} variant="bodyStrong" accessibilityLabel={value == null ? `${def.name} not set` : `${def.name} ${text}`} accessibilityValue={{ text: text }} style={{ minWidth: 76, textAlign: "center", fontVariant: ["tabular-nums"] }}>{text}</Text>
-        <IconButton testID={`readiness-${key}-more`} icon={Plus} label={`More ${def.name}`} onPress={() => nudge(1)} />
-      </View>
-    </View>
-  );
+  return <Stepper testID={`readiness-${def.name.toLowerCase().replace(/\W+/g, "-")}`} label={def.name} value={value == null ? "–" : show(def, value)} onMinus={() => nudge(-1)} onPlus={() => nudge(1)} />;
 }
 
 function Check({ def, value, onChange }: { def: ConditionDef; value: boolean | undefined; onChange: (v: boolean) => void }) {
@@ -64,7 +53,7 @@ export function Readiness({ defs, values, onChange }: { defs: ConditionDef[]; va
         {tracked.map((d) =>
           d.type === "checkbox" ? <Check key={d.metricId} def={d} value={values[d.metricId] as boolean | undefined} onChange={(v) => set(d.metricId, v)} />
           : d.type === "text" ? <TextField key={d.metricId} label={d.name} value={(values[d.metricId] as string | undefined) ?? ""} onChangeText={(t) => set(d.metricId, t === "" ? undefined : t)} />
-          : <Stepper key={d.metricId} def={d} value={values[d.metricId] as number | undefined} onChange={(v) => set(d.metricId, v)} />)}
+          : <Amount key={d.metricId} def={d} value={values[d.metricId] as number | undefined} onChange={(v) => set(d.metricId, v)} />)}
         <Button testID="readiness-done" full label="Done" onPress={() => setOpen(false)} />
         {filled ? <Button testID="readiness-clear" full kind="ghost" label="Clear" onPress={() => { onChange({}); setOpen(false); }} /> : null}
       </Sheet>

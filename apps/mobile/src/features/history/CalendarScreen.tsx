@@ -4,10 +4,9 @@ import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCall, useEngine, type EngineError } from "../../engine";
 import { radius, useTheme } from "../../theme";
-import { Button, Card, IconButton, Row, Sheet, Text } from "../../ui";
+import { Button, Card, IconButton, Row, Sheet, Text, Page } from "../../ui";
 import { fmtDate, fmtTime, localDateKey, monthKey, noonOf } from "./format";
 import { openHistory, openSession } from "./nav";
-import { Page } from "./Page";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]; // FIRST_WEEKDAY = 0 (Sunday)
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -46,7 +45,7 @@ export function CalendarScreen() {
   const daySessions = day ? (byDay.get(day)?.sessionIds ?? []) : [];
 
   return (
-    <Page id="screen-calendar" title="Calendar" back>
+    <Page fallback="/" testID="screen-calendar" title="Calendar">
       {error ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
       <View testID="streak-card"><Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Flame size={28} color={c.accentText} weight="fill" />

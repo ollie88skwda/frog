@@ -4,10 +4,9 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useEngine } from "../../engine";
 import { radius, useTheme, edge } from "../../theme";
-import { Button, EmptyState, IconButton, NavGroup, NavItem, Text, ListName } from "../../ui";
+import { Button, EmptyState, IconButton, NavGroup, NavItem, Text, ListName, Page } from "../../ui";
 import { fmtDate, fmtDuration, fmtVolume } from "./format";
 import { openHistory } from "./nav";
-import { Page } from "./Page";
 
 const PAGE = 30;
 
@@ -20,7 +19,7 @@ export function HistoryScreen() {
   const unit = today?.units.weight ?? "kg";
   const rows = data?.rows ?? [];
   return (
-    <Page id="screen-history" title="History" back right={<IconButton testID="history-calendar" icon={CalendarBlank} label="Calendar" onPress={() => router.push("/calendar")} />}>
+    <Page fallback="/" testID="screen-history" title="History" right={<IconButton testID="history-calendar" icon={CalendarBlank} label="Calendar" onPress={() => router.push("/calendar")} />}>
       <NavGroup><NavItem testID="import-workouts-link" icon={UploadSimple} title="Import workouts" sub="From Hevy, Strong, a file or text" onPress={() => router.push("/settings/import")} /></NavGroup>
       {data && rows.length === 0 ? (
         <EmptyState title="No workouts yet" body="Start one from Today and it will show up here." />

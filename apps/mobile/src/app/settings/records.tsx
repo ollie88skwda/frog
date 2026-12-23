@@ -1,6 +1,6 @@
 import { RecordsShare } from "../../features/share/RecordsShare";
-import { SubPage } from "../../features/settings/ui";
+import { Page } from "../../ui";
 
 export default function RecordsRoute() {
-  return <SubPage title="Records" testID="screen-records"><RecordsShare /></SubPage>;
+  return <Page fallback="/you" title="Records" testID="screen-records"><RecordsShare /></Page>;
 }

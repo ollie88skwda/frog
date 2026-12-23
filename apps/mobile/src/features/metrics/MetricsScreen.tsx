@@ -2,9 +2,8 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useCall, useEngine, type Metric } from "../../engine";
-import { Button, Chip, Dialog, Sheet, Text, TextField } from "../../ui";
-import { Page } from "../plan/Page";
-import { Block, MenuRow, Switch2, useAttempt } from "../plan/parts";
+import { Button, Chip, Dialog, Sheet, Text, TextField, MenuRow, Page, Switch2 } from "../../ui";
+import { Block, useAttempt } from "../plan/parts";
 
 const TYPES: { v: Metric["type"]; l: string }[] = [{ v: "number", l: "Number" }, { v: "scale", l: "Scale" }, { v: "checkbox", l: "Yes/no" }, { v: "text", l: "Text" }];
 
@@ -30,7 +29,7 @@ export function MetricsScreen() {
     setAdding(null); setName(""); setUnit(""); setType("number");
   };
   return (
-    <Page testID="metrics-screen" title="What you track">
+    <Page fallback="/plan" testID="metrics-screen" title="What you track">
       <Text variant="heading">Conditions</Text>
       <Text tone="secondary">Pick what you log before a workout, like sleep or stress.</Text>
       <Block>
