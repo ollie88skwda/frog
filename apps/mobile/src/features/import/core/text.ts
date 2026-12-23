@@ -117,6 +117,8 @@ export function parseSetLine(raw: string): RawSet | null {
     const after = line.slice(lead[0].length);
     if (
       !/^sets?\b/i.test(after) &&
+      // "20 kg x 5", "12 reps @ 60 kg": a number followed by a unit or "reps" is never a set number
+      !new RegExp(`^(?:${UNIT}|reps?)\\b`, "i").test(after) &&
       (!new RegExp(`^\\d+\\s*${X}\\s*\\d+\\s*(?:@|$)`).test(line) ||
         new RegExp(`^${NUM}\\s*${UNIT}?\\s*${X}`).test(after))
     ) {

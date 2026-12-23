@@ -129,7 +129,13 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
       })}
 
       {draft.routines.length > 0 ? <Text variant="label" tone="attn">{`${draft.routines.length} routine(s) found in the text are not imported on this version.`}</Text> : null}
-      {draft.unparsed.length > 0 ? <Text variant="label" tone="secondary">{`${count(draft.unparsed.length, "line")} not used`}</Text> : null}
+      {draft.unparsed.length > 0 ? (
+        <Card style={{ gap: 4 }}>
+          <Text testID="review-unparsed" variant="bodyStrong">{`Couldn't read ${count(draft.unparsed.length, "line")}`}</Text>
+          <Text variant="label" tone="attn">{draft.unparsed.length === 1 ? "It will not be imported." : "They will not be imported."}</Text>
+          {draft.unparsed.map((l, i) => <Text key={i} tone="secondary">{l}</Text>)}
+        </Card>
+      ) : null}
       {draft.sessions.length === 0 ? <Text tone="secondary">Nothing readable in there. Try the paste box with one workout, or check the file.</Text> : null}
       {error ? <Text testID="review-error" tone="danger" variant="label">{error}</Text> : null}
 
