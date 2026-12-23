@@ -1,20 +1,7 @@
-import { useState } from "react";
-import { useEngine } from "../../engine";
-import { monthLabel } from "../../features/progress/format";
-import { MonthlyBody, PickerRow, useActiveMonths } from "../../features/progress/reports";
-import { EmptyState, Page } from "../../ui";
+import { useLocalSearchParams } from "expo-router";
+import { ReportsScreen } from "../../features/progress/reports";
 
-export default function MonthlyReport() {
-  const { months } = useActiveMonths();
-  const [sel, setSel] = useState<string | null>(null);
-  const units = useEngine("today.get", {}).data?.units.weight ?? "kg";
-  const month = sel ?? months[0];
-  return (
-    <Page fallback="/progress" title="Monthly report" testID="screen-monthly" backID="monthly-back">
-      {!month ? <EmptyState title="No completed months yet" body="Finish a workout and this month's report shows up here." /> : <>
-        <PickerRow tid="monthly-picker" items={months.map((m) => ({ key: m, label: monthLabel(m) }))} value={month} onChange={setSel} />
-        <MonthlyBody month={month} units={units} />
-      </>}
-    </Page>
-  );
+export default function MonthlyRoute() {
+  const { month } = useLocalSearchParams<{ month?: string }>();
+  return <ReportsScreen initial="month" month={month} />;
 }

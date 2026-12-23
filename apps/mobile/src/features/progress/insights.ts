@@ -1,7 +1,7 @@
 export const INSIGHTS = {
-  strength: "All lifts",
+  strength: "All exercises",
   volume: "Sets per muscle",
-  effort: "Effort",
+  effort: "RIR by exercise",
   body: "Body weight and size",
   coach: "Coach suggestions",
   lab: "Findings",
