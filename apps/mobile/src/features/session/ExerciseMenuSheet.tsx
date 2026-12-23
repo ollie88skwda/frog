@@ -20,7 +20,7 @@ export function ExerciseMenuSheet({ visible, block, onClose, onAction }: { visib
     <Pressable key={k} testID={`session-menu-${k}`} accessibilityRole="button" accessibilityLabel={label} onPress={() => onAction(k)}
       style={({ pressed }) => ({ flexGrow: 1, flexBasis: 64, minHeight: 72, padding: 4, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: pressed ? c.active : c.secondary })}>
       <I size={24} color={c.text} />
-      <TextScaleCap value={1.1}><Text variant="label" numberOfLines={1}>{label}</Text></TextScaleCap>
+      <TextScaleCap value={1.1}><Text variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text></TextScaleCap>
     </Pressable>
   );
   return (
