@@ -1,6 +1,13 @@
 # CLAUDE.md — Frog
 
-Frog is a **training lab notebook** (web app first; mobile later): log the work *and* the conditions around it (sleep, carbs, stress, etc.), then surface correlations between inputs and outputs. Full spec: `docs/superpowers/specs/2026-06-20-frog-prd.html`. Architecture + conventions: `AGENTS.md` (read it before coding). Project facts live in Claude's project memory (`MEMORY.md`).
+## STOP: iPhone app only. The website is retired.
+
+- Frog is an iPhone app. The website was retired on 2026-12-23: never edit, build, run or deploy it (`apps/web` on this branch) unless Oliver explicitly asks for the website by name.
+- "The site", "the app", "the entire site" and "the design" mean the iPhone app.
+- **The app is not on this branch.** `git fetch origin && git checkout -b <your-branch> origin/fm/frog-ios-ux-revamp` (or the branch it has since merged into), work in `apps/mobile`, and open your PR against that branch.
+- Everything below that says web-first, mobile web, Workshop or `apps/web` is history from the retired website, not an instruction.
+
+Frog is a **training lab notebook** (**iPhone app only; the website is retired**, see the top of `AGENTS.md`): log the work *and* the conditions around it (sleep, carbs, stress, etc.), then surface correlations between inputs and outputs. Full spec: `docs/superpowers/specs/2026-06-20-frog-prd.html`. Architecture + conventions: `AGENTS.md` (read it before coding). Project facts live in Claude's project memory (`MEMORY.md`).
 
 ## Top priority: lightweight & fast
 
