@@ -1,5 +1,12 @@
 # AGENTS.md — Frog
 
+## STOP: iPhone app only. The website is retired.
+
+- Frog is an iPhone app. The website was retired on 2026-12-23: never edit, build, run or deploy it (`apps/web` on this branch) unless Oliver explicitly asks for the website by name.
+- "The site", "the app", "the entire site" and "the design" mean the iPhone app.
+- **The app is not on this branch.** `git fetch origin && git checkout -b <your-branch> origin/fm/frog-ios-ux-revamp` (or the branch it has since merged into), work in `apps/mobile`, and open your PR against that branch.
+- Everything below that says web-first, mobile web, Workshop or `apps/web` is history from the retired website, not an instruction.
+
 Read this before writing any code in this repo.
 
 **Decisions: see `docs/DECISIONS.md` — the running log of product/design/architecture calls. Read it before changing direction; append to it (same commit) when you make a new call.**
@@ -20,7 +27,7 @@ Technical identifiers agree with the display name as of 2026-07-28 — package s
 
 ## Architecture
 
-Web-first rewrite (the original Expo/React Native app is archived on branch `legacy/expo`, tag `expo-final`). One language: TypeScript. No Rust.
+RETIRED WEBSITE ARCHITECTURE (history only; see the notice at the top). The product is the iPhone app.
 
 | Path | What | Stack |
 |---|---|---|
@@ -42,7 +49,7 @@ Web-first rewrite (the original Expo/React Native app is archived on branch `leg
 
 ## Constraints (product requirements, not preferences)
 
-- **Mobile-first, always.** Frog is a **mobile web app**. Design and build every screen for a phone / touch viewport *first*; desktop is only a secondary widening of the same layout, never the starting point. Tap targets on the logging path are ≥40 px; never gate an action behind hover-only affordances (a mobile user can't hover). Popups/menus must open fully visible on a phone — never clipped by an `overflow-hidden` ancestor or hidden behind sibling controls.
+- **Built for a phone.** Frog is an **iPhone app**: tap targets at least 44 pt, never bare-text buttons, popups fully visible.
 - **Buttons are never bare text.** Every button and actionable control carries a *visible* background — filled, translucent, or an outline surface — so it reads as pressable at rest, without relying on a hover state. A hover-only background does not count. (`ghost` in `ui/button.tsx` keeps a translucent fill for exactly this reason.)
 - **Lightweight & fast.** Audit every dependency before adding it; prefer a few lines over a package. Initial JS budget: **≤220 kB gzipped**, gated in CI by `scripts/check-bundle.ts`. That script carries a *second*, unrelated gate: a `MARKERS` table of dev/test-only strings that must never reach a production chunk — the `__frog` E2E auth-bridge marker (`apps/web/src/lib/test-hooks.ts`), and the click-to-comment overlay's window hook and JSX source stamps (see the Conventions bullet below). Every entry matches the **emitted shape** (`.__frog` as a property access, the stamp as a quoted object key), never a bare substring — the `/changelog` chunk compiles every line of `docs/DECISIONS.md` verbatim and permanently quotes "`__frog`" in prose (2026-08-04). The flip side: **`docs/DECISIONS.md` itself must never write a marker in its emitted shape** (use bracket notation / plain backticks), or it trips the gate on a clean build. Each marker name is written out in exactly two places, the source that emits it and `check-bundle.ts` — **rename it in both or the gate silently passes while protecting nothing.** Prove they still bite by inverting them: a `VITE_E2E=1` build must fail the script, a clean build must pass.
 - **Optimistic UI.** Logging a set never waits on the network: client-generated UUIDs (`newId()`), fire-and-forget mutations with retry, UI state already correct. Visual feedback within ~100 ms. **Because those mutations retry (`retry: 3` on the app QueryClient), every write on this path must be idempotent on the client-generated id** — thread the optimistic id into the repo call and upsert on it; a write that mints a fresh id server-side duplicates the row whenever a response is lost after landing. Contract: `Repo.logSet` in `packages/core/src/repo/types.ts`.
