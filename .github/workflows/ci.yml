@@ -4,8 +4,21 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 jobs:
+  # The retired website stays untouched (archive/web/README.md).
+  archive-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: scripts/check-archive.sh "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          ARCHIVE_WEB_OK: ${{ contains(github.event.pull_request.labels.*.name, 'archive-web-ok') && '1' || '' }}
+
   checks:
     runs-on: ubuntu-latest
     steps:
@@ -14,16 +27,31 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run typecheck
+        if: ${{ !cancelled() }}
       - run: bun run test
+        if: ${{ !cancelled() }}
       - run: bun scripts/check-docs.ts
-      - run: bun scripts/check-mark-drift.ts
-      - run: bun scripts/gen-og-image.ts --check
+        if: ${{ !cancelled() }}
 
-  # Integration + e2e run against a throwaway local Convex backend (the
-  # CLI's anonymous local deployment — no cloud project, no secrets). The
-  # test signing key is generated per run (scripts/convex-test-env.ts) and
-  # only ever installed on that local backend.
-  integration-e2e:
+  # The product: the iPhone app's typecheck and unit tests (no simulator).
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
+        working-directory: apps/mobile
+      - run: bunx tsc --noEmit
+        working-directory: apps/mobile
+      - run: bun test src modules
+        working-directory: apps/mobile
+
+  # Integration runs against a throwaway local Convex backend (the CLI's
+  # anonymous local deployment — no cloud project, no secrets). The test
+  # signing key is generated per run (scripts/convex-test-env.ts) and only
+  # ever installed on that local backend.
+  integration:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,19 +63,3 @@ jobs:
       - run: scripts/ci/start-convex-backend.sh
       - run: bun run test:integration
       - run: bun run test:import
-      - run: bun x playwright install --with-deps chromium
-      - run: bun run e2e
-        env:
-          # test:integration already pushed functions + seeded.
-          E2E_SKIP_SEED: "1"
-
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun run --cwd apps/web build
-        env:
-          VITE_CONVEX_URL: https://placeholder.convex.cloud
-      - run: bun scripts/check-bundle.ts

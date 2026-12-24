@@ -1,7 +1,7 @@
-// Pure ruler maths, ported from apps/web/src/components/session/drum.ts and ruler.tsx.
+// Pure ruler maths.
 // "worklet" lets the same functions run on the UI thread.
 
-/** "Slow" flick feel, the website's numbers: coast = v·tau·gain·(1 + boost·|v|) px, v in px/ms. */
+/** "Slow" flick feel, coast = v·tau·gain·(1 + boost·|v|) px, v in px/ms. */
 export const FLICK = {
   tau: 280,
   gain: 0.6,

@@ -1,0 +1,14 @@
+{
+  // frog.olivernguyen.com after the website retirement (2026-12-23): privacy,
+  // support and a "retired" notice. Deploy by hand from the repo root:
+  //   bunx wrangler deploy -c legal-site/wrangler.jsonc
+  // Never delete the `frog` Worker or its versions: rollback depends on them.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "frog",
+  "account_id": "e54674dd917eb61035a30f94c70a50bc",
+  "compatibility_date": "2026-11-01",
+  "main": "worker.js",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "frog.olivernguyen.com", "custom_domain": true }]
+}

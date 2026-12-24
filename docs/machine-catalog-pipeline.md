@@ -187,7 +187,7 @@ bun scripts/machine-catalog/generate-migration.ts hammer-strength \
 logic (robots.txt parsing, brand/alias normalization, QA sampling/dedupe,
 extraction heuristics + validation, crawl text extraction, SQL generation).
 Not part of `bun run test` — that filter only runs the three workspace
-packages (`apps/web`, `packages/core`, `packages/mcp`) and `scripts/` is
+packages (`packages/core`, `packages/mcp`) and `scripts/` is
 intentionally outside every workspace, same as every other top-level script
 in this repo. Run directly:
 

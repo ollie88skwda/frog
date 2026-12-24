@@ -1,5 +1,7 @@
 # Mobile-phase backlog (deferred from Hevy parity, 2026-07-14)
 
+> Historical (2026-07-14). The "web build" it mentions is retired; the product is the Expo app in `apps/mobile`, which already has several of these. Not an approved queue.
+
 Items from the Hevy-parity plan that cannot or should not exist in the v1 web SPA. They activate when Frog's mobile phase starts (the `Repo` seam in `packages/core` is the intended slot for a local store + native shell). Source spec: `docs/hevy-parity/hevy-master-spec.json` → "Platform extras" + integrations.
 
 ## Native companions

@@ -1,5 +1,5 @@
 // Small self-contained formatters for the share module. Duration formatting
-// intentionally does NOT import apps/web/src/lib/format.ts's `formatDuration`
+// intentionally does NOT import the retired website's `formatDuration`
 // (packages/core stays framework-free and app-independent) — the share card's
 // compact "H:MM" support-stat format is also a different shape than that
 // function's "Xh Ym", so this isn't a stray duplicate, it's a distinct need.

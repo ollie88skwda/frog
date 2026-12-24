@@ -551,7 +551,7 @@ export const exercisePrefs = pgTable(
 
 // Server-side user preferences: only settings that change data semantics or
 // must agree across devices (plan §B). Pure device behavior (theme, display
-// unit, sounds, keep-awake…) stays in localStorage (apps/web lib/settings.ts).
+// unit, sounds, keep-awake…) stays on the device.
 export const userPrefs = pgTable(
   "user_prefs",
   {

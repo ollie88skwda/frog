@@ -1,39 +1,21 @@
 # Frog
 
-A **training lab notebook**: log the work *and* the conditions around it (sleep, carbs, caffeine, stress), then surface correlations between inputs and outputs — with your data fully open via export, a personal-token API, and an MCP server.
+A training lab notebook for iPhone. Log your work and the conditions around it, then see what your own data says.
+
+**iPhone app only.** The website was retired on 2026-12-23; its code is in `archive/web` and is not to be touched unless the owner asks for the website by name. `frog.olivernguyen.com` serves only the privacy and support pages (`legal-site/`).
 
 ## Layout
 
-- `apps/web` — Vite + React SPA (the app)
-- `packages/core` — framework-free domain logic, findings engine, schema, data-access interface
-- `packages/mcp` — MCP server over the personal-token API
-- `convex/` — backend: schema, owner-scoped functions, file storage, token API (HTTP actions)
-- `supabase/migrations/` — frozen pre-Convex Postgres history (kept until the prod data import has run)
-- `docs/` — PRD and specs
-
-The original Expo/React Native app is archived on branch `legacy/expo` (tag `expo-final`).
+- `apps/mobile`: the app (Expo / React Native)
+- `crates/`: the on-device engine (Rust)
+- `packages/core`: shared domain logic; `packages/mcp`: MCP server for your data
+- `convex/`: backend (sync, token API)
 
 ## Develop
 
 ```sh
-bun install
-CONVEX_AGENT_MODE=anonymous bunx convex dev   # local backend on :3210 (own terminal; long-lived)
-bunx convex env set CLERK_JWT_ISSUER_DOMAIN https://top-parakeet-48.clerk.accounts.dev   # once per new backend; function pushes fail until it's set
-bun run convex:seed   # global exercise library / conditions / machine catalog (admin env, see AGENTS.md)
-bun run dev           # app at localhost:5173 (apps/web/.env.local: VITE_CONVEX_URL, VITE_CLERK_PUBLISHABLE_KEY)
-bun run test          # unit
-bun run test:integration
-bun run e2e           # Playwright against the local backend
+bun install && bun run test && bun run typecheck
+cd apps/mobile && bun install && bunx tsc --noEmit && bun test src modules
 ```
 
-## Deploy
-
-Hosted on Cloudflare Workers (static assets) at https://frog.olivernguyen.com — config in `wrangler.jsonc`.
-
-```sh
-# apps/web/.env.production.local (gitignored): VITE_CONVEX_URL, VITE_CLERK_PUBLISHABLE_KEY (production values)
-bun run deploy        # vite build + wrangler deploy
-bunx wrangler deploy --dry-run   # validate config without publishing
-```
-
-See `AGENTS.md` for architecture and conventions.
+Native build notes, backend setup and rules: `AGENTS.md`.

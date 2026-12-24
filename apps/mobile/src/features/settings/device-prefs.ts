@@ -1,4 +1,4 @@
-// Device-local prefs (not synced), mirrors apps/web/src/lib/{theme,voice,workout-prefs,warmup-method,changelog-prefs}.ts.
+// Device-local prefs (not synced).
 // Backed by expo-sqlite kv-store (sync API) so first paint never waits.
 import Storage from "expo-sqlite/kv-store";
 import { useCallback, useSyncExternalStore } from "react";

@@ -18,13 +18,13 @@ if (missing.length > 0) {
 }
 console.log(`docs/schema.md covers all ${tables.length} tables.`);
 
-// CI guard: apps/web/public/llms.txt hand-summarizes docs/api.md's REST
+// CI guard: docs/llms.txt hand-summarizes docs/api.md's REST
 // endpoints. Every inline-code column name docs/api.md calls out for an
 // endpoint must also appear on that endpoint's llms.txt line, so the two
 // can't drift. Only real columns count, so ordinary prose in backticks
 // (`null`, `jsonb`, …) never trips the guard.
 const api = readFileSync("docs/api.md", "utf8");
-const llms = readFileSync("apps/web/public/llms.txt", "utf8");
+const llms = readFileSync("docs/llms.txt", "utf8");
 
 const columns = new Set(
   [
@@ -63,9 +63,7 @@ for (const [path, body] of endpointSections) {
   const entryRe = new RegExp(`\`GET ${escapeRe(path)}[\`?]`);
   const llmsLine = llms.split("\n").find((l) => entryRe.test(l));
   if (!llmsLine) {
-    console.error(
-      `apps/web/public/llms.txt is missing an entry for GET ${path}`,
-    );
+    console.error(`docs/llms.txt is missing an entry for GET ${path}`);
     process.exit(1);
   }
   const missingFields = fields.filter(
@@ -73,11 +71,11 @@ for (const [path, body] of endpointSections) {
   );
   if (missingFields.length > 0) {
     console.error(
-      `apps/web/public/llms.txt's GET ${path} entry is missing fields docs/api.md documents: ${missingFields.join(", ")}`,
+      `docs/llms.txt's GET ${path} entry is missing fields docs/api.md documents: ${missingFields.join(", ")}`,
     );
     process.exit(1);
   }
 }
 console.log(
-  `apps/web/public/llms.txt matches docs/api.md for all ${endpointSections.length} documented endpoints.`,
+  `docs/llms.txt matches docs/api.md for all ${endpointSections.length} documented endpoints.`,
 );

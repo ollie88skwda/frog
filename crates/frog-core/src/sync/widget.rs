@@ -1,6 +1,6 @@
 //! M13a: import the old Capacitor widget queue (`frog.widget.pending` in the
 //! App Group UserDefaults, JSON array of PendingLog, see
-//! apps/web/ios/App/Shared/WorkoutWidgetShared.swift) into set_logs + outbox.
+//! archive/web/ios/App/Shared/WorkoutWidgetShared.swift) into set_logs + outbox.
 //! The weight is in the DISPLAY unit (`unit`), converted to kg here. Waits for
 //! the snapshot (FK parents), idempotent on the row id, never touches rows that exist.
 use super::store::*;

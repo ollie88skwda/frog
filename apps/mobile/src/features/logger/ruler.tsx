@@ -9,7 +9,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { fontFamily, useTheme } from "../../theme";
 import { clamp, coastEase, coastMs, digitsWidth, releaseVelocity, rulerText, type Sample, settleTarget, slotIndex, snapToStep, stepBy } from "./drum";
 
-// The website's Drum tape ruler (apps/web/src/components/session/ruler.tsx): same sizes,
+// The Drum tape ruler: sizes,
 // colours and feel. The tape lives in shared values and recycled views, so dragging and
 // coasting never render React; React only hears about a new step.
 

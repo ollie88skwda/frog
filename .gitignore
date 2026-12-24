@@ -41,7 +41,7 @@ treehouse.toml
 # convex local test signing key + local backend state
 .convex-test/
 .convex/
-apps/web/public/ocr/
+archive/web/public/ocr/
 
 # Rust workspace build output
 /target/

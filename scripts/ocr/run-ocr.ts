@@ -9,11 +9,9 @@ import { parseScreenshotLines } from "../../packages/core/src/import/ocr/parse-s
 import { FIXTURES } from "./fixtures";
 
 const DIR = "packages/core/src/import/ocr/fixtures";
-const { createWorker } = await import(
-  "../../apps/web/node_modules/tesseract.js"
-);
+const { createWorker } = await import("../../node_modules/tesseract.js");
 const worker = await createWorker("eng", 1, {
-  langPath: "apps/web/node_modules/@tesseract.js-data/eng/4.0.0_best_int",
+  langPath: "node_modules/@tesseract.js-data/eng/4.0.0_best_int",
   gzip: true,
   cachePath: "/tmp/frog-ocr-cache",
 });
