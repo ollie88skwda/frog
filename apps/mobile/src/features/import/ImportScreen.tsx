@@ -2,7 +2,9 @@
 import { count } from "../history/format";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
+import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
+import { FileText, Image as ImageIcon } from "phosphor-react-native";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { Keyboard, type ScrollView, TextInput, View } from "react-native";
 import { type ImportResult, useCall } from "../../engine";
@@ -35,7 +37,7 @@ export function ImportScreen() {
   const [csvUnit, setCsvUnit] = useState<WeightUnit>(unit);
   const [error, setError] = useState<string | null>(null);
   const [textError, setTextError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"file" | "photo" | null>(null);
   const [done, setDone] = useState<ReviewSummary | null>(null);
   const [sleep, setSleep] = useState<{ map: Map<string, number>; applied: number | null } | null>(null);
 
@@ -58,64 +60,74 @@ export function ImportScreen() {
     showDraft(d);
   }
 
-  async function pickFile() {
+  async function pick(from: "file" | "photo") {
     setError(null); setTextError(null); setSleep(null);
-    setBusy(true);
+    setBusy(from);
     try {
+      if (from === "photo") {
+        // Apple's own picker: Frog gets the one picture chosen and never asks to see the rest.
+        const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: false });
+        const p = r.canceled ? undefined : r.assets[0];
+        if (p) await readFile({ uri: p.uri, name: p.fileName ?? "that picture", mimeType: p.mimeType });
+        return;
+      }
       const r = await DocumentPicker.getDocumentAsync({
         type: ["image/*", "application/pdf", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "org.openxmlformats.spreadsheetml.sheet", "text/csv", "text/comma-separated-values", "text/tab-separated-values", "application/json", "text/plain", "public.comma-separated-values-text", "public.json", "public.plain-text"],
         copyToCacheDirectory: true,
       });
       if (r.canceled || !r.assets?.[0]) return;
-      const a = r.assets[0];
-      const f = new File(a.uri);
-      const head = (await f.bytes()).slice(0, 4096);
-      const info = detectInputKind(a.name, a.mimeType ?? "", head);
-      if (info.kind === "unsupported") { setError(unsupportedMessage(a.name, info)); return; }
-      if (info.kind === "image" || info.kind === "pdf") {
-        const lines = await readWithVision(a.uri, info.kind);
-        const d = ocrLinesToDraft(lines, unit);
-        setFile(null);
-        setText(lines.map((l) => l.text).join("\n"));
-        if (d.sessions.length + d.routines.length === 0) setError(`Frog read ${a.name} but could not find sets in it. Fix the text below into lines like 'Bench Press' then '100 kg x 8', then tap Read text.`);
-        else showDraft(d);
-        return;
-      }
-      if (info.kind === "xlsx") {
-        const csv = xlsxToCsv(await f.bytes());
-        const parsed = parseImportFile(csv, { defaultUnit: unit });
-        setFile(parsed.rows ? parsed : null);
-        setMapping(parsed.mapping ?? {});
-        setCsvUnit(unit);
-        if (parsed.draft.sessions.length > 0) showDraft(parsed.draft);
-        else if (parsed.rows) setError("Match the columns below so Frog can read this file.");
-        else setError(`Could not find any workouts in ${a.name}.`);
-        return;
-      }
-      const body = await f.text();
-      if (info.kind === "json" && body.trimStart().startsWith("[")) {
-        const map = parseFitbitSleep([body]);
-        if (map.size === 0) { setError(`${a.name} has no sleep nights Frog can use.`); return; }
-        setSleep({ map, applied: null }); return;
-      }
-      if (info.kind === "text") {
-        setText(body);
-        const d = parseWorkoutText(body, { defaultUnit: unit });
-        setFile(null);
-        if (d.sessions.length + d.routines.length === 0) setError("Frog read the text but could not find sets in it. Edit it into lines like 'Bench Press' then '100 kg x 8', then tap Read text.");
-        else showDraft(d);
-        return;
-      }
-      const parsed = parseImportFile(body, { defaultUnit: unit });
+      await readFile(r.assets[0]);
+    } catch (e) {
+      setError(`Could not read that${e instanceof Error ? `: ${e.message}` : "."}`);
+    } finally { setBusy(null); }
+  }
+
+  async function readFile(a: { uri: string; name: string; mimeType?: string }) {
+    const f = new File(a.uri);
+    const head = (await f.bytes()).slice(0, 4096);
+    const info = detectInputKind(a.name, a.mimeType ?? "", head);
+    if (info.kind === "unsupported") { setError(unsupportedMessage(a.name, info)); return; }
+    if (info.kind === "image" || info.kind === "pdf") {
+      const lines = await readWithVision(a.uri, info.kind);
+      const d = ocrLinesToDraft(lines, unit);
+      setFile(null);
+      setText(lines.map((l) => l.text).join("\n"));
+      if (d.sessions.length + d.routines.length === 0) setError(`Frog read ${a.name} but could not find sets in it. Fix the text below into lines like 'Bench Press' then '100 kg x 8', then tap Read text.`);
+      else showDraft(d);
+      return;
+    }
+    if (info.kind === "xlsx") {
+      const csv = xlsxToCsv(await f.bytes());
+      const parsed = parseImportFile(csv, { defaultUnit: unit });
       setFile(parsed.rows ? parsed : null);
       setMapping(parsed.mapping ?? {});
       setCsvUnit(unit);
       if (parsed.draft.sessions.length > 0) showDraft(parsed.draft);
       else if (parsed.rows) setError("Match the columns below so Frog can read this file.");
       else setError(`Could not find any workouts in ${a.name}.`);
-    } catch (e) {
-      setError(`Could not read that${e instanceof Error ? `: ${e.message}` : "."}`);
-    } finally { setBusy(false); }
+      return;
+    }
+    const body = await f.text();
+    if (info.kind === "json" && body.trimStart().startsWith("[")) {
+      const map = parseFitbitSleep([body]);
+      if (map.size === 0) { setError(`${a.name} has no sleep nights Frog can use.`); return; }
+      setSleep({ map, applied: null }); return;
+    }
+    if (info.kind === "text") {
+      setText(body);
+      const d = parseWorkoutText(body, { defaultUnit: unit });
+      setFile(null);
+      if (d.sessions.length + d.routines.length === 0) setError("Frog read the text but could not find sets in it. Edit it into lines like 'Bench Press' then '100 kg x 8', then tap Read text.");
+      else showDraft(d);
+      return;
+    }
+    const parsed = parseImportFile(body, { defaultUnit: unit });
+    setFile(parsed.rows ? parsed : null);
+    setMapping(parsed.mapping ?? {});
+    setCsvUnit(unit);
+    if (parsed.draft.sessions.length > 0) showDraft(parsed.draft);
+    else if (parsed.rows) setError("Match the columns below so Frog can read this file.");
+    else setError(`Could not find any workouts in ${a.name}.`);
   }
 
   function remap(next: CsvMapping, u: WeightUnit = csvUnit) {
@@ -173,8 +185,18 @@ export function ImportScreen() {
   return (
     <Page fallback="/you" scrollRef={scroller} title="Import workouts" testID="screen-import">
       <Card style={{ gap: 12 }}>
-        <Text variant="label" tone="secondary">Hevy, Strong, Fitbod, JEFIT, Frog, screenshots, PDF, spreadsheets, Fitbit sleep</Text>
-        <Button label="Choose a file" kind="fern" full loading={busy} onPress={() => void pickFile()} testID="import-file-btn" />
+        <View style={{ gap: 4 }}>
+          <Text variant="heading">File from another app</Text>
+          <Text variant="label" weight="regular" tone="secondary">Strong, Hevy, Fitbod, JEFIT or Frog. Any CSV, Excel (.xlsx) or PDF. Fitbit sleep too.</Text>
+        </View>
+        <Button label="Choose a file" kind="fern" full icon={<FileText size={20} color={c.onAccent} />} loading={busy === "file"} disabled={busy != null} onPress={() => void pick("file")} testID="import-file-btn" />
+      </Card>
+      <Card style={{ gap: 12 }}>
+        <View style={{ gap: 4 }}>
+          <Text variant="heading">Photo or screenshot</Text>
+          <Text variant="label" weight="regular" tone="secondary">A picture of one workout, from Photos.</Text>
+        </View>
+        <Button label="Choose a photo" kind="ghost" full icon={<ImageIcon size={20} color={c.text} />} loading={busy === "photo"} disabled={busy != null} onPress={() => void pick("photo")} testID="import-photo-btn" />
       </Card>
       {errorEl}
       {mappingEl}

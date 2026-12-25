@@ -1,6 +1,6 @@
 "use no memo";
 import { useRouter } from "expo-router";
-import { Barbell, BookOpen, CalendarDots, ClockCounterClockwise, GearSix, ListChecks, Question, Ruler, Sparkle } from "phosphor-react-native";
+import { Barbell, BookOpen, CalendarDots, ClockCounterClockwise, GearSix, ListChecks, Question, Ruler, Sparkle, UploadSimple } from "phosphor-react-native";
 import { ScrollView, View } from "react-native";
 import { useEngine } from "../../engine";
 import { doneCount } from "../today/count";
@@ -44,6 +44,7 @@ export function YouScreen() {
 
       <NavGroup title="Training">
         <NavItem testID="you-history" icon={ClockCounterClockwise} title="History" value={today ? `${doneCount(today)} workout${doneCount(today) === 1 ? "" : "s"}` : undefined} onPress={() => router.push("/history")} />
+        <NavItem testID="you-import" icon={UploadSimple} title="Import workouts" onPress={() => router.push("/settings/import")} />
         <NavItem testID="you-calendar" icon={CalendarDots} title="Calendar" value={today?.streakWeeks ? `${today.streakWeeks} wk` : undefined} onPress={() => router.push("/calendar")} />
         <NavItem testID="you-body-log" icon={Ruler} title="Body measurements" onPress={() => router.push("/measures")} />
       </NavGroup>

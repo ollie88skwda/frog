@@ -30,7 +30,7 @@ export function HistoryScreen() {
       {data && rows.length === 0 ? (
         <View>
           <EmptyState title="No workouts yet" action="Start a workout" onAction={() => router.navigate("/")} />
-          <ImportLink />
+          <ImportLink full />
         </View>
       ) : (
         <View style={{ gap: 8 }}>

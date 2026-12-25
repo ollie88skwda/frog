@@ -123,13 +123,12 @@ export function TodayScreen() {
           <NavItem testID="today-history" title="History" value={String(doneCount(t))} onPress={() => router.push("/history")} />
         </NavGroup>
       ) : null}
-      {t.sessionCount === 0 ? <ImportLink /> : null}
     </>
   );
 
   return (
     <View testID="screen-today" style={{ flex: 1, backgroundColor: c.bg }}>
-      <Header title="Today" subtitle={fmtLongDate(t?.now ?? Date.now())} />
+      <Header title="Today" subtitle={fmtLongDate(t?.now ?? Date.now())} right={<ImportLink testID="today-import" />} />
       <ScrollView testID="screen-today-scroll" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 16 }}>
         <SyncStatusCard status={sync} />
         {body}
