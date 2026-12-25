@@ -1,18 +1,26 @@
 import { useRouter } from "expo-router";
 import { UploadSimple } from "phosphor-react-native";
-import { Pressable } from "react-native";
 import { useTheme } from "../../theme";
-import { Text } from "../../ui";
+import { Button } from "../../ui";
 
-/** Quiet link to Import workouts, shown on empty History / Today / Routines. */
-export function ImportLink() {
+/** The button to Import workouts: in Today's header, and full width where there is nothing to show yet. */
+export function ImportLink({
+  full,
+  testID = "import-workouts-link",
+}: {
+  full?: boolean;
+  testID?: string;
+}) {
   const { c } = useTheme();
   const router = useRouter();
   return (
-    <Pressable testID="import-workouts-link" accessibilityRole="link" accessibilityLabel="Import workouts" onPress={() => router.push("/settings/import")}
-      style={{ minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
-      <UploadSimple size={20} color={c.accentText} />
-      <Text variant="label" tone="accent" weight="semibold">Import workouts</Text>
-    </Pressable>
+    <Button
+      testID={testID}
+      full={full}
+      kind="ghost"
+      label="Import workouts"
+      icon={<UploadSimple size={20} color={c.text} />}
+      onPress={() => router.push("/settings/import")}
+    />
   );
 }

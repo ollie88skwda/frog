@@ -70,9 +70,18 @@ export function Header({
             onPress={onBack}
           />
         ) : null}
-        <View style={{ flex: 1, minWidth: 0 }}>{below ? null : names}</View>
+        {below ? null : <View style={{ flex: 1, minWidth: 0 }}>{names}</View>}
         {right ? (
-          <View style={{ flexDirection: "row", gap: 8 }}>{right}</View>
+          <View
+            style={{
+              flexDirection: "row",
+              gap: 8,
+              flexShrink: below ? 1 : 0,
+              marginLeft: "auto",
+            }}
+          >
+            {right}
+          </View>
         ) : null}
       </View>
       {below ? (

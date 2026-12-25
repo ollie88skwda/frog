@@ -101,7 +101,7 @@ export function RoutinesList({ more, onCloseMore, reorder, onReorder }: { more: 
         {!reorder && routines.length === 0 && folders.length === 0 ? (
           <>
           <EmptyState title="No routines yet" body="Build one to start each workout with your exercises ready." action="Build a routine" onAction={() => router.push("/routines/new")} />
-          <ImportLink />
+          <ImportLink full />
           </>
         ) : null}
         {!reorder ? ordered.map((f) => {

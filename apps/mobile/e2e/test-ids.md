@@ -61,7 +61,7 @@ Reports: `screen-monthly` / `screen-year`, `reports-back`, `reports-<month|year>
 Measures: `screen-measures`, `measure-date`, `measure-date-prev|next`, `measure-field-<key>`, `measure-more`, `measure-add` (Save), `measure-photo-add`, `measure-metric`, `measure-average`, `measure-row-<date>`, `measure-older`, `measures-more`, `measures-share-btn`, `measure-delete-<date>` (in the ··· sheet), `photo-remove`, `photo-compare-open`.
 
 ## You / auth / settings (WP10)
-`screen-you`, `screen-auth`, `auth-email`, `auth-code`, `auth-submit`, `you-settings`, `you-history`, `you-calendar`, `you-body-log`, `you-machines`, `you-metrics`, `you-rules`, `you-changelog`, `you-help`, `screen-settings`, `settings-open-<units|workout|coach|export|account>`, `settings-import`, `settings-units`, `settings-sign-out`, `signout-warning` (unsynced ops warning), `signout-force`, `settings-delete-account`, `delete-confirm`, `screen-changelog`, `screen-privacy`, `profile-edit`, `screen-profile`, `profile-save`, `report-problem`, `support-link`, `privacy-link`, `review-confirm`.
+`screen-you`, `screen-auth`, `auth-email`, `auth-code`, `auth-submit`, `you-settings`, `you-history`, `you-import`, `you-calendar`, `you-body-log`, `you-machines`, `you-metrics`, `you-rules`, `you-changelog`, `you-help`, `screen-settings`, `settings-open-<units|workout|coach|export|account>`, `settings-import`, `settings-units`, `settings-sign-out`, `signout-warning` (unsynced ops warning), `signout-force`, `settings-delete-account`, `delete-confirm`, `screen-changelog`, `screen-privacy`, `profile-edit`, `screen-profile`, `profile-save`, `report-problem`, `support-link`, `privacy-link`, `review-confirm`.
 
 ## Widget / Live Activity (WP11, XCUITest, not Maestro)
 Widget bundle id `com.olivernguyen.frog.FrogWidget`. Elements by accessibilityIdentifier in the widget: `widget-exercise`, `widget-weight-reps`, `widget-log` (the one big Log button). Live Activity: `la-log`, `la-rest`. App group file: `group.com.olivernguyen.frog/widget-plan.json`.
@@ -79,3 +79,4 @@ Widget bundle id `com.olivernguyen.frog.FrogWidget`. Elements by accessibilityId
 | `you-tab-profile` `you-tab-settings` | You tab chips |
 | `goal-info` `progress-section-info` `measures-about` | info buttons |
 
+Import: `today-import`, `import-workouts-link` (History, empty Plan), `screen-import`, `import-file-btn`, `import-photo-btn`, `import-text`, `import-read-text`, `import-error`, `import-review`, `review-session-include`, `review-sets`, `review-already`, `review-confirm`, `import-done`, `import-view-history`

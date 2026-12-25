@@ -15,6 +15,9 @@ import type {
 
 const NUM = "(\\d+(?:[.,]\\d+)?)";
 const UNIT = "(kg|lbs?|lb)";
+// A set number must be set apart from what follows, or "60 kg" reads as set 6 of 0 kg and
+// "62.5 kg" as set 62 of 5 kg. "1.100 kg" is set 1; "1.25" and "2.50" are decimals.
+const INDEX_GAP = "(?:[ :)-]+|\\. +|\\.(?=\\d{2,})(?!(?:00|25|50|75)\\b))";
 
 function num(s: string): number {
   return Number.parseFloat(s.replace(",", "."));
@@ -138,7 +141,7 @@ export function parseSetLine(
 
   // "[Set] 1: 100 kg x 8 [reps]" / "W 60 lb x 8" / "100 kg x 8" / "Set 1 8 reps x 100 lb"
   m = new RegExp(
-    `^(?:(?:set ?)?([0-9wWdDfF]{1,2})[ :.-]*)?${NUM} ?${UNIT} ?x ${"(\\d+)"}(?: ?reps?)?$`,
+    `^(?:(?:set ?)?(\\d{1,2}(?=${INDEX_GAP})|[wdf]\\d?(?=[ :.-])|[wdf](?=\\d))[ :.)-]*)?${NUM} ?${UNIT} ?x ${"(\\d+)"}(?: ?reps?)?$`,
     "i",
   ).exec(rest);
   if (m) {
@@ -154,7 +157,7 @@ export function parseSetLine(
   }
   // Fitbod: "Set 1 8 reps 100 lb" / "8 reps x 100 lb" / "8 reps"
   m = new RegExp(
-    `^(?:(?:set ?)?(\\d{1,2})[ :.-]*)?${"(\\d+)"} ?reps?(?: ?x? ?${NUM} ?${UNIT})?$`,
+    `^(?:(?:set ?)?(\\d{1,2})${INDEX_GAP})?${"(\\d+)"} ?reps?(?: ?x? ?${NUM} ?${UNIT})?$`,
     "i",
   ).exec(rest);
   if (m) {
@@ -170,7 +173,7 @@ export function parseSetLine(
   }
   // "Set 1: 8 x 100 lb"  (reps first)
   m = new RegExp(
-    `^(?:(?:set ?)?(\\d{1,2})[ :.-]*)?${"(\\d+)"} x ${NUM} ?${UNIT}$`,
+    `^(?:(?:set ?)?(\\d{1,2})${INDEX_GAP})?${"(\\d+)"} x ${NUM} ?${UNIT}$`,
     "i",
   ).exec(rest);
   if (m) {
@@ -188,11 +191,13 @@ export function parseSetLine(
   // Table rows under a "SET KG REPS" header: "1 100 8", "W 60 8", "2 - 12"
   if (table) {
     let body = rest;
+    let hadPrevious = false;
     if (table.previous) {
       body = body.replace(
         new RegExp(`${NUM} ?(?:${UNIT})? ?x ${"(\\d+)"}`, "i"),
         " ",
       );
+      hadPrevious = body !== rest;
       body = body.replace(/\s+-\s+/, " ");
     }
     body = body.replace(/\s+/g, " ").trim();
@@ -203,9 +208,11 @@ export function parseSetLine(
       guessed = true;
     }
     m = new RegExp(
-      `^([0-9wWdDfF]{1,2}) ${NUM}? ?(?:${UNIT} )?-? ?${"(\\d+)"}$`,
+      `^([0-9wWdDfF]{1,2}) (?:${NUM} (?:${UNIT} )?)?(?:- ?)?${"(\\d+)"}$`,
       "i",
     ).exec(body);
+    // Last time had a weight but this row shows one number: a cell was not read, so do not guess which.
+    if (m && hadPrevious && !m[2]) return null;
     if (m) {
       return {
         label: guessed ? null : m[1],

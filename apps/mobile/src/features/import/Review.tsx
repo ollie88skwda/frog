@@ -8,6 +8,8 @@ import { radius, useTheme } from "../../theme";
 import { Button, Card, Page, Segmented, Text, useUnsavedGuard } from "../../ui";
 import { draftStats, draftToImportedSessions, type ImportDraft, type ImportDraftSession, setDraftUnit, type WeightUnit } from "./core/draft";
 import { isConfidentMatch, matchExerciseName } from "./core/match-exercise";
+import { alreadyInHistory } from "./already";
+import { setText } from "./set-text";
 
 export type ReviewSummary = { sessions: ImportResult; routines: number };
 
@@ -21,7 +23,7 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
   const call = useCall();
   useUnsavedGuard(true); // the edge swipe asks before dropping what was read; header Back only returns to the file step
   const exercises = useMemo<ExerciseListItem[]>(() => { try { return call("exercise.list", {}); } catch { return []; } }, []);
-  const [off, setOff] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<Map<string, boolean>>(new Map());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +41,16 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
 
   // Nothing was read under it, so importing it would only leave an empty workout in History.
   const empty = (s: ImportDraftSession) => !s.exercises.some((e) => e.sets.length > 0);
-  const included = (s: ImportDraftSession) => !off.has(s.id) && !empty(s);
+  const nameFor = (raw: string) => matched.get(norm(raw)) ?? raw.trim();
+  // Same workout imported before without a date: left out unless he ticks it. Both workouts may be real.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: nameFor only reads `matched`; `call` and `empty` never change
+  const saved = useMemo(() => {
+    const undated = draft.sessions.filter((s) => s.startedAt == null && !empty(s));
+    const payload = draftToImportedSessions({ ...draft, sessions: undated.map((s) => ({ ...s, startedAt: 1 })) }, nameFor);
+    const hits = alreadyInHistory(payload, (cursor) => call("history.page", { cursor, limit: 200 }), (sessionId) => call("history.detail", { sessionId }));
+    return new Map([...hits].map(([i, at]) => [undated[i]!.id, at]));
+  }, [draft, matched]);
+  const included = (s: ImportDraftSession) => !empty(s) && (picked.get(s.id) ?? !saved.has(s.id));
   const chosen = draft.sessions.filter(included);
   const stats = draftStats({ ...draft, sessions: chosen });
   const names = new Set<string>();
@@ -49,12 +60,11 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
   const newN = names.size - matchedN;
   const total = chosen.length + draft.routines.length;
 
-  const toggle = (id: string) => setOff((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggle = (s: ImportDraftSession) => setPicked((p) => new Map(p).set(s.id, !included(s)));
 
   function confirm() {
     setBusy(true); setError(null);
     try {
-      const nameFor = (raw: string) => matched.get(norm(raw)) ?? raw.trim();
       const now = Date.now();
       let n = 0;
       const dated: ImportDraft = { ...draft, sessions: draft.sessions.map((s) => (s.startedAt == null ? { ...s, startedAt: now - 60_000 * n++ } : s)) };
@@ -104,8 +114,8 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
         const on = included(s);
         return (
           <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: empty(s) }} disabled={empty(s)} accessibilityLabel={`Include ${s.title || dateText(s.startedAt)}`}
-            onPress={() => toggle(s.id)} testID="review-session-include"
-            style={{ minHeight: 56, padding: 12, borderRadius: radius.lg, backgroundColor: c.subtle, opacity: on || empty(s) ? 1 : 0.55, gap: 4 }}>
+            onPress={() => toggle(s)} testID="review-session-include"
+            style={{ minHeight: 56, padding: 12, borderRadius: radius.lg, backgroundColor: c.subtle, opacity: on || empty(s) || saved.has(s.id) ? 1 : 0.55, gap: 4 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               {on ? <CheckSquare size={24} color={c.accentText} weight="fill" /> : <Square size={24} color={c.text2} />}
               <View style={{ flex: 1 }}>
@@ -116,12 +126,16 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
             {s.exercises.map((e) => {
               const m = matched.get(norm(e.rawName));
               return (
-                <Text key={e.id} variant="label" tone="secondary" numberOfLines={1}>
-                  {`${e.rawName} · ${count(e.sets.length, "set")} · `}
-                  <Text variant="label" tone={m ? "accent" : "attn"}>{m ? "Matched" : "New"}</Text>
-                </Text>
+                <View key={e.id} style={{ marginTop: 4 }}>
+                  <Text variant="label">
+                    {`${e.rawName} · `}
+                    <Text variant="label" tone={m ? "accent" : "attn"}>{m ? "Matched" : "New"}</Text>
+                  </Text>
+                  {e.sets.length > 0 ? <Text testID="review-sets" variant="label" weight="regular" tone="secondary" style={{ fontVariant: ["tabular-nums"] }}>{e.sets.map((x) => setText(x, draft.unit).replace(/ /g, "\u00a0")).join("  ·  ")}</Text> : null}
+                </View>
               );
             })}
+            {saved.has(s.id) ? <Text testID="review-already" variant="label" tone="attn">{`Already in History, saved ${dateText(saved.get(s.id)!)}. Tick it to add it again.`}</Text> : null}
             {empty(s) ? <Text testID="review-no-sets" variant="label" tone="attn">No sets found, so this will not be imported. Put each set on its own line, like 100 kg x 8.</Text> : null}
             {!empty(s) && s.flags.length > 0 ? <Text variant="label" tone="attn">{s.flags.join(" · ")}</Text> : null}
           </Pressable>
