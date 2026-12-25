@@ -115,7 +115,7 @@ export function Review({ draft, top, onDraftChange, onBack, onDone }: {
         return (
           <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: empty(s) }} disabled={empty(s)} accessibilityLabel={`Include ${s.title || dateText(s.startedAt)}`}
             onPress={() => toggle(s)} testID="review-session-include"
-            style={{ minHeight: 56, padding: 12, borderRadius: radius.lg, backgroundColor: c.subtle, opacity: on || empty(s) ? 1 : 0.55, gap: 4 }}>
+            style={{ minHeight: 56, padding: 12, borderRadius: radius.lg, backgroundColor: c.subtle, opacity: on || empty(s) || saved.has(s.id) ? 1 : 0.55, gap: 4 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               {on ? <CheckSquare size={24} color={c.accentText} weight="fill" /> : <Square size={24} color={c.text2} />}
               <View style={{ flex: 1 }}>

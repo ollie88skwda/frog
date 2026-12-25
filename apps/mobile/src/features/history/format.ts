@@ -32,12 +32,6 @@ export const fmtDate = (ms: Ms) =>
         ? undefined
         : "numeric",
   });
-export const fmtLongDate = (ms: Ms) =>
-  new Date(ms).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
 export const fmtTime = (ms: Ms) =>
   new Date(ms).toLocaleTimeString("en-US", {
     hour: "numeric",

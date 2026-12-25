@@ -6,7 +6,7 @@ import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useEngine, useSyncStatus } from "../../engine";
 import { TAB_BAR_CLEAR, radius, useTheme } from "../../theme";
 import { Button, Card, Header, NavGroup, ListName, NavItem, SectionHeader, Skeleton, Text, TitleName } from "../../ui";
-import { daysAgo, fmtDate, fmtLongDate, fmtTime, fmtWeight } from "../history/format";
+import { daysAgo, fmtDate, fmtTime, fmtWeight } from "../history/format";
 import { openSession } from "../history/nav";
 import { MuscleMeter } from "./MuscleMeter";
 import { Readiness } from "./Readiness";
@@ -128,7 +128,7 @@ export function TodayScreen() {
 
   return (
     <View testID="screen-today" style={{ flex: 1, backgroundColor: c.bg }}>
-      <Header title="Today" subtitle={fmtLongDate(t?.now ?? Date.now())} right={<ImportLink testID="today-import" />} />
+      <Header title="Today" subtitle={fmtDate(t?.now ?? Date.now())} right={<ImportLink testID="today-import" />} />
       <ScrollView testID="screen-today-scroll" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 32 + TAB_BAR_CLEAR, gap: 16 }}>
         <SyncStatusCard status={sync} />
         {body}
